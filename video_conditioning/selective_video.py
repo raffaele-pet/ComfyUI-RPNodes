@@ -20,7 +20,7 @@ import torch
 import torch.nn.functional as F
 from aiohttp import web
 from PIL import Image
-from scipy.ndimage import binary_fill_holes, distance_transform_edt, maximum_filter
+from scipy.ndimage import binary_fill_holes, maximum_filter
 
 import comfy.model_management as model_management
 import comfy.utils
@@ -146,7 +146,7 @@ def preview_frame(source, index):
         return preview_pixels(image)
 
 
-def parse_groups(data, filename, frame_count, *, edge_fill=False):
+def parse_groups(data, filename, frame_count):
     if not isinstance(data, dict):
         raise ValueError("Use the editor to configure selection groups.")
     groups = data.get("groups")
@@ -174,27 +174,21 @@ def parse_groups(data, filename, frame_count, *, edge_fill=False):
         name = group.get("name")
         if not isinstance(name, str) or not 0 < len(name.strip()) <= 120:
             raise ValueError("Enter a group name of up to 120 characters.")
-        if edge_fill:
-            fill_from_edges = group.get("fill_from_edges", True)
-            if type(fill_from_edges) is not bool:
-                raise ValueError("Fill inward from edges must be enabled or disabled.")
-            effect = {"fill_from_edges": fill_from_edges}
-        else:
-            kind = group.get("preprocessor", "none" if "selections" in data else "segmentation")
-            # Old workflows keep their saved masks when the rectangle is removed.
-            kind = {"openpose": "pose_guide", "rectangle_guide": "none"}.get(kind, kind)
-            if kind not in ("none", *MAP_PREPROCESSORS, *GUIDE_MODES):
-                raise ValueError("Unknown group preprocessor.")
-            effect = {"preprocessor": kind}
-            opacity = group.get("segmentation_opacity", 0.5)
-            if type(opacity) not in (int, float) or not 0 <= opacity <= 1:
-                raise ValueError("Segmentation opacity must be between 0 and 1.")
-            effect["segmentation_opacity"] = opacity
-            if kind in GUIDE_MODES:
-                effect["guide_scale"] = guide_scale(group.get("guide_scale", [1, 1]))
-                effect["guide_offset"], effect["guide_rotation"] = guide_placement(
-                    group.get("guide_offset", [0, 0]), group.get("guide_rotation", 0),
-                )
+        kind = group.get("preprocessor", "none" if "selections" in data else "segmentation")
+        # Old workflows keep their saved masks when the rectangle is removed.
+        kind = {"openpose": "pose_guide", "rectangle_guide": "none"}.get(kind, kind)
+        if kind not in ("none", *MAP_PREPROCESSORS, *GUIDE_MODES):
+            raise ValueError("Unknown group preprocessor.")
+        effect = {"preprocessor": kind}
+        opacity = group.get("segmentation_opacity", 0.5)
+        if type(opacity) not in (int, float) or not 0 <= opacity <= 1:
+            raise ValueError("Segmentation opacity must be between 0 and 1.")
+        effect["segmentation_opacity"] = opacity
+        if kind in GUIDE_MODES:
+            effect["guide_scale"] = guide_scale(group.get("guide_scale", [1, 1]))
+            effect["guide_offset"], effect["guide_rotation"] = guide_placement(
+                group.get("guide_offset", [0, 0]), group.get("guide_rotation", 0),
+            )
         color = group.get("color", "#1678ff")
         if not isinstance(color, str) or len(color) != 7 or not color.startswith("#"):
             raise ValueError("Group color must be a hex RGB color.")
@@ -568,30 +562,6 @@ def resize_components(components, width, height, check):
         components.alpha = resize_selection_batch(alpha, width, height, "bilinear")
 
 
-def fill_frame_from_edges(frame, selection, fill):
-    if not fill.any():
-        frame[selection] = 0
-        return
-
-    # One background pixel around the selection's bounds is enough to find
-    # the nearest available source pixel for every selected pixel.
-    rows = np.flatnonzero(selection.any(axis=1))
-    columns = np.flatnonzero(selection.any(axis=0))
-    bounds = (
-        slice(max(0, rows[0] - 1), rows[-1] + 2),
-        slice(max(0, columns[0] - 1), columns[-1] + 2),
-    )
-    region = frame[bounds]
-    selection = selection[bounds]
-    fill = fill[bounds]
-    if selection.all():
-        region[selection] = 0
-        return
-    y, x = distance_transform_edt(selection, return_distances=False, return_indices=True)
-    region[fill] = region[y[fill], x[fill]]
-    region[selection & ~fill] = 0
-
-
 def selection_mask(packed, group, source_size, output_size):
     source_width, source_height = source_size
     mask = expanded_masks(packed, source_height, source_width, group["expand"], group["fill_holes"])
@@ -606,9 +576,9 @@ def tint_selection(images, mask, group):
     images[mask] = torch.lerp(images[mask], color, group["segmentation_opacity"])
 
 
-def apply_selections(images, groups, tracks, indices, source_size, *, edge_fill=False, guides=None, detector=None,
+def apply_selections(images, groups, tracks, indices, source_size, *, guides=None, detector=None,
                      artwork=None, check=model_management.throw_exception_if_processing_interrupted):
-    kinds = set() if edge_fill else {group["preprocessor"] for group in groups} & {"depth", "canny"}
+    kinds = {group["preprocessor"] for group in groups} & {"depth", "canny"}
     processors = prepare_preprocessors(kinds) if kinds else {}
     progress = comfy.utils.ProgressBar(len(images)) if artwork is None else None
     height, width = images.shape[1:3]
@@ -641,15 +611,10 @@ def apply_selections(images, groups, tracks, indices, source_size, *, edge_fill=
             maps[name] = resize_frames(mapped, height, width)
 
         union = mask_frames[start:start + len(chunk)]
-        if edge_fill:
-            fill = torch.zeros_like(union, dtype=torch.bool)
         guide_items = []
         for group_id, group, section, packed in active:
             mask = selection_mask(packed, group, source_size, (width, height))
             union[section][mask] = 1
-            if edge_fill:
-                fill[section][mask] = group["fill_from_edges"]
-                continue
             kind = group["preprocessor"]
             if kind == "none":
                 continue
@@ -659,9 +624,6 @@ def apply_selections(images, groups, tracks, indices, source_size, *, edge_fill=
                 tint_selection(chunk[section], mask, group)
             else:
                 chunk[section][mask] = maps[kind][section][mask]
-        if edge_fill and active:
-            for frame, selection, fill_pixels in zip(chunk.numpy(), union.numpy(), fill.numpy()):
-                fill_frame_from_edges(frame, selection.astype(bool), fill_pixels)
         if guide_items:
             render_guides(guides[start:start + len(chunk)], guide_items, rgb, detector, artwork, start)
         if progress:
@@ -733,9 +695,11 @@ def load_options(data):
     return tuple(options.values())
 
 
-class _SelectiveVideo(io.ComfyNode):
-    edge_fill = False
-    guide_modes = False
+class RPSelectiveVideoGuides(io.ComfyNode):
+    title = "RP Selective Video Guides"
+    description = "Track selections and prepare selective maps or resizable OpenPose guides with alpha."
+    aliases = ["SAM3 video", "selective depth", "video segmentation", "video restoration",
+               "transparent guide", "OpenPose face"]
 
     @classmethod
     def define_schema(cls):
@@ -747,7 +711,7 @@ class _SelectiveVideo(io.ComfyNode):
             search_aliases=cls.aliases,
             inputs=[
                 io.Combo.Input("video", options=_available_videos(), upload=io.UploadType.video),
-                io.String.Input("selections", default='{"selections":[]}' if cls.guide_modes else '{"groups":[]}'),
+                io.String.Input("selections", default='{"selections":[]}'),
                 io.Float.Input("force_rate", default=0, min=0, max=60, step=1, optional=True,
                                tooltip="Resample to this FPS before skipping or selecting frames. 0 keeps the source rate."),
                 io.Int.Input("custom_width", default=0, min=0, max=MAX_RESOLUTION, optional=True,
@@ -764,10 +728,9 @@ class _SelectiveVideo(io.ComfyNode):
             ],
             outputs=[
                 io.Video.Output(display_name="video"),
-                io.Image.Output(display_name="frames_map_guide" if cls.guide_modes else "frames"),
-                *([io.Image.Output(display_name="frames_transparent_guide",
-                                   tooltip="RGBA frames with the transparent guides. Use RP Save Transparent Video to export with alpha.")]
-                  if cls.guide_modes else []),
+                io.Image.Output(display_name="frames_map_guide"),
+                io.Image.Output(display_name="frames_transparent_guide",
+                                tooltip="RGBA frames with the transparent guides. Use RP Save Transparent Video to export with alpha."),
                 io.Image.Output(display_name="original_frames", tooltip="Sampled and resized source RGB frames before applying selections."),
                 io.Int.Output(display_name="frame_count"),
                 io.Audio.Output(display_name="audio"),
@@ -795,12 +758,10 @@ class _SelectiveVideo(io.ComfyNode):
                 frame_load_cap=0, skip_first_frames=0, select_every_nth=1, format="None"):
         source = input_video(video)
         options = (force_rate, custom_width, custom_height, frame_load_cap, skip_first_frames, select_every_nth, format)
-        groups = parse_groups(json.loads(selections), video, len(video_timeline(source).frames),
-                              edge_fill=cls.edge_fill)
-        if cls.guide_modes:
-            prepared = find_prepared(key=preparation_key(source, options, groups))
-            if prepared is not None:
-                return io.NodeOutput(*prepared.result)
+        groups = parse_groups(json.loads(selections), video, len(video_timeline(source).frames))
+        prepared = find_prepared(key=preparation_key(source, options, groups))
+        if prepared is not None:
+            return io.NodeOutput(*prepared.result)
         with INFERENCE_LOCK if groups else nullcontext():
             result = cls.build_video(source, groups, options, model_management.throw_exception_if_processing_interrupted)
         return io.NodeOutput(*result.result)
@@ -814,10 +775,8 @@ class _SelectiveVideo(io.ComfyNode):
             timeline, force_rate, skip_first_frames, select_every_nth, frame_load_cap, format,
         )
         width, height = target_size(*timeline.size, custom_width, custom_height, format)
-        guide_kinds = {group["preprocessor"] for group in groups} & set(GUIDE_MODES) if cls.guide_modes else set()
-        composite = bool(groups) and (cls.edge_fill or any(
-            group["preprocessor"] in MAP_PREPROCESSORS for group in groups
-        ))
+        guide_kinds = {group["preprocessor"] for group in groups} & set(GUIDE_MODES)
+        composite = any(group["preprocessor"] in MAP_PREPROCESSORS for group in groups)
         if prepare:
             bytes_per_pixel = 16 + 12 * composite + 8 * bool(guide_kinds)
             reserve_prepared_memory(len(indices) * width * height * bytes_per_pixel)
@@ -840,7 +799,7 @@ class _SelectiveVideo(io.ComfyNode):
                 components.images = original_frames.clone()
             with guide_detector() if guide_kinds & POSE_GUIDES else nullcontext() as detector:
                 masks = apply_selections(components.images, groups, tracks, indices, timeline.size,
-                                         edge_fill=cls.edge_fill, guides=guides, detector=detector,
+                                         guides=guides, detector=detector,
                                          artwork=artwork, check=check)
         else:
             masks = torch.zeros(1, 1, 1).expand(count, height, width)
@@ -864,12 +823,10 @@ class _SelectiveVideo(io.ComfyNode):
         }
         mask_images = masks[..., None].expand(-1, -1, -1, 3)
         mask_video = InputImpl.VideoFromComponents(VideoComponents(images=mask_images, frame_rate=components.frame_rate))
-        outputs = (output, components.images)
-        if cls.guide_modes:
-            if guides is None:
-                guides = torch.zeros((1, 1, 1, 4), dtype=torch.float16).expand(count, height, width, 4)
-            outputs += (guides,)
-        outputs += (original_frames, count, components.audio, info, mask_images, mask_video, masks)
+        if guides is None:
+            guides = torch.zeros((1, 1, 1, 4), dtype=torch.float16).expand(count, height, width, 4)
+        outputs = (output, components.images, guides, original_frames, count, components.audio,
+                   info, mask_images, mask_video, masks)
         size_bytes = 0
         if prepare:
             storages = {value.untyped_storage().data_ptr(): value.untyped_storage().nbytes()
@@ -880,21 +837,6 @@ class _SelectiveVideo(io.ComfyNode):
             )
         return PreparedVideo(uuid4().hex, source, tracking, groups, tracks, indices, timeline.size,
                              outputs, artwork, size_bytes)
-
-
-class RPSelectiveVideoEdgeFill(_SelectiveVideo):
-    title = "RP Selective Video Edge Fill"
-    description = "Track selected objects and fill their regions inward with neighboring background pixels."
-    aliases = ["SAM3 video", "inward edge fill", "object removal", "replicate border"]
-    edge_fill = True
-
-
-class RPSelectiveVideoGuides(_SelectiveVideo):
-    title = "RP Selective Video Guides"
-    description = "Track selections and prepare selective maps or resizable OpenPose guides with alpha."
-    aliases = ["SAM3 video", "selective depth", "video segmentation", "video restoration",
-               "transparent guide", "OpenPose face"]
-    guide_modes = True
 
 
 def encoded_image(pixels, format):

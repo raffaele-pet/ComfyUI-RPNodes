@@ -93,28 +93,24 @@ test("old video-mask links migrate without moving the original video output", ()
     assert.equal(JSON.stringify(workflow), migrated);
 });
 
-test("older Input nodes become Guides while Edge Fill keeps its own outputs", () => {
+test("older Input nodes become Guides and keep their output links", () => {
     const names = ["video", "frames", "frame_count", "audio", "video_info", "MASK_IMAGE", "mask_video", "MASK", "original_frames"];
-    for (const type of ["RPSelectiveVideoInput", "RPSelectiveVideoEdgeFill"]) {
-        const node = {
-            id: 80, type,
-            outputs: names.map((name, index) => ({ name, links: [100 + index], slot_index: index })),
-        };
-        const workflow = {
-            nodes: [node],
-            links: names.map((_, index) => [100 + index, node.id, index, 81 + index, 0]),
-        };
-        extension.beforeConfigureGraph(workflow);
-        const guide = type === "RPSelectiveVideoInput";
-        const frameNames = guide ? ["frames_map_guide", "frames_transparent_guide"] : ["frames"];
-        const orderedNames = ["video", ...frameNames, "original_frames", ...names.slice(2, -1)];
-        assert.equal(node.type, guide ? "RPSelectiveVideoGuides" : type);
-        assert.deepEqual(Array.from(node.outputs, ({ name }) => name), orderedNames);
-        for (const [link, _, slot] of workflow.links) {
-            assert.equal(node.outputs[slot].name, link === 101 ? frameNames[0] : names[link - 100]);
-            assert.equal(node.outputs[slot].slot_index, slot);
-            assert.deepEqual(node.outputs[slot].links, [link]);
-        }
+    const node = {
+        id: 80, type: "RPSelectiveVideoInput",
+        outputs: names.map((name, index) => ({ name, links: [100 + index], slot_index: index })),
+    };
+    const workflow = {
+        nodes: [node],
+        links: names.map((_, index) => [100 + index, node.id, index, 81 + index, 0]),
+    };
+    extension.beforeConfigureGraph(workflow);
+    const orderedNames = ["video", "frames_map_guide", "frames_transparent_guide", "original_frames", ...names.slice(2, -1)];
+    assert.equal(node.type, "RPSelectiveVideoGuides");
+    assert.deepEqual(Array.from(node.outputs, ({ name }) => name), orderedNames);
+    for (const [link, _, slot] of workflow.links) {
+        assert.equal(node.outputs[slot].name, link === 101 ? "frames_map_guide" : names[link - 100]);
+        assert.equal(node.outputs[slot].slot_index, slot);
+        assert.deepEqual(node.outputs[slot].links, [link]);
     }
 });
 

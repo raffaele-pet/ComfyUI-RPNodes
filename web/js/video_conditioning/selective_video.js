@@ -15,14 +15,11 @@ const loadOptionDefaults = {
     format: "None",
 };
 
-const selectiveVideoOutputs = Object.entries({
-    video: "VIDEO", frames: "IMAGE", original_frames: "IMAGE", frame_count: "INT", audio: "AUDIO",
+const selectiveGuidesOutputs = Object.entries({
+    video: "VIDEO", frames_map_guide: "IMAGE", frames_transparent_guide: "IMAGE",
+    original_frames: "IMAGE", frame_count: "INT", audio: "AUDIO",
     video_info: "VHS_VIDEOINFO", MASK_IMAGE: "IMAGE", mask_video: "VIDEO", MASK: "MASK",
 });
-const selectiveGuidesOutputs = [
-    selectiveVideoOutputs[0], ["frames_map_guide", "IMAGE"], ["frames_transparent_guide", "IMAGE"],
-    ...selectiveVideoOutputs.slice(2),
-];
 
 function migrateSelectiveVideoOutputs(workflow) {
     const remaps = new Map();
@@ -36,24 +33,22 @@ function migrateSelectiveVideoOutputs(workflow) {
             }
             if (node.title === "RP Selective Video Input") node.title = "RP Selective Video Guides";
         }
-        const guides = node.type === "RPSelectiveVideoGuides";
-        if (!guides && node.type !== "RPSelectiveVideoEdgeFill") continue;
-        const schema = guides ? selectiveGuidesOutputs : selectiveVideoOutputs;
-        const canonical = schema.map(([name]) => name);
+        if (node.type !== "RPSelectiveVideoGuides") continue;
+        const canonical = selectiveGuidesOutputs.map(([name]) => name);
         const outputs = node.outputs;
         if (!outputs?.length ||
             (outputs.length === canonical.length && outputs.every(({ name }, index) => name === canonical[index]))) continue;
 
-        const aliases = guides ? {
+        const aliases = {
             video_mask: "mask_video", frames: "frames_map_guide", guide_video: "frames_transparent_guide",
-        } : { video_mask: "mask_video" };
+        };
         const slots = outputs.map(({ name }) => canonical.indexOf(aliases[name] ?? name));
         if (slots.includes(-1) || new Set(slots).size !== slots.length) continue;
 
         const removedVideo = outputs.findIndex(({ name }) => name === "guide_video");
-        if (guides && removedVideo >= 0) guideVideoSlots.set(node.id, removedVideo);
+        if (removedVideo >= 0) guideVideoSlots.set(node.id, removedVideo);
         const saved = new Map(slots.map((slot, index) => [slot, outputs[index]]));
-        node.outputs = schema.map(([name, type], slot) => {
+        node.outputs = selectiveGuidesOutputs.map(([name, type], slot) => {
             const old = saved.get(slot);
             if (!old) return { name, type, links: null };
             if ("slot_index" in old) old.slot_index = slot;
@@ -183,7 +178,7 @@ const selectionColors = {
     White: "#ffffff", Black: "#111111",
 };
 
-function colorPicker(onColor, palette) {
+function colorPicker(onColor) {
     const sample = swatch("");
     const hex = input("text", "", "Hex color");
     hex.maxLength = 7;
@@ -202,20 +197,16 @@ function colorPicker(onColor, palette) {
         }
         panel.hidden = false;
         toggle.setAttribute("aria-expanded", "true");
-        if (palette) paletteRow.firstElementChild.focus();
-        else {
-            hex.focus();
-            hex.select();
-        }
+        paletteRow.firstElementChild.focus();
     });
     toggle.append(sample);
-    toggle.setAttribute("aria-label", palette ? "Selection color" : "Group color");
+    toggle.setAttribute("aria-label", "Selection color");
     toggle.setAttribute("aria-expanded", "false");
 
     const closeButton = button("×", () => close(true));
     closeButton.setAttribute("aria-label", "Close color picker");
     const paletteRow = element("div", "", "rp-color-swatches");
-    for (const [name, color] of Object.entries(palette ?? {})) {
+    for (const [name, color] of Object.entries(selectionColors)) {
         const chip = button("", () => {
             setColor(color);
             onColor(color);
@@ -226,7 +217,7 @@ function colorPicker(onColor, palette) {
         chip.style.backgroundColor = color;
         paletteRow.append(chip);
     }
-    if (palette) panel.append(paletteRow);
+    panel.append(paletteRow);
     panel.append(row(hex, closeButton), ...channels.map((slider) => label(slider.ariaLabel, slider)));
     panel.addEventListener("keydown", (event) => {
         if (event.key !== "Escape") return;
@@ -356,12 +347,11 @@ const editorStyle = `
         font:14px/1.4 system-ui,sans-serif; }
     .rp-selective-editor::backdrop { background:#000b; }
     .rp-selective-editor * { box-sizing:border-box; }
-    .rp-selective-editor h2,.rp-selective-editor h3,.rp-selective-editor p { margin:0; }
+    .rp-selective-editor h2,.rp-selective-editor p { margin:0; }
     .rp-selective-editor h2 { font-size:19px; }
-    .rp-selective-editor h3 { font-size:15px; }
     .rp-selective-editor header,.rp-selective-editor footer,.rp-selective-editor .rp-row {
         display:flex; align-items:center; gap:8px; min-width:0; }
-    .rp-selective-editor header,.rp-selective-editor footer,.rp-selective-editor .rp-between { justify-content:space-between; }
+    .rp-selective-editor header,.rp-selective-editor footer { justify-content:space-between; }
     .rp-selective-editor .rp-layout { display:grid; grid-template-columns:minmax(0,1fr) minmax(300px,380px);
         gap:14px; flex:1; min-height:0; }
     .rp-selective-editor .rp-view { display:flex; flex-direction:column; gap:8px; min-width:0; min-height:0; }
@@ -412,16 +402,7 @@ const editorStyle = `
     .rp-selective-editor .rp-group-card { display:grid; gap:10px; min-width:0; padding:9px;
         border:1px solid var(--rp-group-color); border-radius:9px; }
     .rp-selective-editor .rp-group-content { display:grid; gap:8px; min-width:0; }
-    .rp-selective-editor .rp-check-result { line-height:1.35; font-size:13px; overflow-wrap:anywhere; }
-    .rp-selective-editor .rp-check-result:empty,.rp-selective-editor .rp-status:empty { display:none; }
-    .rp-selective-editor .rp-group-title { font-weight:650; }
-    .rp-selective-editor .rp-part-list:empty,.rp-selective-editor .rp-candidates:empty { display:none; }
-    .rp-selective-editor .rp-part-label { border-color:transparent; background:transparent; }
-    .rp-selective-editor .rp-part-label:hover { background:var(--comfy-input-bg,#191b20); }
-    .rp-selective-editor .rp-part-actions { gap:5px; }
-    .rp-selective-editor .rp-part-actions button { padding:3px 7px; }
-    .rp-selective-editor .rp-selection-divider { width:100%; margin:2px 0 0; border:0;
-        border-top:1px solid var(--border-color,#545761); }
+    .rp-selective-editor .rp-status:empty,.rp-selective-editor .rp-candidates:empty { display:none; }
     .rp-selective-editor .rp-truncate { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; text-align:left; min-width:0; }
     .rp-selective-editor .rp-status { min-height:20px; opacity:.86; }
     .rp-selective-editor .rp-dot { display:inline-block; height:10px; width:10px; flex:0 0 10px; border-radius:50%; }
@@ -472,9 +453,8 @@ const editorStyle = `
     }
 `;
 
-function openEditor(video, groups, session, edgeFill, withGuides, loadingSettings, onSave) {
-    const modal = element("dialog", "", "rp-selective-editor");
-    if (withGuides) modal.classList.add("rp-selective-guides");
+function openEditor(video, groups, session, loadingSettings, onSave) {
+    const modal = element("dialog", "", "rp-selective-editor rp-selective-guides");
     modal.setAttribute("aria-label", "Selective Video · Selection editor");
     const life = new AbortController();
     const canvas = element("canvas");
@@ -494,43 +474,32 @@ function openEditor(video, groups, session, edgeFill, withGuides, loadingSetting
     const status = element("p", "", "rp-status");
     status.setAttribute("role", "status");
 
-    const name = input("text", "", "Group name");
-    name.maxLength = 120;
-    name.placeholder = "Group name";
-    name.className = "rp-flex";
-    name.hidden = true;
-    const mode = edgeFill ? input("checkbox", "", "Fill inward from edges") : element("select");
-    if (edgeFill) {
-        mode.checked = true;
-        mode.title = "Copy the nearest background pixels inward. Turn off to leave the selection black.";
-        mode.addEventListener("change", () => { activeGroup.fill_from_edges = mode.checked; });
-    } else {
-        mode.setAttribute("aria-label", "Selection preprocessor");
-        mode.append(new Option("Select the guide", "none"));
-        for (const [label, options] of [
-            ["Map guide", guideMaps],
-            ["Transparent guide", guideModes],
-        ]) {
-            const section = element("optgroup");
-            section.label = label;
-            for (const [value, title] of Object.entries(options)) section.append(new Option(title, value));
-            mode.append(section);
-        }
-        mode.addEventListener("change", () => {
-            if (!activeGroup) return;
-            activeGroup.preprocessor = mode.value;
-            mode.classList.toggle("rp-guide-placeholder", mode.value === "none");
-            showTransparentGuide(mode.value);
-            guideEditor.update(activeGroup, currentFrame);
-            draw();
-        });
+    const mode = element("select");
+    mode.setAttribute("aria-label", "Selection preprocessor");
+    mode.append(new Option("Select the guide", "none"));
+    for (const [label, options] of [
+        ["Map guide", guideMaps],
+        ["Transparent guide", guideModes],
+    ]) {
+        const section = element("optgroup");
+        section.label = label;
+        for (const [value, title] of Object.entries(options)) section.append(new Option(title, value));
+        mode.append(section);
     }
+    mode.addEventListener("change", () => {
+        if (!activeGroup) return;
+        activeGroup.preprocessor = mode.value;
+        mode.classList.toggle("rp-guide-placeholder", mode.value === "none");
+        showTransparentGuide(mode.value);
+        guideEditor.update(activeGroup, currentFrame);
+        draw();
+    });
     const color = colorPicker((value) => {
         activeGroup.color = value;
         syncGroupCard(activeGroup);
-        if (withGuides) renderAnchors();
+        renderAnchors();
         draw();
-    }, withGuides ? selectionColors : undefined);
+    });
     const expansion = input("number", defaultExpansion, "Mask expansion in source pixels");
     expansion.className = "rp-small-number";
     expansion.min = 0;
@@ -556,7 +525,6 @@ function openEditor(video, groups, session, edgeFill, withGuides, loadingSetting
     from.placeholder = "Start";
     to.placeholder = "End";
     const groupList = element("div", "", "rp-list rp-group-list");
-    const partList = element("div", "", "rp-list rp-part-list");
     const candidateList = element("div", "", "rp-list rp-candidates");
     const anchors = element("div", "", "rp-anchors");
     const showSelection = input("checkbox", "", "Selection");
@@ -566,8 +534,6 @@ function openEditor(video, groups, session, edgeFill, withGuides, loadingSetting
     spinner.hidden = true;
     spinner.setAttribute("role", "status");
     spinner.setAttribute("aria-label", "Preparing selections");
-    const checkSummary = element("p", "", "rp-check-result");
-    checkSummary.setAttribute("role", "status");
     const groupHeaders = new Map();
     const currentParts = new WeakMap();
     const anchorBitmaps = new Map();
@@ -582,7 +548,7 @@ function openEditor(video, groups, session, edgeFill, withGuides, loadingSetting
         return { name: "", color, expand: defaultExpansion, fill_holes: true, preprocessor: "none",
             segmentation_opacity: 0.5, parts: [] };
     }
-    if (withGuides && !groups.length) groups.push(newSelection());
+    if (!groups.length) groups.push(newSelection());
     let activeGroup = groups[0] ?? null;
     let currentPart = null;
     let timestamps = [];
@@ -593,8 +559,6 @@ function openEditor(video, groups, session, edgeFill, withGuides, loadingSetting
     let candidates = [];
     let checked = [];
     let detecting = false;
-    let checkRun;
-    let checkResult;
     let restoring = false;
     let tracking = false;
     let frameFetch;
@@ -607,7 +571,7 @@ function openEditor(video, groups, session, edgeFill, withGuides, loadingSetting
     let ticket = session.signature === signature(groups) ? session.ticket : null;
     let prepared = session.prepared;
     let preparedSignature = session.preparedSignature;
-    if (withGuides && session.previewMode === "guide") {
+    if (session.previewMode === "guide") {
         showSelection.checked = false;
         showGuide.checked = true;
     }
@@ -642,7 +606,7 @@ function openEditor(video, groups, session, edgeFill, withGuides, loadingSetting
         const frame = shownFrame;
         const version = ++drawVersion;
         preparedFetch?.abort();
-        if (withGuides && prepared && canShowPrepared(groups, loadingSettings, preparedSignature, activeGroup)) {
+        if (prepared && canShowPrepared(groups, loadingSettings, preparedSignature, activeGroup)) {
             const controller = new AbortController();
             preparedFetch = controller;
             const query = new URLSearchParams({
@@ -670,16 +634,6 @@ function openEditor(video, groups, session, edgeFill, withGuides, loadingSetting
             }
         }
         const scale = photo.width / sourceWidth;
-        if (checkResult?.frame === frame) {
-            const { group, bitmap } = checkResult;
-            const overlay = bitmap ? {
-                bitmaps: [bitmap], color: group.color, opacity: 0.57,
-                radius: Math.round((group.expand ?? defaultExpansion) * scale), fillHoles: group.fill_holes ?? true,
-            } : null;
-            paintFrame(overlay ? [overlay] : [], group === activeGroup ? overlay : null);
-            return;
-        }
-
         const visibleGroups = groups.filter(({ parts }) => parts.length);
         const tracked = frameMasks.get(frame) ?? [];
         const overlays = await loadGroupOverlays(visibleGroups, frame, tracked,
@@ -696,13 +650,13 @@ function openEditor(video, groups, session, edgeFill, withGuides, loadingSetting
     }
 
     function paintFrame(overlays, activeOverlay) {
-        if (withGuides && !showSelection.checked) {
+        if (!showSelection.checked) {
             for (const overlay of overlays) {
                 if (!showGuide.checked || overlay.preprocessor !== "segmentation") overlay.opacity = 0;
             }
         }
-        if (!guideEditor || !showGuide.checked || !Object.hasOwn(guideModes, activeGroup?.preprocessor)) {
-            guideEditor?.update(activeGroup, shownFrame);
+        if (!showGuide.checked || !Object.hasOwn(guideModes, activeGroup?.preprocessor)) {
+            guideEditor.update(activeGroup, shownFrame);
             paint(photo, overlays);
             return;
         }
@@ -711,41 +665,34 @@ function openEditor(video, groups, session, edgeFill, withGuides, loadingSetting
             paint(photo, overlays);
             return;
         }
-        if (!withGuides) activeOverlay.opacity = 0;
         paint(photo, overlays, (overlay, mask) => {
             if (overlay === activeOverlay) guideEditor.update(activeGroup, shownFrame, mask);
         });
     }
 
     function setFrameStatus() {
-        if (tracking) viewStatus.textContent = withGuides ? "Preparing selections and guides…" : "Tracking groups with SAM 3.1…";
+        if (tracking) viewStatus.textContent = "Preparing selections and guides…";
         else if (shownFrame >= 0) {
-            const state = checkResult ? "Detection check"
-                : ticket ? "Tracked masks" : "Saved masks on anchor frames";
+            const state = ticket ? "Tracked masks" : "Saved masks on anchor frames";
             viewStatus.textContent = `Frame ${shownFrame + 1} of ${timestamps.length} · ${state}`;
         }
     }
 
     function updateButtons() {
         const ready = shownFrame === currentFrame && shownFrame >= 0;
-        const busy = detecting || restoring || tracking || Boolean(checkRun);
+        const busy = detecting || restoring || tracking;
         detect.disabled = busy || !!playback || !ready || !activeGroup || !prompt.value.trim();
-        add.disabled = busy || (!withGuides && !currentPart);
+        add.disabled = busy;
         track.disabled = !tracking && (!groups.some(({ parts }) => parts.length) || !ready || busy);
-        for (const [group, { check }] of groupHeaders) {
-            if (check) check.disabled = busy || !ready || !group.parts.length;
-        }
-        clearCheckButton.hidden = !checkResult && !checkRun;
-        track.textContent = tracking ? (withGuides ? "Cancel preparation" : "Cancel tracking") : "Track & preview";
-        const paused = withGuides && tracking;
-        spinner.hidden = !paused;
-        side.inert = paused || !!playback;
-        anchors.inert = paused;
-        apply.disabled = withGuides && (busy || !ready);
-        slider.disabled = frameInput.disabled = paused || !timestamps.length;
-        previous.disabled = paused || !timestamps.length || !currentFrame;
-        next.disabled = paused || !timestamps.length || currentFrame >= timestamps.length - 1;
-        play.disabled = paused || !timestamps.length || detecting || restoring;
+        track.textContent = tracking ? "Cancel preparation" : "Track & preview";
+        spinner.hidden = !tracking;
+        side.inert = tracking || !!playback;
+        anchors.inert = tracking;
+        apply.disabled = busy || !ready;
+        slider.disabled = frameInput.disabled = tracking || !timestamps.length;
+        previous.disabled = tracking || !timestamps.length || !currentFrame;
+        next.disabled = tracking || !timestamps.length || currentFrame >= timestamps.length - 1;
+        play.disabled = tracking || !timestamps.length || detecting || restoring;
     }
 
     function clearDetection() {
@@ -758,53 +705,7 @@ function openEditor(video, groups, session, edgeFill, withGuides, loadingSetting
         draw();
     }
 
-    function clearCheck() {
-        checkRun?.abort();
-        checkResult?.bitmap?.close();
-        checkResult = null;
-        checkSummary.textContent = "";
-        setFrameStatus();
-        updateButtons();
-        draw();
-    }
-
-    async function checkGroup(group) {
-        const frame = shownFrame;
-        clearCheck();
-        const controller = new AbortController();
-        checkRun = controller;
-        updateButtons();
-        checkSummary.textContent = `Checking frame ${frame + 1} using approved masks…`;
-        try {
-            const { detection } = await previewJob("/check-group", {
-                video, frame, ticket,
-                group: { ...withoutPreviews([group])[0], name: getName(group) },
-                group_index: groups.filter(({ parts }) => parts.length).indexOf(group),
-            }, controller.signal);
-            const { mask, results } = detection;
-            const bitmap = mask ? await decodeMask(mask) : null;
-            if (controller.signal.aborted || frame !== shownFrame) {
-                bitmap?.close();
-                return;
-            }
-            checkResult = { bitmap, group, frame };
-            const summary = results.map(({ text, matches }) => `${text} (${matches} ${matches === 1 ? "match" : "matches"})`);
-            checkSummary.textContent = `Frame ${frame + 1} · ${summary.join(" · ")}`;
-            setFrameStatus();
-            draw();
-        } catch (error) {
-            if (!controller.signal.aborted) checkSummary.textContent = error.message;
-        } finally {
-            if (checkRun === controller) checkRun = null;
-            updateButtons();
-            restoreAnchors(shownFrame);
-        }
-    }
-
-    const clearCheckButton = button("Clear check", clearCheck);
-
     function openSelection(part) {
-        clearCheck();
         currentPart = part;
         if (activeGroup) currentParts.set(activeGroup, part);
         prompt.value = part?.text ?? "";
@@ -817,19 +718,15 @@ function openEditor(video, groups, session, edgeFill, withGuides, loadingSetting
     }
 
     function openGroup(group) {
-        if (withGuides && group !== activeGroup) showTransparentGuide(group?.preprocessor);
+        if (group !== activeGroup) showTransparentGuide(group?.preprocessor);
         activeGroup = group;
-        guideEditor?.update(group, currentFrame);
+        guideEditor.update(group, currentFrame);
         const part = currentParts.has(group) ? currentParts.get(group) : group?.parts.at(-1);
         openSelection(group?.parts.includes(part) ? part : null);
-        name.hidden = true;
         color.close();
         if (group) {
-            if (edgeFill) mode.checked = group.fill_from_edges ?? true;
-            else {
-                mode.value = group.preprocessor ?? "none";
-                mode.classList.toggle("rp-guide-placeholder", mode.value === "none");
-            }
+            mode.value = group.preprocessor ?? "none";
+            mode.classList.toggle("rp-guide-placeholder", mode.value === "none");
             color.setColor(group.color ?? colors[0]);
             expansion.value = group.expand ?? defaultExpansion;
             fillHoles.checked = group.fill_holes ?? true;
@@ -839,7 +736,7 @@ function openEditor(video, groups, session, edgeFill, withGuides, loadingSetting
     }
 
     async function restoreAnchors(index) {
-        if (restoring || detecting || tracking || checkRun || index !== shownFrame || index < 0) return;
+        if (restoring || detecting || tracking || index !== shownFrame || index < 0) return;
         const missing = groups.flatMap(({ parts }) => parts).filter((part) => (
             part.frame === index && !part.preview && !restoreFailed.has(part)
         ));
@@ -1005,13 +902,12 @@ function openEditor(video, groups, session, edgeFill, withGuides, loadingSetting
             return;
         }
         if (target !== currentFrame) {
-            clearCheck();
             clearDetection();
             drawVersion += 1;
             status.textContent = "";
         }
         currentFrame = target;
-        guideEditor?.update(activeGroup, target);
+        guideEditor.update(activeGroup, target);
         session.frame = target;
         frameFetch?.abort();
         const controller = new AbortController();
@@ -1056,9 +952,8 @@ function openEditor(video, groups, session, edgeFill, withGuides, loadingSetting
             return;
         }
         stopPlayback();
-        clearCheck();
         const requestSignature = signature(groups);
-        const readyKey = withGuides ? preparationSignature(groups, loadingSettings) : null;
+        const readyKey = preparationSignature(groups, loadingSettings);
         const controller = new AbortController();
         const { signal } = controller;
         trackFetch = controller;
@@ -1068,26 +963,24 @@ function openEditor(video, groups, session, edgeFill, withGuides, loadingSetting
         setFrameStatus();
         try {
             const trackedGroups = withoutPreviews(groups.map((group) => ({ ...group, name: getName(group) })));
-            const result = withGuides
-                ? await previewJob("/prepare", { video, selections: guideSelections(trackedGroups), settings: loadingSettings }, signal)
-                : await previewJob("/track", { video, groups: trackedGroups }, signal);
+            const result = await previewJob("/prepare", {
+                video, selections: guideSelections(trackedGroups), settings: loadingSettings,
+            }, signal);
             if (signal.aborted || requestSignature !== signature(groups)) return;
             ticket = result.ticket;
             Object.assign(session, { signature: requestSignature, ticket });
-            if (withGuides) {
-                prepared = result.prepared;
-                preparedSignature = readyKey;
-                Object.assign(session, { prepared, preparedSignature });
-                if (applyAfter) {
-                    const mode = previewMode();
-                    const { video: asset } = await previewJob("/prepared-video", {
-                        ticket: prepared, mode, frame: currentFrame,
-                    }, signal);
-                    if (!signal.aborted) saveAndClose(asset);
-                    return;
-                }
-                draw();
+            prepared = result.prepared;
+            preparedSignature = readyKey;
+            Object.assign(session, { prepared, preparedSignature });
+            if (applyAfter) {
+                const mode = previewMode();
+                const { video: asset } = await previewJob("/prepared-video", {
+                    ticket: prepared, mode, frame: currentFrame,
+                }, signal);
+                if (!signal.aborted) saveAndClose(asset);
+                return;
             }
+            draw();
             frameMasks.clear();
             if (shownFrame >= 0) await loadFrameMasks(shownFrame, signal);
         } catch (error) {
@@ -1127,12 +1020,10 @@ function openEditor(video, groups, session, edgeFill, withGuides, loadingSetting
         const part = { text, frame, threshold: confidence };
         if (start) part.start = start;
         if (end !== null) part.end = end;
-        const groupSettings = { expand: radius, fill_holes: fillHoles.checked };
-        if (!edgeFill) groupSettings.preprocessor = mode.value;
-        const previous = withGuides ? group.parts.find((saved) => (
+        const groupSettings = { expand: radius, fill_holes: fillHoles.checked, preprocessor: mode.value };
+        const previous = group.parts.find((saved) => (
             saved.frame === frame && saved.text.toLowerCase() === text.toLowerCase()
-        )) : currentPart;
-        clearCheck();
+        ));
         clearDetection();
         const version = draftVersion;
         detecting = true;
@@ -1165,7 +1056,6 @@ function openEditor(video, groups, session, edgeFill, withGuides, loadingSetting
                         return;
                     }
                     checked = checkbox.checked ? [...checked, index] : checked.filter((i) => i !== index);
-                    clearCheck();
                     saveDetection(group, part);
                 });
                 const entry = label("", checkbox);
@@ -1189,9 +1079,9 @@ function openEditor(video, groups, session, edgeFill, withGuides, loadingSetting
             preview: mergedPreview(candidates, checked),
         };
         if (!group.name.trim()) group.name = part.text.toUpperCase();
-        const index = withGuides ? group.parts.findIndex((saved) => (
+        const index = group.parts.findIndex((saved) => (
             saved.frame === part.frame && saved.text.toLowerCase() === part.text.toLowerCase()
-        )) : group.parts.indexOf(currentPart);
+        ));
         if (index < 0) group.parts.push(part);
         else group.parts[index] = part;
         currentPart = part;
@@ -1204,62 +1094,25 @@ function openEditor(video, groups, session, edgeFill, withGuides, loadingSetting
     }
 
     const add = button("Add selection", () => {
-        if (withGuides) {
-            const selection = newSelection();
-            groups.push(selection);
-            openGroup(selection);
-            prompt.focus();
-            return;
-        }
-        openSelection(null);
-        renderParts();
+        const selection = newSelection();
+        groups.push(selection);
+        openGroup(selection);
         prompt.focus();
     });
 
-    function renderParts() {
-        partList.replaceChildren();
-        if (withGuides || !activeGroup) return;
-        const group = activeGroup;
-        for (const part of group.parts) {
-            if (part === currentPart) continue;
-            const open = button(`${part.text} · Frame ${part.frame + 1}`, () => {
-                openSelection(part);
-                renderParts();
-                seek(part.frame);
-                prompt.focus();
-            }, "rp-flex rp-truncate rp-part-label");
-            open.disabled = !timestamps.length;
-            const remove = button("×", () => {
-                group.parts.splice(group.parts.indexOf(part), 1);
-                clearCheck();
-                invalidateTracking();
-                syncGroupCard(group);
-                renderParts();
-                renderAnchors();
-                updateButtons();
-            });
-            remove.setAttribute("aria-label", `Remove selection ${part.text} on frame ${part.frame + 1}`);
-            const actions = row(open, remove);
-            actions.classList.add("rp-part-actions");
-            partList.append(actions);
-        }
-    }
-
     function renderAnchors() {
         anchors.replaceChildren();
-        const entries = withGuides ? groups.flatMap((group) => (
+        const entries = groups.flatMap((group) => (
             [...new Set(group.parts.map(({ frame }) => frame))].map((frame) => ({ frame, group }))
-        )) : [...new Set(groups.flatMap(({ parts }) => parts.map(({ frame }) => frame)))].map((frame) => ({ frame }));
+        ));
         if (!entries.length) return;
         anchors.append(element("span", "Anchors"));
         entries.sort((a, b) => a.frame - b.frame);
         for (const { frame, group } of entries) {
-            const name = group?.parts.filter((part) => part.frame === frame).map(({ text }) => text).join(", ");
+            const name = group.parts.filter((part) => part.frame === frame).map(({ text }) => text).join(", ");
             const jump = button(`#${frame + 1}`, () => {
-                if (group) {
-                    if (activeGroup !== group) openGroup(group);
-                    openSelection(group.parts.filter((part) => part.frame === frame).at(-1));
-                }
+                if (activeGroup !== group) openGroup(group);
+                openSelection(group.parts.filter((part) => part.frame === frame).at(-1));
                 seek(frame);
             });
             jump.setAttribute("aria-label", `Go to anchor frame ${frame + 1}`);
@@ -1267,25 +1120,20 @@ function openEditor(video, groups, session, edgeFill, withGuides, loadingSetting
             jump.setAttribute("aria-pressed", String(frame === currentFrame));
             jump.disabled = !timestamps.length;
             const remove = button("", () => {
-                for (const target of group ? [group] : groups) {
-                    target.parts = target.parts.filter((part) => part.frame !== frame);
+                group.parts = group.parts.filter((part) => part.frame !== frame);
+                if (group === activeGroup && currentPart?.frame === frame) {
+                    openSelection(group.parts.at(-1));
                 }
-                if ((!group || group === activeGroup) && currentPart?.frame === frame) {
-                    openSelection(withGuides ? group.parts.at(-1) : null);
-                }
-                else clearCheck();
                 invalidateTracking();
                 for (const group of groups) syncGroupCard(group);
-                renderParts();
                 renderAnchors();
                 updateButtons();
             }, "rp-anchor-remove");
             remove.setAttribute("aria-label", `Remove anchor frame ${frame + 1}`);
-            remove.title = group ? `Remove this card’s detections on frame ${frame + 1}`
-                : "Remove all selections anchored to this frame";
+            remove.title = `Remove this card’s detections on frame ${frame + 1}`;
             remove.disabled = !timestamps.length;
             const chip = element("span", "", "rp-anchor");
-            if (group) chip.style.setProperty("--rp-anchor-color", group.color);
+            chip.style.setProperty("--rp-anchor-color", group.color);
             chip.append(jump, remove);
             anchors.append(chip);
         }
@@ -1295,84 +1143,33 @@ function openEditor(video, groups, session, edgeFill, withGuides, loadingSetting
         const header = groupHeaders.get(group);
         if (!header) return;
         header.card.style.setProperty("--rp-group-color", group.color ?? colors[0]);
-        if (withGuides) {
-            const title = group.parts[0]?.text ?? "New selection";
-            if (header.open) header.open.textContent = title;
-            header.remove.setAttribute("aria-label", `Remove selection ${title}`);
-            return;
-        }
-        const title = getName(group);
-        header.open.textContent = title;
-        header.open.title = title;
-        header.rename.disabled = !group.parts.length;
-        header.remove.setAttribute("aria-label", `Remove group ${title}`);
+        const title = group.parts[0]?.text ?? "New selection";
+        if (header.open) header.open.textContent = title;
+        header.remove.setAttribute("aria-label", `Remove selection ${title}`);
     }
 
     function renderGroups() {
         groupList.replaceChildren();
         groupHeaders.clear();
-        if (withGuides) {
-            for (const selection of groups) {
-                const card = element("section", "", "rp-group-card");
-                const remove = button("×", () => {
-                    const index = groups.indexOf(selection);
-                    groups.splice(index, 1);
-                    if (selection.parts.length) invalidateTracking();
-                    if (!groups.length) groups.push(newSelection());
-                    openGroup(selection === activeGroup ? groups[Math.min(index, groups.length - 1)] : activeGroup);
-                }, "rp-selection-remove");
-                const open = selection === activeGroup ? null : button("", () => openGroup(selection), "rp-flex rp-truncate");
-                if (open) card.append(row(open, remove));
-                else {
-                    selectionRow.replaceChildren(prompt, detect, remove);
-                    card.append(draft);
-                }
-                groupHeaders.set(selection, { card, open, remove });
-                syncGroupCard(selection);
-                groupList.append(card);
-            }
-            renderAnchors();
-            updateButtons();
-            return;
-        }
-        for (const group of groups) {
-            const active = group === activeGroup;
+        for (const selection of groups) {
             const card = element("section", "", "rp-group-card");
-            const open = button("", () => openGroup(active ? null : group), "rp-flex rp-truncate rp-group-title");
-            open.setAttribute("aria-expanded", String(active));
-            const rename = button("✎", () => {
-                if (!active) openGroup(group);
-                name.hidden = false;
-                name.value = getName(group);
-                name.focus();
-                name.select();
-            });
-            rename.title = "Rename group";
-            rename.setAttribute("aria-label", "Rename group");
-            const check = button("Check group", () => {
-                if (!active) openGroup(group);
-                checkGroup(group);
-            });
-            check.title = "Check this group on the current frame using its approved masks";
             const remove = button("×", () => {
-                const index = groups.indexOf(group);
+                const index = groups.indexOf(selection);
                 groups.splice(index, 1);
-                if (group.parts.length) invalidateTracking();
-                if (active) {
-                    openGroup(groups[Math.min(index, groups.length - 1)] ?? null);
-                    return;
-                }
-                clearCheck();
-                name.hidden = true;
-                renderGroups();
-            });
-            card.append(row(open, rename, check, remove));
-            groupHeaders.set(group, { card, open, rename, check, remove });
-            syncGroupCard(group);
-            if (active) card.append(name, partList, checkSummary, draft);
+                if (selection.parts.length) invalidateTracking();
+                if (!groups.length) groups.push(newSelection());
+                openGroup(selection === activeGroup ? groups[Math.min(index, groups.length - 1)] : activeGroup);
+            }, "rp-selection-remove");
+            const open = selection === activeGroup ? null : button("", () => openGroup(selection), "rp-flex rp-truncate");
+            if (open) card.append(row(open, remove));
+            else {
+                selectionRow.replaceChildren(prompt, detect, remove);
+                card.append(draft);
+            }
+            groupHeaders.set(selection, { card, open, remove });
+            syncGroupCard(selection);
             groupList.append(card);
         }
-        renderParts();
         renderAnchors();
         updateButtons();
     }
@@ -1405,14 +1202,12 @@ function openEditor(video, groups, session, edgeFill, withGuides, loadingSetting
         stopPlayback();
         draw();
     });
-    if (withGuides) {
-        for (const field of [expansion, fillHoles]) field.addEventListener("change", () => {
-            if (!activeGroup || !expansion.checkValidity() || !Number.isInteger(expansion.valueAsNumber)) return;
-            activeGroup.expand = expansion.valueAsNumber;
-            activeGroup.fill_holes = fillHoles.checked;
-            draw();
-        });
-    }
+    for (const field of [expansion, fillHoles]) field.addEventListener("change", () => {
+        if (!activeGroup || !expansion.checkValidity() || !Number.isInteger(expansion.valueAsNumber)) return;
+        activeGroup.expand = expansion.valueAsNumber;
+        activeGroup.fill_holes = fillHoles.checked;
+        draw();
+    });
     for (const field of [prompt, threshold]) {
         field.addEventListener("input", () => {
             status.textContent = "";
@@ -1425,78 +1220,42 @@ function openEditor(video, groups, session, edgeFill, withGuides, loadingSetting
             if (!detect.disabled) detect.click();
         }
     });
-    name.addEventListener("change", () => {
-        if (!activeGroup || !name.value.trim()) return;
-        activeGroup.name = name.value.trim().toUpperCase();
-        syncGroupCard(activeGroup);
-    });
-    name.addEventListener("blur", () => { name.hidden = true; });
-    name.addEventListener("keydown", (event) => {
-        if (event.key === "Escape") {
-            event.preventDefault();
-            event.stopPropagation();
-            name.value = getName(activeGroup);
-            name.blur();
-        } else if (event.key === "Enter") {
-            event.preventDefault();
-            name.blur();
-        }
-    });
-
     const stage = element("div", "", "rp-stage");
     stage.append(canvas, player, spinner);
-    const guideEditor = withGuides ? createGuideEditor(stage, video, () => showGuide.checked, draw) : null;
-    const timeline = row(...(withGuides ? [play] : []), previous, slider, next, frameInput, time);
+    const guideEditor = createGuideEditor(stage, video, () => showGuide.checked, draw);
+    const timeline = row(play, previous, slider, next, frameInput, time);
     timeline.classList.add("rp-timeline");
     const view = element("section", "", "rp-view");
     view.append(stage, timeline);
-    if (withGuides) {
-        const toggles = row();
-        for (const [toggle, name] of [[showSelection, "Selection"], [showGuide, "Guide"]]) {
-            const control = element("label");
-            control.append(toggle, name);
-            toggles.append(control);
-        }
-        toggles.classList.add("rp-preview-options");
-        toggles.setAttribute("role", "group");
-        toggles.setAttribute("aria-label", "Preview layers");
-        const top = row(toggles, anchors);
-        top.classList.add("rp-preview-top");
-        const actions = row(track, viewStatus);
-        actions.classList.add("rp-preview-actions");
-        const toolbar = element("div", "", "rp-preview-toolbar");
-        toolbar.append(top, actions);
-        view.append(toolbar);
-    } else view.append(anchors, row(track, clearCheckButton, viewStatus));
+    const toggles = row();
+    for (const [toggle, name] of [[showSelection, "Selection"], [showGuide, "Guide"]]) {
+        const control = element("label");
+        control.append(toggle, name);
+        toggles.append(control);
+    }
+    toggles.classList.add("rp-preview-options");
+    toggles.setAttribute("role", "group");
+    toggles.setAttribute("aria-label", "Preview layers");
+    const top = row(toggles, anchors);
+    top.classList.add("rp-preview-top");
+    const actions = row(track, viewStatus);
+    actions.classList.add("rp-preview-actions");
+    const toolbar = element("div", "", "rp-preview-toolbar");
+    toolbar.append(top, actions);
+    view.append(toolbar);
 
     const settings = element("details");
     settings.append(element("summary", "Detection confidence and tracking range"),
         row(label("Confidence", threshold)), row(label("From", from), label("To", to)));
     const draft = element("section", "", "rp-group-content");
-    const effect = edgeFill ? label("Fill inward from edges", mode) : mode;
-    effect.classList.add("rp-flex");
+    mode.classList.add("rp-flex");
     const selectionRow = row(prompt, detect);
-    draft.append(selectionRow, row(effect, color.wrapper),
+    draft.append(selectionRow, row(mode, color.wrapper),
         row(label("Expand (px)", expansion), label("Fill holes", fillHoles)));
     draft.append(candidateList, status, settings);
-    if (!withGuides) draft.append(element("hr", "", "rp-selection-divider"), row(add));
-    const newButton = button("New group", () => {
-        const group = {
-            name: "", color: colors[groups.length % colors.length],
-            expand: defaultExpansion, fill_holes: true, parts: [],
-            ...(edgeFill ? { fill_from_edges: true } : { preprocessor: "segmentation" }),
-        };
-        groups.push(group);
-        openGroup(group);
-        prompt.focus();
-    });
-    const groupHeader = row(element("h3", "Selection groups"), newButton);
-    groupHeader.classList.add("rp-between");
     const side = element("aside");
-    if (withGuides) {
-        add.classList.add("rp-add-selection");
-        side.append(groupList, add);
-    } else side.append(groupHeader, groupList);
+    add.classList.add("rp-add-selection");
+    side.append(groupList, add);
     const layout = element("div", "", "rp-layout");
     layout.append(view, side);
 
@@ -1517,19 +1276,16 @@ function openEditor(video, groups, session, edgeFill, withGuides, loadingSetting
         onSave(saved, preview);
         modal.close();
     }
-    const apply = button("Apply selections", () => withGuides ? runPreparation(true) : saveAndClose(), "rp-primary");
-    if (!withGuides) footer.append(element("span", video, "rp-truncate"));
+    const apply = button("Apply selections", () => runPreparation(true), "rp-primary");
     footer.append(row(button("Cancel", () => modal.close()), apply));
-    modal.append(element("style", withGuides ? editorStyle + guideStyle : editorStyle), header, layout, footer);
+    modal.append(element("style", editorStyle + guideStyle), header, layout, footer);
     modal.addEventListener("close", () => {
         life.abort();
         stopPlayback(false);
-        guideEditor?.disconnect();
+        guideEditor.disconnect();
         frameFetch?.abort();
         preparedFetch?.abort();
         trackFetch?.abort();
-        checkRun?.abort();
-        checkResult?.bitmap?.close();
         clearTimeout(scheduledSeek);
         photo?.close();
         candidates.forEach(({ mask }) => mask.close());
@@ -1548,7 +1304,6 @@ function openEditor(video, groups, session, edgeFill, withGuides, loadingSetting
             sourceWidth = info.width;
             slider.max = timestamps.length - 1;
             frameInput.max = from.max = to.max = timestamps.length;
-            renderParts();
             seek(session.frame ?? activeGroup?.parts[0]?.frame ?? 0);
         })
         .catch((error) => { if (!life.signal.aborted) viewStatus.textContent = error.message; });
@@ -1561,9 +1316,7 @@ app.registerExtension({
         migrateSelectiveVideoOutputs(workflow);
     },
     nodeCreated(node) {
-        const edgeFill = node.comfyClass === "RPSelectiveVideoEdgeFill";
-        const withGuides = node.comfyClass === "RPSelectiveVideoGuides";
-        if (!edgeFill && !withGuides) return;
+        if (node.comfyClass !== "RPSelectiveVideoGuides") return;
         const video = node.widgets.find((widget) => widget.name === "video");
         const selections = node.widgets.find((widget) => widget.name === "selections");
         if (!video || !selections) return;
@@ -1589,12 +1342,12 @@ app.registerExtension({
             const filename = video.value;
             const config = readConfig(selections, filename);
             const { trackingPreview } = config;
-            const groups = withGuides ? config.groups.map((group) => ({
+            const groups = config.groups.map((group) => ({
                 ...group,
                 preprocessor: ({ openpose: "pose_guide", rectangle_guide: "none" })[group.preprocessor]
                     ?? group.preprocessor ?? (config.version >= 3 ? "none" : "segmentation"),
                 segmentation_opacity: group.segmentation_opacity ?? 0.5,
-            })) : config.groups;
+            }));
             const loadingSettings = Object.fromEntries(Object.entries(loadOptionDefaults).map(([name, fallback]) => [
                 name, loadOptionValue(loadOptions.find((widget) => widget.name === name)?.value, fallback),
             ]));
@@ -1606,11 +1359,9 @@ app.registerExtension({
                     previewMode: trackingPreview?.previewMode,
                 };
             }
-            modal = openEditor(filename, groups, session, edgeFill, withGuides, loadingSettings, (savedGroups, preview) => {
+            modal = openEditor(filename, groups, session, loadingSettings, (savedGroups, preview) => {
                 app.graph?.beforeChange?.();
-                const data = withGuides
-                    ? { version: 4, video: filename, selections: guideSelections(savedGroups) }
-                    : { version: 2, video: filename, groups: savedGroups };
+                const data = { version: 4, video: filename, selections: guideSelections(savedGroups) };
                 if (preview) data.trackingPreview = preview;
                 selections.value = JSON.stringify(data);
                 session.previewMode = preview?.previewMode;
