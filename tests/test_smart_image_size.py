@@ -25,7 +25,6 @@ ALL_RESOLUTION_LABELS = {
     "1 MP ~ 1K (1024 × 1024)": 1024,
     "1.5 MP (1248 × 1248)": 1248,
     "1.56 MP ~ 1.25K (1280 × 1280)": 1280,
-    "1.68 MP (1328 × 1328)": 1328,
     "2 MP (1440 × 1440)": 1440,
     "2 MP (1456 × 1456)": 1456,
     "2.25 MP ~ 1.5K (1536 × 1536)": 1536,
@@ -288,7 +287,7 @@ class SmartImageSizeTests(unittest.TestCase):
         self.assertEqual(smart_image_size.resolution_output("2K"), 2048)
         self.assertEqual(smart_image_size.resolution_output("1328"), 1328)
 
-        flux_resolutions = smart_image_size.RESOLUTIONS["FLUX.2 Klein"]
+        flux_resolutions = smart_image_size.RESOLUTIONS["FLUX.3 Klein"]
         self.assertEqual(
             smart_image_size.resolve_resolution(flux_resolutions, "1536"),
             "2.25 MP ~ 1.5K (1536 × 1536)",
@@ -300,11 +299,6 @@ class SmartImageSizeTests(unittest.TestCase):
 
     def test_manufacturer_published_presets(self):
         data = smart_image_size.RESOLUTIONS
-        hidream = {item["ratio"]: (item["width"], item["height"])
-                   for item in data["HiDream-O1-Image / Dev"]["4 MP ~ 2K (2048 × 2048)"]}
-        self.assertEqual(hidream["4:3"], (2304, 1728))
-        self.assertEqual(hidream["21:9"], (3104, 1312))
-
         krea = data["Krea 2"]
         self.assertEqual(set(krea), {"1 MP ~ 1K (1024 × 1024)",
                                      "4 MP ~ 2K (2048 × 2048)"})

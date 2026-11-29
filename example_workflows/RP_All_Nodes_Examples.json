@@ -246,12 +246,12 @@
         "Node name for S&R": "SmartImageSize"
       },
       "widgets_values": [
-        "FLUX.2 Klein",
+        "FLUX.3 Klein",
         "1 MP ~ 1K (1024 × 1024)",
         "1:1 (Square) - 1024 x 1024"
       ],
       "widgets_values_named": {
-        "model": "FLUX.2 Klein",
+        "model": "FLUX.3 Klein",
         "resolution": "1 MP ~ 1K (1024 × 1024)",
         "dimensions": "1:1 (Square) - 1024 x 1024"
       },
@@ -598,7 +598,7 @@
         "Node name for S&R": "SmartImageResize"
       },
       "widgets_values": [
-        "FLUX.2 Klein",
+        "FLUX.3 Klein",
         "1 MP ~ 1K (1024 × 1024)",
         "automatic",
         "1:1 (Square) - 1024 x 1024",
@@ -610,7 +610,7 @@
         "center"
       ],
       "widgets_values_named": {
-        "model": "FLUX.2 Klein",
+        "model": "FLUX.3 Klein",
         "resolution_preset": "1 MP ~ 1K (1024 × 1024)",
         "selection_mode": "automatic",
         "dimensions": "1:1 (Square) - 1024 x 1024",

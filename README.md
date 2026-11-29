@@ -35,9 +35,8 @@ the display name with a timestamp. Custom templates also support
 ## Image sizing and resizing
 
 The smart image nodes share model-specific resolution and aspect-ratio presets.
-The catalog includes Boogu-Image-0.1, FireRed-Image-Edit-1.0, FLUX.2/3 Klein,
-HiDream-O1-Image, Ideogram 4, Krea 2, MOSS-Image, Qwen-Image, SDXL, and
-Z-Image-Turbo. New smart image nodes default to FLUX.3 Klein.
+The catalog includes FLUX.3 Klein, Krea 2, MOSS-Image (Base / SFT),
+Qwen-Image-2.1, and Z-Image-Turbo. New smart image nodes default to FLUX.3 Klein.
 
 See [Smart image preset sources](./docs/smart-image-presets.md) for model
 variants, supported tiers, pixel-grid rounding, and megapixel conventions.

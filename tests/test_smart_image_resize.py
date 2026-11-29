@@ -25,6 +25,14 @@ from image_sizing_and_resizing.smart_image_size import (
 
 
 class SmartImageResizeSelectionTests(unittest.TestCase):
+    def test_size_and_resize_share_the_current_model_menu(self):
+        models = ["FLUX.3 Klein", "Krea 2", "MOSS-Image (Base / SFT)", "Qwen-Image-2.1", "Z-Image-Turbo"]
+        for node in (SmartImageSize, SmartImageResize):
+            with self.subTest(node=node.__name__):
+                menu, options = node.INPUT_TYPES()["required"]["model"]
+                self.assertEqual(menu, models)
+                self.assertEqual(options["default"], models[0])
+
     def test_moss_automatic_resize_matches_size_for_all_resolution_classes(self):
         model = "MOSS-Image (Base / SFT)"
         for tier, items in RESOLUTIONS[model].items():
@@ -79,7 +87,7 @@ class SmartImageResizeSelectionTests(unittest.TestCase):
         image = torch.linspace(0, 1, 2 * 11 * 7 * 3).reshape(2, 11, 7, 3)
         mask = torch.ones((1, 11, 7))
         settings = dict(
-            model="FLUX.2 Klein", resolution_preset="1 MP ~ 1K (1024 × 1024)",
+            model="Z-Image-Turbo", resolution_preset="1 MP ~ 1K (1024 × 1024)",
             selection_mode="manual", dimensions="1:1 (Square) - 1024 x 1024",
             width=64, height=64, upscale_method="bilinear", pad_color="255, 0, 0",
             crop_position="center", image=image, mask=mask,
@@ -137,7 +145,7 @@ class SmartImageResizeSelectionTests(unittest.TestCase):
         for position in ("center", "left", "right", "top", "bottom"):
             with self.subTest(position=position):
                 result = SmartImageResize().resize(
-                    model="FLUX.2 Klein", resolution_preset="1 MP ~ 1K (1024 × 1024)",
+                    model="Z-Image-Turbo", resolution_preset="1 MP ~ 1K (1024 × 1024)",
                     selection_mode="manual", dimensions="", width=64, height=64,
                     upscale_method="nearest-exact", keep_proportion="pad_edge_pixel",
                     pad_color="0, 0, 0", crop_position=position, image=image,
@@ -149,7 +157,7 @@ class SmartImageResizeSelectionTests(unittest.TestCase):
 
     def test_no_pad_honors_automatic_preset_resolution_override_and_mask_only_input(self):
         settings = dict(
-            model="FLUX.2 Klein", resolution_preset="1 MP ~ 1K (1024 × 1024)",
+            model="Z-Image-Turbo", resolution_preset="1 MP ~ 1K (1024 × 1024)",
             selection_mode="automatic", dimensions="", width=1, height=1,
             upscale_method="nearest-exact", pad_color="0, 0, 0", crop_position="center",
             mask=torch.linspace(0, 1, 11 * 7).reshape(1, 11, 7), resolution=128,
@@ -255,7 +263,7 @@ class SmartImageResizeSelectionTests(unittest.TestCase):
         self.assertEqual(SmartImageResize.RETURN_TYPES[5], "INT")
 
         result = SmartImageResize().resize(
-            model="FLUX.2 Klein",
+            model="Z-Image-Turbo",
             resolution_preset="1 MP ~ 1K (1024 × 1024)",
             selection_mode="automatic",
             dimensions="",
@@ -275,7 +283,7 @@ class SmartImageResizeSelectionTests(unittest.TestCase):
     def test_automatic_selection_uses_nominal_aspect_ratio(self):
         source_width, source_height = 896, 1152
 
-        for model in ("FLUX.2 Klein", "Qwen-Image-2.1"):
+        for model in ("Z-Image-Turbo", "Qwen-Image-2.1"):
             items = next(iter(RESOLUTIONS[model].values()))
             selected = _closest_dimensions(items, source_width, source_height)
             self.assertEqual(selected["ratio"], "7:9")
