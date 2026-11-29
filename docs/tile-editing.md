@@ -52,10 +52,8 @@ independently, and no source content is cropped.
 
 `tile_context` carries these exact positions, padding, batch count, and the
 scaled unpadded source. It belongs to this splitter execution; connect it to the
-matching merge. Merge crops each tile to its real source area before color
-matching and accumulation. Complementary cosine ramps feather overlapping
-regions; a weight accumulator normalizes every output pixel, including corners
-and external edges. Padding never appears in the assembled result.
+matching merge. Merge aligns each tile to that source, crops away padding, and
+joins overlapping regions along structure-guided seams.
 
 ## Color matching and output
 
@@ -77,6 +75,5 @@ details inside overlaps.
 `RP Tiled Upscale.json` includes the full per-tile
 prompting and FLUX.3 editing chain.
 
-[RP Tile Merge Advanced](./tile-merge-advanced.md) integrates elastic grids and fixed anchors before
-compositing and selects structure-guided seams instead of averaging full
-overlaps, reducing double contours caused by independently generated tiles.
+[RP Tile Merge controls and diagnostics](./tile-merge-advanced.md) describe the
+elastic grid, fixed anchors and seam blending used to reduce double contours.

@@ -1,9 +1,8 @@
-# RP Tile Merge Advanced
+# RP Tile Merge
 
 Located in `RP/image_sizing_and_resizing`. Connect decoded tile lists to `tiles`
-and the original RP Tile Split `tile_context` directly to this node. It replaces
-RP Tile Merge in the editing chain. RP Tile Split and the original Merge remain
-unchanged.
+and the original RP Tile Split `tile_context` directly to this node. Workflows
+that already use the advanced merge keep their connections after the rename.
 
 ## Alignment before compositing
 
@@ -53,7 +52,7 @@ it but cannot ensure that every generated shape matches across every seam.
 
 | Input | Default | Effect |
 | --- | --- | --- |
-| color_method | reinhard_lab | Same native ComfyUI color matching as RP Tile Merge. |
+| color_method | reinhard_lab | Native ComfyUI color matching method. |
 | tile_color_strength | 0.75 | Match each aligned tile to its valid original region. |
 | global_color_strength | 0.25 | Match the reconstructed image to the scaled original. |
 | alignment_strength | 1 | 0 freezes tile geometry; 1 applies the full accepted grid deformation. |
@@ -82,7 +81,7 @@ order, without dropping, duplicating, or changing their resolution. The node
 receives the whole list in one call and returns one reconstructed IMAGE batch.
 
 CPU OpenCV is sufficient. No alignment weights or model downloads are required.
-See the RP Tile Split & RP Tile Merge Advanced group in
+See the RP Tile Split & RP Tile Merge group in
 `RP_All_Nodes_Examples.json` for a model-free wiring example.
 The blending follows the Gaussian/Laplacian pyramid approach described in the
 [OpenCV image pyramids tutorial](https://docs.opencv.org/4.13.0/dc/dff/tutorial_py_pyramids.html).

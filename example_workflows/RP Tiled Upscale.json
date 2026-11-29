@@ -1192,7 +1192,8 @@
         "minimum_match": 0.55
       },
       "color": "#223",
-      "bgcolor": "#335"
+      "bgcolor": "#335",
+      "title": "RP Tile Merge"
     },
     {
       "id": 2303,
@@ -1254,10 +1255,10 @@
         "cnr_id": "comfy-core"
       },
       "widgets_values": [
-        "RP TILE PIPELINE\n\nChoose only the tile count in RP Tile Split. Each tile is exactly 1024 x 1024. The image is resized once, without cropping. Outer edges are padded.\n\nThe tiles list feeds BOTH the prompt expander and the FLUX.3 reference. Decoded tiles go directly to RP Tile Merge, which uses tile_context to remove padding and apply per-tile/global color matching.\n\nKeep resolution must stay selected in Current Tile Reference. Preserve the tile list order. Output dimensions are shown above; proportions are preserved to the nearest pixel."
+        "RP TILE PIPELINE\n\nChoose only the tile count in RP Tile Split. Each tile is exactly 1024 x 1024. The image is resized once, without cropping. Outer edges are padded.\n\nThe tiles list feeds BOTH the prompt expander and the FLUX.3 reference. Decoded tiles go directly to RP Tile Merge, which uses tile_context to align the tiles, blend seams, remove padding, and apply per-tile/global color matching.\n\nKeep resolution must stay selected in Current Tile Reference. Preserve the tile list order. Output dimensions are shown above; proportions are preserved to the nearest pixel."
       ],
       "widgets_values_named": {
-        "text": "RP TILE PIPELINE\n\nChoose only the tile count in RP Tile Split. Each tile is exactly 1024 x 1024. The image is resized once, without cropping. Outer edges are padded.\n\nThe tiles list feeds BOTH the prompt expander and the FLUX.3 reference. Decoded tiles go directly to RP Tile Merge, which uses tile_context to remove padding and apply per-tile/global color matching.\n\nKeep resolution must stay selected in Current Tile Reference. Preserve the tile list order. Output dimensions are shown above; proportions are preserved to the nearest pixel."
+        "text": "RP TILE PIPELINE\n\nChoose only the tile count in RP Tile Split. Each tile is exactly 1024 x 1024. The image is resized once, without cropping. Outer edges are padded.\n\nThe tiles list feeds BOTH the prompt expander and the FLUX.3 reference. Decoded tiles go directly to RP Tile Merge, which uses tile_context to align the tiles, blend seams, remove padding, and apply per-tile/global color matching.\n\nKeep resolution must stay selected in Current Tile Reference. Preserve the tile list order. Output dimensions are shown above; proportions are preserved to the nearest pixel."
       },
       "color": "#223",
       "bgcolor": "#335"
@@ -1522,7 +1523,7 @@
           "links": []
         }
       ],
-      "title": "Advanced Merge Report",
+      "title": "RP Tile Merge Report",
       "properties": {
         "cnr_id": "comfy-core",
         "ver": "0.44.0",

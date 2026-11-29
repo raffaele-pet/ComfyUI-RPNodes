@@ -83,8 +83,8 @@ increasing with the tile count. No per-tile stretching or resolution presets.
 
 Connect Split's `tiles` **list** to the per-tile editing chain, decoded tiles to
 Merge's `tiles`, and `tile_context` directly between the two nodes. Preserve the
-list order. Merge applies normalized cosine feathering at the saved positions,
-removes padding, and integrates native ComfyUI color matching per tile and
+list order. Merge aligns tiles with an elastic grid, blends structure-guided
+seams, removes padding, and integrates native ComfyUI color matching per tile and
 globally (default strengths 0.75 and 0.25). Padding is excluded from both color
 statistics and the output. `scaled_image` and `layout` show the comparison
 reference and computed dimensions. Connect `tiles` to an image preview to
@@ -203,13 +203,6 @@ removes supported image files from the destination at the start of a run.
 Saves an intermediate result and passes the image through unchanged. It does
 not start or advance the loop, so it can save multiple processing stages before
 the final loop saver.
-
-### RP Load Prompt from File
-
-Reads the prompt associated with the current image using `image_context`.
-Use it to assign a different prompt to each image in a folder loop. Prompt
-blocks are separated by a line containing `*` by default; the node can check
-that prompt and image counts match.
 
 ## Video frame processing
 

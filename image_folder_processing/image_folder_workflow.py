@@ -84,28 +84,6 @@ def _resolve_output_folder(value):
     return folder
 
 
-def _resolve_prompt_file(value):
-    text = str(value or "").strip().strip('"')
-    if not text:
-        raise ValueError("Prompt file cannot be empty.")
-    prompt_file = Path(text).expanduser()
-    if not prompt_file.is_absolute():
-        prompt_file = _input_directory() / prompt_file
-    prompt_file = prompt_file.resolve()
-    if not prompt_file.is_file():
-        raise FileNotFoundError(f"Prompt file not found: {prompt_file}")
-    return prompt_file
-
-
-def _prompt_blocks(prompt_file, separator):
-    separator = str(separator or "").strip()
-    if not separator:
-        raise ValueError("Prompt separator cannot be empty.")
-    text = prompt_file.read_text(encoding="utf-8-sig")
-    pattern = rf"(?m)^\s*{re.escape(separator)}\s*$"
-    return [block.strip() for block in re.split(pattern, text) if block.strip()]
-
-
 def _natural_key(path):
     return [
         int(part) if part.isdigit() else part.casefold()
@@ -328,56 +306,6 @@ class RPLoadImagesFromFolder:
             image_path.stem,
             context,
         )
-
-
-class RPLoadPromptFromFile:
-    @classmethod
-    def INPUT_TYPES(cls):
-        return {
-            "required": {
-                "image_context": ("RP_IMAGE_FOLDER_CONTEXT",),
-                "prompt_file": ("STRING", {"default": "prompts.txt"}),
-                "separator": ("STRING", {"default": "*"}),
-                "require_matching_count": ("BOOLEAN", {"default": True}),
-            }
-        }
-
-    RETURN_TYPES = ("STRING", "INT")
-    RETURN_NAMES = ("prompt", "prompt_number")
-    FUNCTION = "load_prompt"
-    CATEGORY = "image/RPNodes"
-
-    @classmethod
-    def IS_CHANGED(cls, **_kwargs):
-        return float("nan")
-
-    def load_prompt(
-        self,
-        image_context,
-        prompt_file,
-        separator="*",
-        require_matching_count=True,
-    ):
-        context = dict(image_context)
-        index = int(context["index"])
-        image_count = int(context["image_count"])
-        resolved_file = _resolve_prompt_file(prompt_file)
-        prompts = _prompt_blocks(resolved_file, separator)
-
-        if not prompts:
-            raise ValueError(f"No prompts found in '{resolved_file}'.")
-        if require_matching_count and len(prompts) != image_count:
-            raise ValueError(
-                f"Prompt/image count mismatch: found {len(prompts)} prompts in "
-                f"'{resolved_file}' but the image folder contains {image_count} images."
-            )
-        if index < 0 or index >= len(prompts):
-            raise IndexError(
-                f"Prompt {index + 1} is missing in '{resolved_file}'. "
-                f"The file contains {len(prompts)} prompts."
-            )
-
-        return (prompts[index], index + 1)
 
 
 class RPSaveImageToFolder:
@@ -605,14 +533,12 @@ class RPSaveImagesToFolder:
 
 NODE_CLASS_MAPPINGS = {
     "RPLoadImagesFromFolder": RPLoadImagesFromFolder,
-    "RPLoadPromptFromFile": RPLoadPromptFromFile,
     "RPSaveImageToFolder": RPSaveImageToFolder,
     "RPSaveImagesToFolder": RPSaveImagesToFolder,
 }
 
 NODE_DISPLAY_NAME_MAPPINGS = {
     "RPLoadImagesFromFolder": "RP Load Images from Folder",
-    "RPLoadPromptFromFile": "RP Load Prompt from File",
     "RPSaveImageToFolder": "RP Save Image to Folder (No Loop)",
     "RPSaveImagesToFolder": "RP Save Images to Folder",
 }

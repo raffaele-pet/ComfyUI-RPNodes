@@ -5,7 +5,6 @@ import torch.nn.functional as F
 
 import comfy.utils
 from comfy_api.latest import io
-from comfy_extras.nodes_post_processing import ColorTransfer
 
 
 TILE_SIZE = 1024
@@ -61,61 +60,6 @@ def split_tiles(image, count, upscale_method):
     return tiles, context, reference, description
 
 
-def _feather(row, column, rows, columns, overlap, device):
-    ramp = (1 - torch.cos(math.pi * (torch.arange(overlap, device=device) + 0.5) / overlap)) * 0.5
-    wx = torch.ones(TILE_SIZE, device=device)
-    wy = torch.ones(TILE_SIZE, device=device)
-    if column > 0:
-        wx[:overlap] = ramp
-    if column < columns - 1:
-        wx[-overlap:] = ramp.flip(0)
-    if row > 0:
-        wy[:overlap] = ramp
-    if row < rows - 1:
-        wy[-overlap:] = ramp.flip(0)
-    return (wy[:, None] * wx[None, :])[None, :, :, None]
-
-
-def merge_tiles(tiles, context, color_method, tile_color_strength, global_color_strength):
-    tiles = [tile[b:b + 1] for tile in tiles for b in range(tile.shape[0])]
-    count = len(context["positions"])
-    expected = context["batch_size"] * count
-    if len(tiles) != expected:
-        raise ValueError(f"RP Tile Merge: expected {expected} tiles in splitter order, received {len(tiles)}.")
-    reference = context["reference"]
-    device = reference.device
-    width, height = context["content_size"]
-    left, top, _, _ = context["padding"]
-    rows, columns = context["rows"], context["columns"]
-    outputs = []
-    for batch_index in range(context["batch_size"]):
-        canvas = torch.zeros((1, height, width, 3), dtype=torch.float32, device=device)
-        weights = torch.zeros((1, height, width, 1), dtype=torch.float32, device=device)
-        for index, (x, y) in enumerate(context["positions"]):
-            tile = tiles[batch_index * count + index]
-            if tuple(tile.shape[1:]) not in ((TILE_SIZE, TILE_SIZE, 3), (TILE_SIZE, TILE_SIZE, 4)):
-                raise ValueError(f"RP Tile Merge: tile {batch_index * count + index + 1} must be 1024 x 1024 RGB or RGBA; got {tuple(tile.shape)}.")
-            # Work only on real image pixels. Padding never enters color statistics or blending.
-            x0, y0 = max(x, left), max(y, top)
-            x1, y1 = min(x + TILE_SIZE, left + width), min(y + TILE_SIZE, top + height)
-            if x0 >= x1 or y0 >= y1:
-                continue
-            target = tile[:, y0 - y:y1 - y, x0 - x:x1 - x, :3].to(device=device, dtype=torch.float32)
-            ref = reference[batch_index:batch_index + 1, y0 - top:y1 - top, x0 - left:x1 - left, :]
-            if tile_color_strength:
-                target = ColorTransfer.execute(target, ref, color_method, {"source_stats": "per_frame"}, tile_color_strength)[0].to(device=device, dtype=torch.float32)
-            row, column = divmod(index, columns)
-            weight = _feather(row, column, rows, columns, context["overlap"], device)[:, y0 - y:y1 - y, x0 - x:x1 - x, :]
-            canvas[:, y0 - top:y1 - top, x0 - left:x1 - left, :].add_(target * weight)
-            weights[:, y0 - top:y1 - top, x0 - left:x1 - left, :].add_(weight)
-        result = canvas / weights.clamp_min_(1e-8)
-        if global_color_strength:
-            result = ColorTransfer.execute(result, reference[batch_index:batch_index + 1], color_method,
-                                           {"source_stats": "per_frame"}, global_color_strength)[0].to(device=device)
-        outputs.append(result.clamp_(0, 1).to(dtype=reference.dtype))
-    return torch.cat(outputs)
-
-
 class RPTileSplit(io.ComfyNode):
     @classmethod
     def define_schema(cls):
@@ -140,29 +84,5 @@ class RPTileSplit(io.ComfyNode):
         return io.NodeOutput(*split_tiles(image, int(tile_count), upscale_method))
 
 
-class RPTileMerge(io.ComfyNode):
-    @classmethod
-    def define_schema(cls):
-        return io.Schema(
-            node_id="RPTileMerge", display_name="RP Tile Merge", category="RP/image_sizing_and_resizing",
-            description="Reconstruct RGB or RGBA tiles in splitter order, discard alpha, remove padding, and match per-tile and global colors to the saved source.",
-            is_input_list=True,
-            inputs=[
-                io.Image.Input("tiles"),
-                TileContext.Input("tile_context"),
-                io.Combo.Input("color_method", options=["reinhard_lab", "mkl_lab", "histogram"], default="reinhard_lab"),
-                io.Float.Input("tile_color_strength", default=0.75, min=0.0, max=1.0, step=0.01),
-                io.Float.Input("global_color_strength", default=0.25, min=0.0, max=1.0, step=0.01),
-            ],
-            outputs=[io.Image.Output(display_name="image")],
-        )
-
-    @classmethod
-    def execute(cls, tiles, tile_context, color_method, tile_color_strength, global_color_strength):
-        if len(tile_context) != 1:
-            raise ValueError("RP Tile Merge: connect one splitter context; use an IMAGE batch to process multiple images together.")
-        return io.NodeOutput(merge_tiles(tiles, tile_context[0], color_method[0], tile_color_strength[0], global_color_strength[0]))
-
-
-NODE_CLASS_MAPPINGS = {"RPTileSplit": RPTileSplit, "RPTileMerge": RPTileMerge}
-NODE_DISPLAY_NAME_MAPPINGS = {"RPTileSplit": "RP Tile Split", "RPTileMerge": "RP Tile Merge"}
+NODE_CLASS_MAPPINGS = {"RPTileSplit": RPTileSplit}
+NODE_DISPLAY_NAME_MAPPINGS = {"RPTileSplit": "RP Tile Split"}

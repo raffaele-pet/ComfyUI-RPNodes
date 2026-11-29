@@ -21,7 +21,7 @@ sys.path.insert(0, str(Path(__file__).parents[1]))
 from image_sizing_and_resizing.tile_merge_advanced import (
     RPTileMergeAdvanced, merge_advanced, minimum_seam, multiband_seam, seam_composite,
 )
-from image_sizing_and_resizing.tiled_image import RPTileSplit, merge_tiles, split_tiles
+from image_sizing_and_resizing.tiled_image import RPTileSplit, split_tiles
 
 
 def two_tiles_fixture():
@@ -128,7 +128,8 @@ class AdvancedMergeTests(unittest.TestCase):
 
     def test_grid_alignment_before_blending_reduces_injected_shift(self):
         tiles, context = two_tiles_fixture()
-        ordinary = merge_tiles(tiles, context, 'reinhard_lab', 0, 0)
+        ordinary, *_ = merge_advanced(tiles, context, tile_color_strength=0, global_color_strength=0,
+                                      alignment_strength=0)
         advanced, _, _, correction, _, _ = merge_advanced(
             tiles, context, tile_color_strength=0, global_color_strength=0, max_shift=40, grid_spacing=16)
         ref = context['reference']

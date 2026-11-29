@@ -179,30 +179,6 @@ class ImageFolderWorkflowTests(unittest.TestCase):
         self.assertEqual(mask.shape, (2, 3, 4))
         self.assertAlmostEqual(float(mask[0, 0, 0]), 1.0 - 128 / 255.0)
 
-    def test_prompt_loader_selects_block_using_image_context_index(self):
-        prompt_file = self.root / "prompts.txt"
-        prompt_file.write_text(
-            "First prompt\nwith two lines\n\n*\n\nSecond prompt\n\n*\n\nThird prompt\n",
-            encoding="utf-8",
-        )
-        loader = workflow.RPLoadPromptFromFile()
-        context = {"index": 1, "image_count": 3}
-
-        prompt, number = loader.load_prompt(context, str(prompt_file), "*", True)
-
-        self.assertEqual(prompt, "Second prompt")
-        self.assertEqual(number, 2)
-
-    def test_prompt_loader_rejects_prompt_image_count_mismatch(self):
-        prompt_file = self.root / "prompts.txt"
-        prompt_file.write_text("First\n*\nSecond\n", encoding="utf-8")
-        context = {"index": 0, "image_count": 3}
-
-        with self.assertRaisesRegex(ValueError, "Prompt/image count mismatch"):
-            workflow.RPLoadPromptFromFile().load_prompt(
-                context, str(prompt_file), "*", True
-            )
-
     def test_saver_preserves_filename_and_format_and_controls_overwrite(self):
         source = self.input_directory / "source"
         self._write_image(source / "photo.jpg", (20, 40, 60))

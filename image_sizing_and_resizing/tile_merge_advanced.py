@@ -119,12 +119,12 @@ def merge_advanced(tiles, context, color_method='reinhard_lab', tile_color_stren
                    max_shift=96.0, anchor_tolerance=1.0, seam_feather=64,
                    rigidity=0.5, minimum_match=0.55):
     if cv2 is None:
-        raise RuntimeError('RP Tile Merge Advanced requires OpenCV in the ComfyUI Python environment.')
+        raise RuntimeError('RP Tile Merge requires OpenCV in the ComfyUI Python environment.')
     tiles = [tile[b:b + 1] for tile in tiles for b in range(tile.shape[0])]
     count = len(context['positions'])
     expected = context['batch_size'] * count
     if len(tiles) != expected:
-        raise ValueError(f'RP Tile Merge Advanced: expected {expected} tiles in splitter order, received {len(tiles)}.')
+        raise ValueError(f'RP Tile Merge: expected {expected} tiles in splitter order, received {len(tiles)}.')
     reference = context['reference']
     reference_np = reference.detach().to(device='cpu', dtype=torch.float32).numpy()
     width, height = context['content_size']
@@ -144,7 +144,7 @@ def merge_advanced(tiles, context, color_method='reinhard_lab', tile_color_stren
         for index, (x, y) in enumerate(context['positions']):
             tile = tiles[batch * count + index]
             if tuple(tile.shape[1:]) not in ((TILE_SIZE, TILE_SIZE, 3), (TILE_SIZE, TILE_SIZE, 4)):
-                raise ValueError(f'RP Tile Merge Advanced: tile {batch * count + index + 1} must be 1024 x 1024 RGB or RGBA; got {tuple(tile.shape)}.')
+                raise ValueError(f'RP Tile Merge: tile {batch * count + index + 1} must be 1024 x 1024 RGB or RGBA; got {tuple(tile.shape)}.')
             target = tile[0].detach().to(device='cpu', dtype=torch.float32).numpy()
             ref_tile = padded[y:y + TILE_SIZE, x:x + TILE_SIZE]
             x0, y0 = max(x, left), max(y, top)
@@ -186,7 +186,7 @@ def merge_advanced(tiles, context, color_method='reinhard_lab', tile_color_stren
             aligned_tiles.append(torch.from_numpy(aligned.copy())[None].to(device=reference.device, dtype=reference.dtype))
             progress.update(1)
         if not covered.all():
-            raise ValueError('RP Tile Merge Advanced: tile_context does not cover the complete source image.')
+            raise ValueError('RP Tile Merge: tile_context does not cover the complete source image.')
         result = torch.from_numpy(canvas.copy())[None].to(device=reference.device, dtype=reference.dtype)
         if global_color_strength:
             result = ColorTransfer.execute(result, reference[batch:batch + 1], color_method,
@@ -213,7 +213,7 @@ class RPTileMergeAdvanced(io.ComfyNode):
     @classmethod
     def define_schema(cls):
         return io.Schema(
-            node_id='RPTileMergeAdvanced', display_name='RP Tile Merge Advanced', category='RP/image_sizing_and_resizing',
+            node_id='RPTileMergeAdvanced', display_name='RP Tile Merge', category='RP/image_sizing_and_resizing',
             description='Align decoded tiles to their saved original geometry before merging. Use elastic grids, fixed anchors and structure-guided seams to reduce shifts and double contours. Removes padding and integrates per-tile/global color matching.',
             is_input_list=True,
             inputs=[
@@ -240,7 +240,7 @@ class RPTileMergeAdvanced(io.ComfyNode):
     def execute(cls, tiles, tile_context, color_method, tile_color_strength, global_color_strength,
                 alignment_strength, grid_spacing, max_shift, anchor_tolerance, seam_feather, rigidity, minimum_match):
         if len(tile_context) != 1:
-            raise ValueError('RP Tile Merge Advanced: connect one splitter context; use an IMAGE batch for multiple images.')
+            raise ValueError('RP Tile Merge: connect one splitter context; use an IMAGE batch for multiple images.')
         return io.NodeOutput(*merge_advanced(
             tiles, tile_context[0], color_method[0], tile_color_strength[0], global_color_strength[0],
             alignment_strength[0], grid_spacing[0], max_shift[0], anchor_tolerance[0], seam_feather[0],
@@ -248,4 +248,4 @@ class RPTileMergeAdvanced(io.ComfyNode):
 
 
 NODE_CLASS_MAPPINGS = {'RPTileMergeAdvanced': RPTileMergeAdvanced}
-NODE_DISPLAY_NAME_MAPPINGS = {'RPTileMergeAdvanced': 'RP Tile Merge Advanced'}
+NODE_DISPLAY_NAME_MAPPINGS = {'RPTileMergeAdvanced': 'RP Tile Merge'}

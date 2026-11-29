@@ -798,224 +798,6 @@
       "bgcolor": "#653"
     },
     {
-      "id": 489,
-      "type": "RPLoadImagesFromFolder",
-      "pos": [
-        10900,
-        7030
-      ],
-      "size": [
-        300,
-        170
-      ],
-      "flags": {},
-      "order": 7,
-      "mode": 2,
-      "inputs": [],
-      "outputs": [
-        {
-          "name": "flow",
-          "type": "FLOW_CONTROL",
-          "links": null
-        },
-        {
-          "name": "image",
-          "type": "IMAGE",
-          "links": null
-        },
-        {
-          "name": "mask",
-          "type": "MASK",
-          "links": null
-        },
-        {
-          "name": "image_name",
-          "type": "STRING",
-          "links": null
-        },
-        {
-          "name": "image_context",
-          "type": "RP_IMAGE_FOLDER_CONTEXT",
-          "links": [
-            511
-          ]
-        }
-      ],
-      "properties": {
-        "aux_id": "raffaele-pet/ComfyUI-RPNodes",
-        "ver": "5d6563d4b74396bda6e2c6b9c3bc7559a8c87cbb",
-        "Node name for S&R": "RPLoadImagesFromFolder"
-      },
-      "widgets_values": [
-        "rp_examples/images"
-      ],
-      "widgets_values_named": {
-        "images_folder": "rp_examples/images"
-      },
-      "color": "#2a363b",
-      "bgcolor": "#3f5159"
-    },
-    {
-      "id": 490,
-      "type": "RPLoadPromptFromFile",
-      "pos": [
-        11300,
-        7030
-      ],
-      "size": [
-        300,
-        170
-      ],
-      "flags": {},
-      "order": 49,
-      "mode": 2,
-      "inputs": [
-        {
-          "name": "image_context",
-          "type": "RP_IMAGE_FOLDER_CONTEXT",
-          "link": 511
-        }
-      ],
-      "outputs": [
-        {
-          "name": "prompt",
-          "type": "STRING",
-          "links": [
-            512
-          ]
-        },
-        {
-          "name": "prompt_number",
-          "type": "INT",
-          "links": [
-            513
-          ]
-        }
-      ],
-      "properties": {
-        "aux_id": "raffaele-pet/ComfyUI-RPNodes",
-        "ver": "5d6563d4b74396bda6e2c6b9c3bc7559a8c87cbb",
-        "Node name for S&R": "RPLoadPromptFromFile"
-      },
-      "widgets_values": [
-        "rp_examples/prompts.txt",
-        "*",
-        true
-      ],
-      "widgets_values_named": {
-        "prompt_file": "rp_examples/prompts.txt",
-        "separator": "*",
-        "require_matching_count": true
-      },
-      "color": "#232",
-      "bgcolor": "#353"
-    },
-    {
-      "id": 491,
-      "type": "PreviewAny",
-      "pos": [
-        11700,
-        7030
-      ],
-      "size": [
-        220,
-        170
-      ],
-      "flags": {},
-      "order": 64,
-      "mode": 2,
-      "inputs": [
-        {
-          "name": "source",
-          "type": "*",
-          "link": 512
-        }
-      ],
-      "outputs": [
-        {
-          "name": "STRING",
-          "type": "STRING",
-          "links": null
-        }
-      ],
-      "title": "Prompt text / Testo prompt",
-      "properties": {
-        "cnr_id": "comfy-core",
-        "ver": "0.39.0",
-        "Node name for S&R": "PreviewAny"
-      },
-      "widgets_values": [],
-      "widgets_values_named": {},
-      "color": "#233",
-      "bgcolor": "#355"
-    },
-    {
-      "id": 492,
-      "type": "PreviewAny",
-      "pos": [
-        11660,
-        7270
-      ],
-      "size": [
-        260,
-        130
-      ],
-      "flags": {},
-      "order": 65,
-      "mode": 2,
-      "inputs": [
-        {
-          "name": "source",
-          "type": "*",
-          "link": 513
-        }
-      ],
-      "outputs": [
-        {
-          "name": "STRING",
-          "type": "STRING",
-          "links": null
-        }
-      ],
-      "title": "Prompt number / Numero prompt",
-      "properties": {
-        "cnr_id": "comfy-core",
-        "ver": "0.39.0",
-        "Node name for S&R": "PreviewAny"
-      },
-      "widgets_values": [],
-      "widgets_values_named": {},
-      "color": "#233",
-      "bgcolor": "#355"
-    },
-    {
-      "id": 493,
-      "type": "Note",
-      "pos": [
-        10500,
-        7030
-      ],
-      "size": [
-        300,
-        270
-      ],
-      "flags": {},
-      "order": 8,
-      "mode": 2,
-      "inputs": [],
-      "outputs": [],
-      "title": "RP Load Prompt from File",
-      "properties": {},
-      "widgets_values": [
-        "ENGLISH\n\nReads the prompt associated with the current image using image_context. Use it to assign a different prompt to each image in a folder loop. Prompt blocks are separated by a separator line, using * by default.\n\nITALIANO\n\nLegge il prompt associato all'immagine corrente tramite image_context. Serve ad assegnare un prompt diverso a ogni immagine nel loop di una cartella. I blocchi di testo sono divisi da una riga separatrice, con * come valore predefinito."
-      ],
-      "widgets_values_named": {
-        "text": "ENGLISH\n\nReads the prompt associated with the current image using image_context. Use it to assign a different prompt to each image in a folder loop. Prompt blocks are separated by a separator line, using * by default.\n\nITALIANO\n\nLegge il prompt associato all'immagine corrente tramite image_context. Serve ad assegnare un prompt diverso a ogni immagine nel loop di una cartella. I blocchi di testo sono divisi da una riga separatrice, con * come valore predefinito."
-      },
-      "color": "#432",
-      "bgcolor": "#653"
-    },
-    {
       "id": 494,
       "type": "RPLoadImagesFromFolder",
       "pos": [
@@ -3084,276 +2866,6 @@
       "bgcolor": "#353"
     },
     {
-      "id": 572,
-      "type": "Note",
-      "pos": [
-        7800,
-        4630
-      ],
-      "size": [
-        400,
-        270
-      ],
-      "flags": {},
-      "order": 39,
-      "mode": 2,
-      "inputs": [],
-      "outputs": [],
-      "title": "RP Tile Split & RP Tile Merge",
-      "properties": {
-        "Node name for S&R": "Note",
-        "cnr_id": "comfy-core"
-      },
-      "widgets_values": [
-        "ENGLISH\nChoose a tile count. RP Tile Split produces exact 1024 x 1024 tiles with automatic overlap and edge padding. Insert an editing model between tiles and RP Tile Merge; connect tile_context directly. This model-free example reconstructs the scaled source. Connect tiles to Preview Image to inspect individual tiles.\n\nITALIANO\nScegli il numero di tile. RP Tile Split crea tile esatti da 1024 x 1024 con overlap e padding automatici. Inserisci il modello di editing tra tiles e RP Tile Merge e collega direttamente tile_context. Questo esempio senza modello ricostruisce l'originale scalato. Collega tiles a Preview Image per vedere i singoli tile."
-      ],
-      "widgets_values_named": {
-        "text": "ENGLISH\nChoose a tile count. RP Tile Split produces exact 1024 x 1024 tiles with automatic overlap and edge padding. Insert an editing model between tiles and RP Tile Merge; connect tile_context directly. This model-free example reconstructs the scaled source. Connect tiles to Preview Image to inspect individual tiles.\n\nITALIANO\nScegli il numero di tile. RP Tile Split crea tile esatti da 1024 x 1024 con overlap e padding automatici. Inserisci il modello di editing tra tiles e RP Tile Merge e collega direttamente tile_context. Questo esempio senza modello ricostruisce l'originale scalato. Collega tiles a Preview Image per vedere i singoli tile."
-      },
-      "color": "#432",
-      "bgcolor": "#653"
-    },
-    {
-      "id": 573,
-      "type": "LoadImage",
-      "pos": [
-        8300,
-        4630
-      ],
-      "size": [
-        300,
-        370
-      ],
-      "flags": {},
-      "order": 40,
-      "mode": 2,
-      "inputs": [],
-      "outputs": [
-        {
-          "name": "IMAGE",
-          "type": "IMAGE",
-          "links": [
-            601
-          ]
-        },
-        {
-          "name": "MASK",
-          "type": "MASK",
-          "links": []
-        }
-      ],
-      "properties": {
-        "cnr_id": "comfy-core",
-        "ver": "0.43.0",
-        "Node name for S&R": "LoadImage"
-      },
-      "widgets_values": [
-        "example.png",
-        "image"
-      ],
-      "widgets_values_named": {
-        "image": "example.png",
-        "upload": "image"
-      },
-      "color": "#375570",
-      "bgcolor": "#23415c"
-    },
-    {
-      "id": 574,
-      "type": "RPTileSplit",
-      "pos": [
-        8700,
-        4630
-      ],
-      "size": [
-        300,
-        170
-      ],
-      "flags": {},
-      "order": 57,
-      "mode": 2,
-      "inputs": [
-        {
-          "name": "image",
-          "type": "IMAGE",
-          "link": 601
-        }
-      ],
-      "outputs": [
-        {
-          "name": "tiles",
-          "shape": 6,
-          "type": "IMAGE",
-          "links": [
-            602
-          ]
-        },
-        {
-          "name": "tile_context",
-          "type": "RP_TILE_CONTEXT",
-          "links": [
-            603
-          ]
-        },
-        {
-          "name": "scaled_image",
-          "type": "IMAGE",
-          "links": []
-        },
-        {
-          "name": "layout",
-          "type": "STRING",
-          "links": [
-            606
-          ]
-        }
-      ],
-      "properties": {
-        "aux_id": "raffaele-pet/ComfyUI-RPNodes",
-        "ver": "f3f111ef93bb6cece6d4fa395bb4a825ca2b9ee4",
-        "Node name for S&R": "RPTileSplit"
-      },
-      "widgets_values": [
-        "12",
-        "lanczos"
-      ],
-      "widgets_values_named": {
-        "tile_count": "12",
-        "upscale_method": "lanczos"
-      },
-      "color": "#223",
-      "bgcolor": "#335"
-    },
-    {
-      "id": 575,
-      "type": "RPTileMerge",
-      "pos": [
-        9100,
-        4630
-      ],
-      "size": [
-        300,
-        170
-      ],
-      "flags": {},
-      "order": 73,
-      "mode": 2,
-      "inputs": [
-        {
-          "name": "tiles",
-          "type": "IMAGE",
-          "link": 602
-        },
-        {
-          "name": "tile_context",
-          "type": "RP_TILE_CONTEXT",
-          "link": 603
-        }
-      ],
-      "outputs": [
-        {
-          "name": "image",
-          "type": "IMAGE",
-          "links": [
-            604
-          ]
-        }
-      ],
-      "properties": {
-        "aux_id": "raffaele-pet/ComfyUI-RPNodes",
-        "ver": "f3f111ef93bb6cece6d4fa395bb4a825ca2b9ee4",
-        "Node name for S&R": "RPTileMerge"
-      },
-      "widgets_values": [
-        "reinhard_lab",
-        0.75,
-        0.25
-      ],
-      "widgets_values_named": {
-        "color_method": "reinhard_lab",
-        "tile_color_strength": 0.75,
-        "global_color_strength": 0.25
-      },
-      "color": "#223",
-      "bgcolor": "#335"
-    },
-    {
-      "id": 576,
-      "type": "PreviewImage",
-      "pos": [
-        9500,
-        4630
-      ],
-      "size": [
-        300,
-        370
-      ],
-      "flags": {},
-      "order": 85,
-      "mode": 2,
-      "inputs": [
-        {
-          "name": "images",
-          "type": "IMAGE",
-          "link": 604
-        }
-      ],
-      "outputs": [
-        {
-          "name": "images",
-          "type": "IMAGE",
-          "links": null
-        }
-      ],
-      "title": "Reconstructed Image",
-      "properties": {
-        "cnr_id": "comfy-core",
-        "ver": "0.43.0",
-        "Node name for S&R": "PreviewImage"
-      },
-      "color": "#375570",
-      "bgcolor": "#23415c"
-    },
-    {
-      "id": 578,
-      "type": "PreviewAny",
-      "pos": [
-        8700,
-        4870
-      ],
-      "size": [
-        300,
-        130
-      ],
-      "flags": {},
-      "order": 74,
-      "mode": 2,
-      "inputs": [
-        {
-          "name": "source",
-          "type": "*",
-          "link": 606
-        }
-      ],
-      "outputs": [
-        {
-          "name": "STRING",
-          "type": "STRING",
-          "links": []
-        }
-      ],
-      "title": "Tile Layout",
-      "properties": {
-        "cnr_id": "comfy-core",
-        "ver": "0.43.0",
-        "Node name for S&R": "PreviewAny"
-      },
-      "widgets_values": [],
-      "widgets_values_named": {},
-      "color": "#223",
-      "bgcolor": "#335"
-    },
-    {
       "id": 579,
       "type": "Note",
       "pos": [
@@ -3369,16 +2881,16 @@
       "mode": 2,
       "inputs": [],
       "outputs": [],
-      "title": "RP Tile Split & RP Tile Merge Advanced",
+      "title": "RP Tile Split & RP Tile Merge",
       "properties": {
         "Node name for S&R": "Note",
         "cnr_id": "comfy-core"
       },
       "widgets_values": [
-        "ENGLISH\nChoose a tile count: Split creates 1024 x 1024 tiles with automatic overlap and edge padding. Insert your editing chain between Split tiles and Advanced tiles; connect tile_context directly. Advanced aligns tiles to the original with elastic grids and fixed anchors before merging, applies per-tile/global color matching, and removes padding. Keep decoded tiles in Split order at 1024 x 1024. This example, without an editing model, reconstructs the scaled source.\n\nITALIANO\nScegli il numero di tile: Split crea tile da 1024 x 1024 con overlap e padding automatici. Inserisci la catena di editing tra tiles di Split e tiles di Advanced; collega direttamente tile_context. Advanced riallinea i tile all'originale con griglie elastiche e punti ancorati prima della fusione, applica color match per tile/globale e rimuove il padding. Mantieni i tile decodificati nell'ordine di Split e a 1024 x 1024. Questo esempio senza modello di editing ricostruisce l'originale scalato."
+        "ENGLISH\nChoose a tile count: Split creates 1024 x 1024 tiles with automatic overlap and edge padding. Insert your editing chain between Split tiles and RP Tile Merge tiles; connect tile_context directly. RP Tile Merge aligns tiles to the original with elastic grids and fixed anchors before merging, applies per-tile/global color matching, and removes padding. Keep decoded tiles in Split order at 1024 x 1024. This example, without an editing model, reconstructs the scaled source.\n\nITALIANO\nScegli il numero di tile: Split crea tile da 1024 x 1024 con overlap e padding automatici. Inserisci la catena di editing tra tiles di Split e tiles di RP Tile Merge; collega direttamente tile_context. RP Tile Merge riallinea i tile all'originale con griglie elastiche e punti ancorati prima della fusione, applica color match per tile/globale e rimuove il padding. Mantieni i tile decodificati nell'ordine di Split e a 1024 x 1024. Questo esempio senza modello di editing ricostruisce l'originale scalato."
       ],
       "widgets_values_named": {
-        "text": "ENGLISH\nChoose a tile count: Split creates 1024 x 1024 tiles with automatic overlap and edge padding. Insert your editing chain between Split tiles and Advanced tiles; connect tile_context directly. Advanced aligns tiles to the original with elastic grids and fixed anchors before merging, applies per-tile/global color matching, and removes padding. Keep decoded tiles in Split order at 1024 x 1024. This example, without an editing model, reconstructs the scaled source.\n\nITALIANO\nScegli il numero di tile: Split crea tile da 1024 x 1024 con overlap e padding automatici. Inserisci la catena di editing tra tiles di Split e tiles di Advanced; collega direttamente tile_context. Advanced riallinea i tile all'originale con griglie elastiche e punti ancorati prima della fusione, applica color match per tile/globale e rimuove il padding. Mantieni i tile decodificati nell'ordine di Split e a 1024 x 1024. Questo esempio senza modello di editing ricostruisce l'originale scalato."
+        "text": "ENGLISH\nChoose a tile count: Split creates 1024 x 1024 tiles with automatic overlap and edge padding. Insert your editing chain between Split tiles and RP Tile Merge tiles; connect tile_context directly. RP Tile Merge aligns tiles to the original with elastic grids and fixed anchors before merging, applies per-tile/global color matching, and removes padding. Keep decoded tiles in Split order at 1024 x 1024. This example, without an editing model, reconstructs the scaled source.\n\nITALIANO\nScegli il numero di tile: Split crea tile da 1024 x 1024 con overlap e padding automatici. Inserisci la catena di editing tra tiles di Split e tiles di RP Tile Merge; collega direttamente tile_context. RP Tile Merge riallinea i tile all'originale con griglie elastiche e punti ancorati prima della fusione, applica color match per tile/globale e rimuove il padding. Mantieni i tile decodificati nell'ordine di Split e a 1024 x 1024. Questo esempio senza modello di editing ricostruisce l'originale scalato."
       },
       "color": "#432",
       "bgcolor": "#653"
@@ -3661,7 +3173,8 @@
         "minimum_match": 0.55
       },
       "color": "#223",
-      "bgcolor": "#335"
+      "bgcolor": "#335",
+      "title": "RP Tile Merge"
     },
     {
       "id": 586,
@@ -3820,155 +3333,155 @@
         "format.codec": "h264"
       }
     },
-  {
-    "id": 589,
-    "type": "RPLoadVideo",
-    "pos": [
-      7980,
-      6920
-    ],
-    "size": [
-      340,
-      350
-    ],
-    "flags": {},
-    "order": 91,
-    "mode": 2,
-    "inputs": [],
-    "outputs": [
-      {
-        "name": "images",
-        "type": "IMAGE",
-        "links": [
-          616
-        ]
+    {
+      "id": 589,
+      "type": "RPLoadVideo",
+      "pos": [
+        7980,
+        6920
+      ],
+      "size": [
+        340,
+        350
+      ],
+      "flags": {},
+      "order": 91,
+      "mode": 2,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "links": [
+            616
+          ]
+        },
+        {
+          "name": "fps",
+          "type": "FLOAT",
+          "links": null
+        },
+        {
+          "name": "frame_count",
+          "type": "INT",
+          "links": null
+        },
+        {
+          "name": "video_stream",
+          "type": "RP_VIDEO_STREAM",
+          "links": [
+            618
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "RPLoadVideo"
       },
-      {
-        "name": "fps",
-        "type": "FLOAT",
-        "links": null
-      },
-      {
-        "name": "frame_count",
-        "type": "INT",
-        "links": null
-      },
-      {
-        "name": "video_stream",
-        "type": "RP_VIDEO_STREAM",
-        "links": [
-          618
-        ]
-      }
-    ],
-    "properties": {
-      "Node name for S&R": "RPLoadVideo"
+      "widgets_values": [
+        "",
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        512
+      ]
     },
-    "widgets_values": [
-      "",
-      0,
-      0,
-      0,
-      0,
-      0,
-      1,
-      512
-    ]
-  },
-  {
-    "id": 590,
-    "type": "ImageInvert",
-    "pos": [
-      8400,
-      6920
-    ],
-    "size": [
-      200,
-      60
-    ],
-    "flags": {},
-    "order": 92,
-    "mode": 2,
-    "inputs": [
-      {
-        "name": "image",
-        "type": "IMAGE",
-        "link": 616
-      }
-    ],
-    "outputs": [
-      {
-        "name": "IMAGE",
-        "type": "IMAGE",
-        "links": [
-          617
-        ]
-      }
-    ],
-    "properties": {
-      "Node name for S&R": "ImageInvert"
+    {
+      "id": 590,
+      "type": "ImageInvert",
+      "pos": [
+        8400,
+        6920
+      ],
+      "size": [
+        200,
+        60
+      ],
+      "flags": {},
+      "order": 92,
+      "mode": 2,
+      "inputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "link": 616
+        }
+      ],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            617
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "ImageInvert"
+      },
+      "widgets_values": []
     },
-    "widgets_values": []
-  },
-  {
-    "id": 591,
-    "type": "RPPreviewVideo",
-    "pos": [
-      8680,
-      6920
-    ],
-    "size": [
-      330,
-      315
-    ],
-    "flags": {},
-    "order": 93,
-    "mode": 2,
-    "inputs": [
-      {
-        "name": "images",
-        "type": "IMAGE",
-        "link": 617
+    {
+      "id": 591,
+      "type": "RPPreviewVideo",
+      "pos": [
+        8680,
+        6920
+      ],
+      "size": [
+        330,
+        315
+      ],
+      "flags": {},
+      "order": 93,
+      "mode": 2,
+      "inputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "link": 617
+        },
+        {
+          "name": "video_stream",
+          "type": "RP_VIDEO_STREAM",
+          "link": 618
+        },
+        {
+          "name": "audio",
+          "type": "AUDIO",
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "name": "video_path",
+          "type": "STRING",
+          "links": null
+        },
+        {
+          "name": "frame_count",
+          "type": "INT",
+          "links": null
+        },
+        {
+          "name": "fps",
+          "type": "FLOAT",
+          "links": null
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "RPPreviewVideo"
       },
-      {
-        "name": "video_stream",
-        "type": "RP_VIDEO_STREAM",
-        "link": 618
-      },
-      {
-        "name": "audio",
-        "type": "AUDIO",
-        "link": null
-      }
-    ],
-    "outputs": [
-      {
-        "name": "video_path",
-        "type": "STRING",
-        "links": null
-      },
-      {
-        "name": "frame_count",
-        "type": "INT",
-        "links": null
-      },
-      {
-        "name": "fps",
-        "type": "FLOAT",
-        "links": null
-      }
-    ],
-    "properties": {
-      "Node name for S&R": "RPPreviewVideo"
-    },
-    "widgets_values": [
-      0,
-      false,
-      "RP_Video/Processed",
-      19,
-      true
-    ]
-  }
+      "widgets_values": [
+        0,
+        false,
+        "RP_Video/Processed",
+        19,
+        true
+      ]
+    }
   ],
   "links": [
     [
@@ -4050,30 +3563,6 @@
       481,
       0,
       "IMAGE"
-    ],
-    [
-      511,
-      489,
-      4,
-      490,
-      0,
-      "RP_IMAGE_FOLDER_CONTEXT"
-    ],
-    [
-      512,
-      490,
-      0,
-      491,
-      0,
-      "STRING"
-    ],
-    [
-      513,
-      490,
-      1,
-      492,
-      0,
-      "INT"
     ],
     [
       514,
@@ -4308,46 +3797,6 @@
       "MASK"
     ],
     [
-      601,
-      573,
-      0,
-      574,
-      0,
-      "IMAGE"
-    ],
-    [
-      602,
-      574,
-      0,
-      575,
-      0,
-      "IMAGE"
-    ],
-    [
-      603,
-      574,
-      1,
-      575,
-      1,
-      "RP_TILE_CONTEXT"
-    ],
-    [
-      604,
-      575,
-      0,
-      576,
-      0,
-      "IMAGE"
-    ],
-    [
-      606,
-      574,
-      3,
-      578,
-      0,
-      "STRING"
-    ],
-    [
       607,
       580,
       0,
@@ -4411,30 +3860,30 @@
       0,
       "VIDEO"
     ],
-  [
-    616,
-    589,
-    0,
-    590,
-    0,
-    "IMAGE"
-  ],
-  [
-    617,
-    590,
-    0,
-    591,
-    0,
-    "IMAGE"
-  ],
-  [
-    618,
-    589,
-    3,
-    591,
-    1,
-    "RP_VIDEO_STREAM"
-  ]
+    [
+      616,
+      589,
+      0,
+      590,
+      0,
+      "IMAGE"
+    ],
+    [
+      617,
+      590,
+      0,
+      591,
+      0,
+      "IMAGE"
+    ],
+    [
+      618,
+      589,
+      3,
+      591,
+      1,
+      "RP_VIDEO_STREAM"
+    ]
   ],
   "groups": [
     {
@@ -4480,18 +3929,6 @@
         6000,
         6900,
         2100,
-        600
-      ],
-      "color": "#3f789e",
-      "flags": {}
-    },
-    {
-      "id": 5,
-      "title": "RP Load Prompt from File",
-      "bounding": [
-        10400,
-        6900,
-        1600,
         600
       ],
       "color": "#3f789e",
@@ -4606,20 +4043,8 @@
       "flags": {}
     },
     {
-      "id": 18,
-      "title": "RP Tile Split & RP Tile Merge",
-      "bounding": [
-        7700,
-        4500,
-        2200,
-        600
-      ],
-      "color": "#3f789e",
-      "flags": {}
-    },
-    {
       "id": 19,
-      "title": "RP Tile Split & RP Tile Merge Advanced",
+      "title": "RP Tile Split & RP Tile Merge",
       "bounding": [
         10000,
         4500,
@@ -4641,18 +4066,18 @@
       "color": "#3f789e",
       "flags": {}
     },
-  {
-    "id": 21,
-    "title": "RP Streaming Video",
-    "bounding": [
-      7950,
-      6860,
-      1090,
-      455
-    ],
-    "color": "#3f789e",
-    "flags": {}
-  }
+    {
+      "id": 21,
+      "title": "RP Streaming Video",
+      "bounding": [
+        7950,
+        6860,
+        1090,
+        455
+      ],
+      "color": "#3f789e",
+      "flags": {}
+    }
   ],
   "config": {},
   "extra": {
