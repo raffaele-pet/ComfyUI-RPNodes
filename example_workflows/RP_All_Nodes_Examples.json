@@ -1,8 +1,8 @@
 {
   "id": "cddd54c8-2732-44eb-b74e-3490f5748d3e",
   "revision": 2,
-  "last_node_id": 591,
-  "last_link_id": 618,
+  "last_node_id": 592,
+  "last_link_id": 620,
   "nodes": [
     {
       "id": 446,
@@ -3179,14 +3179,14 @@
     {
       "id": 586,
       "type": "Note",
-      "title": "RP Selective Video Guides",
+      "title": "RP Selective Video Guides & Transparent Export",
       "pos": [
         6100,
         6950
       ],
       "size": [
         460,
-        300
+        365
       ],
       "flags": {},
       "order": 88,
@@ -3195,10 +3195,10 @@
       "outputs": [],
       "properties": {},
       "widgets_values": [
-        "ENGLISH\nUpload a video and open Edit video selections. Describe a subject and click Detect. Choose a map guide, then track the selection or apply it directly. Connect video to export the composited maps with source audio.\n\nITALIANO\nCarica un video e apri Edit video selections. Descrivi un soggetto e fai clic su Detect. Scegli una Map guide, poi traccia la selezione o applicala direttamente. Collega video per esportare le mappe compositate con l'audio originale."
+        "ENGLISH\nEnable this group, load a video and open Edit video selections. Describe a subject and click Detect. Under Transparent guide, choose OpenPose or OpenPose · Face only, then click Apply selections. RP Save Transparent Video takes the RGBA frames and loaded frame rate and saves a ProRes 4444 MOV with alpha. For guides composited over the source with audio, choose a Map guide and use Save Video. Enable only the saver you want to use.\n\nITALIANO\nAttiva il gruppo, carica un video e apri Edit video selections. Descrivi un soggetto e fai clic su Detect. In Transparent guide scegli OpenPose oppure OpenPose · Face only, poi fai clic su Apply selections. RP Save Transparent Video usa i fotogrammi RGBA e il frame rate caricato e salva un MOV ProRes 4444 con alfa. Per le guide sovrapposte al video con l'audio originale, scegli una Map guide e usa Save Video. Attiva solo il nodo di salvataggio che ti serve."
       ],
       "widgets_values_named": {
-        "text": "ENGLISH\nUpload a video and open Edit video selections. Describe a subject and click Detect. Choose a map guide, then track the selection or apply it directly. Connect video to export the composited maps with source audio.\n\nITALIANO\nCarica un video e apri Edit video selections. Descrivi un soggetto e fai clic su Detect. Scegli una Map guide, poi traccia la selezione o applicala direttamente. Collega video per esportare le mappe compositate con l'audio originale."
+        "text": "ENGLISH\nEnable this group, load a video and open Edit video selections. Describe a subject and click Detect. Under Transparent guide, choose OpenPose or OpenPose · Face only, then click Apply selections. RP Save Transparent Video takes the RGBA frames and loaded frame rate and saves a ProRes 4444 MOV with alpha. For guides composited over the source with audio, choose a Map guide and use Save Video. Enable only the saver you want to use.\n\nITALIANO\nAttiva il gruppo, carica un video e apri Edit video selections. Descrivi un soggetto e fai clic su Detect. In Transparent guide scegli OpenPose oppure OpenPose · Face only, poi fai clic su Apply selections. RP Save Transparent Video usa i fotogrammi RGBA e il frame rate caricato e salva un MOV ProRes 4444 con alfa. Per le guide sovrapposte al video con l'audio originale, scegli una Map guide e usa Save Video. Attiva solo il nodo di salvataggio che ti serve."
       },
       "color": "#432",
       "bgcolor": "#653"
@@ -3234,7 +3234,9 @@
         {
           "name": "frames_transparent_guide",
           "type": "IMAGE",
-          "links": null
+          "links": [
+            619
+          ]
         },
         {
           "name": "original_frames",
@@ -3254,7 +3256,9 @@
         {
           "name": "video_info",
           "type": "VHS_VIDEOINFO",
-          "links": null
+          "links": [
+            620
+          ]
         },
         {
           "name": "MASK_IMAGE",
@@ -3331,6 +3335,68 @@
         "filename_prefix": "rp_examples/selective_video",
         "format": "mp4",
         "format.codec": "h264"
+      }
+    },
+    {
+      "id": 592,
+      "type": "RPSaveTransparentVideo",
+      "pos": [
+        7130,
+        7180
+      ],
+      "size": [
+        340,
+        150
+      ],
+      "flags": {},
+      "order": 94,
+      "mode": 2,
+      "inputs": [
+        {
+          "name": "video",
+          "type": "VIDEO",
+          "link": null
+        },
+        {
+          "name": "filename_prefix",
+          "type": "STRING",
+          "widget": {
+            "name": "filename_prefix"
+          },
+          "link": null
+        },
+        {
+          "name": "frames",
+          "type": "IMAGE",
+          "link": 619
+        },
+        {
+          "name": "video_info",
+          "type": "VHS_VIDEOINFO",
+          "link": 620
+        },
+        {
+          "name": "fps",
+          "type": "FLOAT",
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "name": "video",
+          "type": "VIDEO",
+          "links": null
+        }
+      ],
+      "properties": {
+        "aux_id": "raffaele-pet/ComfyUI-RPNodes",
+        "Node name for S&R": "RPSaveTransparentVideo"
+      },
+      "widgets_values": [
+        "rp_examples/transparent_guide"
+      ],
+      "widgets_values_named": {
+        "filename_prefix": "rp_examples/transparent_guide"
       }
     },
     {
@@ -3883,6 +3949,22 @@
       591,
       1,
       "RP_VIDEO_STREAM"
+    ],
+    [
+      619,
+      587,
+      2,
+      592,
+      2,
+      "IMAGE"
+    ],
+    [
+      620,
+      587,
+      6,
+      592,
+      3,
+      "VHS_VIDEOINFO"
     ]
   ],
   "groups": [
@@ -4056,7 +4138,7 @@
     },
     {
       "id": 20,
-      "title": "RP Selective Video Guides",
+      "title": "RP Selective Video Guides & Transparent Export",
       "bounding": [
         6000,
         6820,
