@@ -86,33 +86,3 @@ See the RP Tile Split & RP Tile Merge Advanced group in
 `RP_All_Nodes_Examples.json` for a model-free wiring example.
 The blending follows the Gaussian/Laplacian pyramid approach described in the
 [OpenCV image pyramids tutorial](https://docs.opencv.org/4.13.0/dc/dff/tutorial_py_pyramids.html).
-
-## Experimental contour refinement
-
-For two already loaded images, use two **RP Tile Split Experimental** nodes.
-Connect the original splitter's `tile_context` to `layout_from` on the edited
-splitter and to `tile_context` on **RP Tile Merge Advanced Experimental**.
-Connect the edited `tiles` to the merge, then connect the respective `contours`
-outputs to `original_contours` and `edited_contours`. The edited splitter resizes
-its input to the original content rectangle so both sets of tiles share pixel
-coordinates. For a workflow with an editor between split and merge, leave
-`edited_contours` unwired to trace the decoded edited tiles at merge time.
-
-The splitter traces subpixel boundaries in luminance and chroma and fits open or
-closed cubic Bézier paths. `contour_contrast` and `min_curve_length` set the
-minimum visible detail. `curve_tolerance` controls the fit in tile pixels.
-The merge matches local curve samples using position, tangent and normalized
-image patches. Accepted correspondences refine the elastic grid within
-`contour_influence` pixels. The combined grid samples the edited pixels once
-before color matching and seam compositing. `contour_search` controls the
-matching radius around the elastic grid prediction. Set `contour_strength` to
-zero for a grid-only comparison using the same layout.
-
-Use the same one-based `preview_tile` on both splitters and the merge to inspect
-the curves at 1024 × 1024. The merge overlay shows the original in green and the
-warped edited contours in red. Yellow marks overlap. The report lists accepted
-curve samples per tile. Faint, absent or ambiguous details can have no reliable
-correspondence.
-
-Open [Tile Alignment Experimental](../example_workflows/Tile%20Alignment%20Experimental.json)
-and select an original image and its edited version.
