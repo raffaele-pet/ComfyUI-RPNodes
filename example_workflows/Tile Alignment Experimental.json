@@ -1,0 +1,1118 @@
+{
+  "id": "53d860dc-5556-4e95-8ad4-ea89d5a5a6e6",
+  "revision": 0,
+  "last_node_id": 2442,
+  "last_link_id": 4204,
+  "nodes": [
+    {
+      "id": 1214,
+      "type": "LoadImage",
+      "pos": [
+        -500,
+        1430
+      ],
+      "size": [
+        400,
+        370
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            4166
+          ]
+        },
+        {
+          "name": "MASK",
+          "type": "MASK",
+          "links": []
+        }
+      ],
+      "title": "Load Original Image",
+      "properties": {
+        "cnr_id": "comfy-core",
+        "ver": "0.26.0",
+        "Node name for S&R": "LoadImage",
+        "widget_ue_connectable": {
+          "image": true,
+          "upload": true
+        }
+      },
+      "widgets_values": [
+        "original.jpg",
+        "image"
+      ],
+      "widgets_values_named": {
+        "image": "original.jpg",
+        "upload": "image"
+      },
+      "color": "#375570",
+      "bgcolor": "#23415c"
+    },
+    {
+      "id": 2279,
+      "type": "RPImageComparer",
+      "pos": [
+        1520,
+        1580
+      ],
+      "size": [
+        1200,
+        1170
+      ],
+      "flags": {},
+      "order": 9,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "image_a",
+          "shape": 7,
+          "type": "IMAGE",
+          "link": 4154
+        },
+        {
+          "name": "image_b",
+          "shape": 7,
+          "type": "IMAGE",
+          "link": 4197
+        }
+      ],
+      "outputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "links": []
+        }
+      ],
+      "properties": {
+        "aux_id": "raffaele-pet/ComfyUI-RPNodes",
+        "ver": "2ab4ef885d0f0021c15928d6a37cb40748a5f81b",
+        "Node name for S&R": "RPImageComparer",
+        "comparer_mode": "Slide"
+      },
+      "widgets_values": [
+        "RP-Contour-Alignment",
+        "%display_name-date:yyyy-MM-dd_HHmmss%",
+        null
+      ],
+      "widgets_values_named": {
+        "display_name": "RP-Contour-Alignment",
+        "save_name": "%display_name-date:yyyy-MM-dd_HHmmss%",
+        "Compare mode: Wipe": null
+      },
+      "color": "#375570",
+      "bgcolor": "#23415c",
+      "title": "Aligned edit / original"
+    },
+    {
+      "id": 2300,
+      "type": "RPTileSplitExperimental",
+      "pos": [
+        0,
+        1430
+      ],
+      "size": [
+        300,
+        295
+      ],
+      "flags": {},
+      "order": 4,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "link": 4166
+        }
+      ],
+      "outputs": [
+        {
+          "name": "tiles",
+          "shape": 6,
+          "type": "IMAGE",
+          "links": [
+            4159
+          ]
+        },
+        {
+          "name": "tile_context",
+          "type": "RP_TILE_CONTEXT",
+          "links": [
+            4153,
+            4199
+          ]
+        },
+        {
+          "name": "scaled_image",
+          "type": "IMAGE",
+          "links": [
+            4197
+          ]
+        },
+        {
+          "name": "layout",
+          "type": "STRING",
+          "links": []
+        },
+        {
+          "name": "contours",
+          "type": "RP_TILE_CONTOURS",
+          "links": [
+            4200
+          ]
+        },
+        {
+          "name": "contour_preview",
+          "type": "IMAGE",
+          "links": [
+            4202
+          ]
+        }
+      ],
+      "properties": {
+        "aux_id": "raffaele-pet/ComfyUI-RPNodes",
+        "Node name for S&R": "RPTileSplitExperimental"
+      },
+      "widgets_values": [
+        "24",
+        "lanczos",
+        0.016,
+        0.3,
+        2.5,
+        1
+      ],
+      "widgets_values_named": {
+        "tile_count": "24",
+        "upscale_method": "lanczos",
+        "contour_contrast": 0.016,
+        "curve_tolerance": 0.3,
+        "min_curve_length": 2.5,
+        "preview_tile": 1
+      },
+      "color": "#223",
+      "bgcolor": "#335",
+      "title": "Original Contours (A)"
+    },
+    {
+      "id": 2301,
+      "type": "RPTileMergeAdvancedExperimental",
+      "pos": [
+        1060,
+        1430
+      ],
+      "size": [
+        300,
+        510
+      ],
+      "flags": {},
+      "order": 8,
+      "mode": 0,
+      "showAdvanced": false,
+      "inputs": [
+        {
+          "name": "tiles",
+          "type": "IMAGE",
+          "link": 4194
+        },
+        {
+          "name": "tile_context",
+          "type": "RP_TILE_CONTEXT",
+          "link": 4153
+        },
+        {
+          "name": "original_contours",
+          "type": "RP_TILE_CONTOURS",
+          "link": 4200
+        },
+        {
+          "name": "edited_contours",
+          "type": "RP_TILE_CONTOURS",
+          "link": 4201
+        }
+      ],
+      "outputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "links": [
+            4154,
+            4195
+          ]
+        },
+        {
+          "name": "aligned_tiles",
+          "shape": 6,
+          "type": "IMAGE",
+          "links": [
+            4170
+          ]
+        },
+        {
+          "name": "deformation_grids",
+          "type": "IMAGE",
+          "links": [
+            4171
+          ]
+        },
+        {
+          "name": "correction_mask",
+          "type": "MASK",
+          "links": [
+            4172
+          ]
+        },
+        {
+          "name": "seam_mask",
+          "type": "MASK",
+          "links": [
+            4173
+          ]
+        },
+        {
+          "name": "report",
+          "type": "STRING",
+          "links": [
+            4174
+          ]
+        },
+        {
+          "name": "contour_overlay",
+          "type": "IMAGE",
+          "links": [
+            4204
+          ]
+        }
+      ],
+      "properties": {
+        "aux_id": "raffaele-pet/ComfyUI-RPNodes",
+        "Node name for S&R": "RPTileMergeAdvancedExperimental"
+      },
+      "widgets_values": [
+        "reinhard_lab",
+        0,
+        0,
+        1,
+        16,
+        96,
+        1,
+        64,
+        0.5,
+        0.55,
+        1.0,
+        9,
+        12,
+        1
+      ],
+      "widgets_values_named": {
+        "color_method": "reinhard_lab",
+        "tile_color_strength": 0,
+        "global_color_strength": 0,
+        "alignment_strength": 1,
+        "grid_spacing": 16,
+        "max_shift": 96,
+        "anchor_tolerance": 1,
+        "seam_feather": 64,
+        "rigidity": 0.5,
+        "minimum_match": 0.55,
+        "contour_strength": 1.0,
+        "contour_search": 9,
+        "contour_influence": 12,
+        "preview_tile": 1
+      },
+      "color": "#223",
+      "bgcolor": "#335",
+      "title": "Align Edited Contours (B to A)"
+    },
+    {
+      "id": 2305,
+      "type": "PreviewImage",
+      "pos": [
+        400,
+        1390
+      ],
+      "size": [
+        250,
+        390
+      ],
+      "flags": {},
+      "order": 6,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "link": 4159
+        }
+      ],
+      "outputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "links": []
+        }
+      ],
+      "properties": {
+        "cnr_id": "comfy-core",
+        "ver": "0.42.0",
+        "Node name for S&R": "PreviewImage"
+      },
+      "color": "#223",
+      "bgcolor": "#335"
+    },
+    {
+      "id": 2404,
+      "type": "PreviewImage",
+      "pos": [
+        3900,
+        1430
+      ],
+      "size": [
+        800,
+        570
+      ],
+      "flags": {},
+      "order": 12,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "link": 4170
+        }
+      ],
+      "outputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "links": []
+        }
+      ],
+      "title": "Aligned Tiles Before Merge",
+      "properties": {
+        "cnr_id": "comfy-core",
+        "ver": "0.44.0",
+        "Node name for S&R": "PreviewImage"
+      },
+      "color": "#222",
+      "bgcolor": "#000"
+    },
+    {
+      "id": 2405,
+      "type": "PreviewImage",
+      "pos": [
+        3100,
+        2130
+      ],
+      "size": [
+        1600,
+        570
+      ],
+      "flags": {},
+      "order": 13,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "link": 4171
+        }
+      ],
+      "outputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "links": []
+        }
+      ],
+      "title": "Per-tile Deformation Grids",
+      "properties": {
+        "cnr_id": "comfy-core",
+        "ver": "0.44.0",
+        "Node name for S&R": "PreviewImage"
+      },
+      "color": "#222",
+      "bgcolor": "#000"
+    },
+    {
+      "id": 2406,
+      "type": "MaskPreview",
+      "pos": [
+        3100,
+        2830
+      ],
+      "size": [
+        500,
+        370
+      ],
+      "flags": {},
+      "order": 14,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "mask",
+          "type": "MASK",
+          "link": 4172
+        }
+      ],
+      "outputs": [
+        {
+          "name": "mask",
+          "type": "MASK",
+          "links": []
+        }
+      ],
+      "title": "Tile Corrections",
+      "properties": {
+        "cnr_id": "comfy-core",
+        "ver": "0.44.0",
+        "Node name for S&R": "MaskPreview"
+      },
+      "color": "#363636",
+      "bgcolor": "#222222"
+    },
+    {
+      "id": 2407,
+      "type": "MaskPreview",
+      "pos": [
+        3700,
+        2830
+      ],
+      "size": [
+        500,
+        370
+      ],
+      "flags": {},
+      "order": 15,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "mask",
+          "type": "MASK",
+          "link": 4173
+        }
+      ],
+      "outputs": [
+        {
+          "name": "mask",
+          "type": "MASK",
+          "links": []
+        }
+      ],
+      "title": "Selected Seams",
+      "properties": {
+        "cnr_id": "comfy-core",
+        "ver": "0.44.0",
+        "Node name for S&R": "MaskPreview"
+      },
+      "color": "#363636",
+      "bgcolor": "#222222"
+    },
+    {
+      "id": 2408,
+      "type": "PreviewAny",
+      "pos": [
+        4300,
+        2830
+      ],
+      "size": [
+        400,
+        170
+      ],
+      "flags": {},
+      "order": 16,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "source",
+          "type": "*",
+          "link": 4174
+        }
+      ],
+      "outputs": [
+        {
+          "name": "STRING",
+          "type": "STRING",
+          "links": []
+        }
+      ],
+      "title": "Advanced Merge Report",
+      "properties": {
+        "cnr_id": "comfy-core",
+        "ver": "0.44.0",
+        "Node name for S&R": "PreviewAny"
+      },
+      "widgets_values": [],
+      "widgets_values_named": {},
+      "color": "#222",
+      "bgcolor": "#000"
+    },
+    {
+      "id": 2436,
+      "type": "LoadImage",
+      "pos": [
+        -500,
+        1910
+      ],
+      "size": [
+        400,
+        370
+      ],
+      "flags": {},
+      "order": 3,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            4192
+          ]
+        },
+        {
+          "name": "MASK",
+          "type": "MASK",
+          "links": []
+        }
+      ],
+      "title": "Load Edited Image",
+      "properties": {
+        "cnr_id": "comfy-core",
+        "ver": "0.26.0",
+        "Node name for S&R": "LoadImage",
+        "widget_ue_connectable": {
+          "image": true,
+          "upload": true
+        }
+      },
+      "widgets_values": [
+        "edited.png",
+        "image"
+      ],
+      "widgets_values_named": {
+        "image": "edited.png",
+        "upload": "image"
+      },
+      "color": "#375570",
+      "bgcolor": "#23415c"
+    },
+    {
+      "id": 2437,
+      "type": "RPTileSplitExperimental",
+      "pos": [
+        -10,
+        1930
+      ],
+      "size": [
+        300,
+        295
+      ],
+      "flags": {},
+      "order": 5,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "link": 4192
+        },
+        {
+          "name": "layout_from",
+          "type": "RP_TILE_CONTEXT",
+          "link": 4199
+        }
+      ],
+      "outputs": [
+        {
+          "name": "tiles",
+          "shape": 6,
+          "type": "IMAGE",
+          "links": [
+            4193,
+            4194
+          ]
+        },
+        {
+          "name": "tile_context",
+          "type": "RP_TILE_CONTEXT",
+          "links": []
+        },
+        {
+          "name": "scaled_image",
+          "type": "IMAGE",
+          "links": [
+            4198
+          ]
+        },
+        {
+          "name": "layout",
+          "type": "STRING",
+          "links": []
+        },
+        {
+          "name": "contours",
+          "type": "RP_TILE_CONTOURS",
+          "links": [
+            4201
+          ]
+        },
+        {
+          "name": "contour_preview",
+          "type": "IMAGE",
+          "links": [
+            4203
+          ]
+        }
+      ],
+      "properties": {
+        "aux_id": "raffaele-pet/ComfyUI-RPNodes",
+        "Node name for S&R": "RPTileSplitExperimental"
+      },
+      "widgets_values": [
+        "24",
+        "lanczos",
+        0.016,
+        0.3,
+        2.5,
+        1
+      ],
+      "widgets_values_named": {
+        "tile_count": "24",
+        "upscale_method": "lanczos",
+        "contour_contrast": 0.016,
+        "curve_tolerance": 0.3,
+        "min_curve_length": 2.5,
+        "preview_tile": 1
+      },
+      "color": "#223",
+      "bgcolor": "#335",
+      "title": "Edited Contours (B)"
+    },
+    {
+      "id": 2438,
+      "type": "PreviewImage",
+      "pos": [
+        400,
+        1930
+      ],
+      "size": [
+        500,
+        370
+      ],
+      "flags": {},
+      "order": 7,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "link": 4193
+        }
+      ],
+      "outputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "links": []
+        }
+      ],
+      "properties": {
+        "cnr_id": "comfy-core",
+        "ver": "0.42.0",
+        "Node name for S&R": "PreviewImage"
+      },
+      "color": "#223",
+      "bgcolor": "#335"
+    },
+    {
+      "id": 2439,
+      "type": "RPImageComparer",
+      "pos": [
+        1520,
+        2830
+      ],
+      "size": [
+        1200,
+        1170
+      ],
+      "flags": {},
+      "order": 11,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "image_a",
+          "shape": 7,
+          "type": "IMAGE",
+          "link": 4195
+        },
+        {
+          "name": "image_b",
+          "shape": 7,
+          "type": "IMAGE",
+          "link": 4198
+        }
+      ],
+      "outputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "links": []
+        }
+      ],
+      "properties": {
+        "aux_id": "raffaele-pet/ComfyUI-RPNodes",
+        "ver": "2ab4ef885d0f0021c15928d6a37cb40748a5f81b",
+        "Node name for S&R": "RPImageComparer",
+        "comparer_mode": "Slide"
+      },
+      "widgets_values": [
+        "RP-Contour-Alignment",
+        "%display_name-date:yyyy-MM-dd_HHmmss%",
+        null
+      ],
+      "widgets_values_named": {
+        "display_name": "RP-Contour-Alignment",
+        "save_name": "%display_name-date:yyyy-MM-dd_HHmmss%",
+        "Compare mode: Wipe": null
+      },
+      "color": "#375570",
+      "bgcolor": "#23415c",
+      "title": "Aligned edit / unaligned edit"
+    },
+    {
+      "id": 2440,
+      "type": "PreviewImage",
+      "pos": [
+        10,
+        2440
+      ],
+      "size": [
+        330,
+        410
+      ],
+      "flags": {},
+      "order": 17,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "link": 4202
+        }
+      ],
+      "outputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "links": []
+        }
+      ],
+      "properties": {
+        "cnr_id": "comfy-core",
+        "ver": "0.42.0",
+        "Node name for S&R": "PreviewImage"
+      },
+      "color": "#223",
+      "bgcolor": "#335",
+      "title": "Bordo A · original"
+    },
+    {
+      "id": 2441,
+      "type": "PreviewImage",
+      "pos": [
+        370,
+        2440
+      ],
+      "size": [
+        330,
+        410
+      ],
+      "flags": {},
+      "order": 18,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "link": 4203
+        }
+      ],
+      "outputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "links": []
+        }
+      ],
+      "properties": {
+        "cnr_id": "comfy-core",
+        "ver": "0.42.0",
+        "Node name for S&R": "PreviewImage"
+      },
+      "color": "#223",
+      "bgcolor": "#335",
+      "title": "Bordo B · edited"
+    },
+    {
+      "id": 2442,
+      "type": "PreviewImage",
+      "pos": [
+        730,
+        2440
+      ],
+      "size": [
+        330,
+        410
+      ],
+      "flags": {},
+      "order": 19,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "link": 4204
+        }
+      ],
+      "outputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "links": []
+        }
+      ],
+      "properties": {
+        "cnr_id": "comfy-core",
+        "ver": "0.42.0",
+        "Node name for S&R": "PreviewImage"
+      },
+      "color": "#223",
+      "bgcolor": "#335",
+      "title": "Bordo B allineato · verde A, rosso B"
+    }
+  ],
+  "links": [
+    [
+      4153,
+      2300,
+      1,
+      2301,
+      1,
+      "RP_TILE_CONTEXT"
+    ],
+    [
+      4154,
+      2301,
+      0,
+      2279,
+      0,
+      "IMAGE"
+    ],
+    [
+      4159,
+      2300,
+      0,
+      2305,
+      0,
+      "IMAGE"
+    ],
+    [
+      4166,
+      1214,
+      0,
+      2300,
+      0,
+      "IMAGE"
+    ],
+    [
+      4170,
+      2301,
+      1,
+      2404,
+      0,
+      "IMAGE"
+    ],
+    [
+      4171,
+      2301,
+      2,
+      2405,
+      0,
+      "IMAGE"
+    ],
+    [
+      4172,
+      2301,
+      3,
+      2406,
+      0,
+      "MASK"
+    ],
+    [
+      4173,
+      2301,
+      4,
+      2407,
+      0,
+      "MASK"
+    ],
+    [
+      4174,
+      2301,
+      5,
+      2408,
+      0,
+      "STRING"
+    ],
+    [
+      4192,
+      2436,
+      0,
+      2437,
+      0,
+      "IMAGE"
+    ],
+    [
+      4193,
+      2437,
+      0,
+      2438,
+      0,
+      "IMAGE"
+    ],
+    [
+      4194,
+      2437,
+      0,
+      2301,
+      0,
+      "IMAGE"
+    ],
+    [
+      4195,
+      2301,
+      0,
+      2439,
+      0,
+      "IMAGE"
+    ],
+    [
+      4197,
+      2300,
+      2,
+      2279,
+      1,
+      "IMAGE"
+    ],
+    [
+      4198,
+      2437,
+      2,
+      2439,
+      1,
+      "IMAGE"
+    ],
+    [
+      4199,
+      2300,
+      1,
+      2437,
+      1,
+      "RP_TILE_CONTEXT"
+    ],
+    [
+      4200,
+      2300,
+      4,
+      2301,
+      2,
+      "RP_TILE_CONTOURS"
+    ],
+    [
+      4201,
+      2437,
+      4,
+      2301,
+      3,
+      "RP_TILE_CONTOURS"
+    ],
+    [
+      4202,
+      2300,
+      5,
+      2440,
+      0,
+      "IMAGE"
+    ],
+    [
+      4203,
+      2437,
+      5,
+      2441,
+      0,
+      "IMAGE"
+    ],
+    [
+      4204,
+      2301,
+      6,
+      2442,
+      0,
+      "IMAGE"
+    ]
+  ],
+  "groups": [
+    {
+      "id": 24,
+      "title": "Tile Alignment",
+      "bounding": [
+        -600,
+        1300,
+        3500,
+        2800
+      ],
+      "color": "#a1309b",
+      "flags": {}
+    },
+    {
+      "id": 26,
+      "title": "Diagnostics",
+      "bounding": [
+        3000,
+        1300,
+        1800,
+        2200
+      ],
+      "color": "#3f789e",
+      "flags": {}
+    }
+  ],
+  "config": {},
+  "extra": {
+    "ds": {
+      "scale": 0.31,
+      "offset": [
+        780,
+        -1250
+      ]
+    },
+    "frontendVersion": "1.59.15",
+    "workflowRendererVersion": "Vue-corrected",
+    "VHS_latentpreview": false,
+    "VHS_latentpreviewrate": 0,
+    "VHS_MetadataImage": true,
+    "VHS_KeepIntermediate": true,
+    "ue_links": [],
+    "links_added_by_ue": []
+  },
+  "extensions": {
+    "seed_widgets": {}
+  },
+  "version": 0.4,
+  "seed_widgets": {}
+}

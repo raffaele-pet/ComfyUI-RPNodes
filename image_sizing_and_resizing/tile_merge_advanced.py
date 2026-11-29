@@ -117,7 +117,7 @@ def seam_composite(existing, incoming, reference, covered, left_overlap, top_ove
 def merge_advanced(tiles, context, color_method='reinhard_lab', tile_color_strength=0.75,
                    global_color_strength=0.25, alignment_strength=1.0, grid_spacing=16,
                    max_shift=96.0, anchor_tolerance=1.0, seam_feather=64,
-                   rigidity=0.5, minimum_match=0.55):
+                   rigidity=0.5, minimum_match=0.55, *, refine_field=None):
     if cv2 is None:
         raise RuntimeError('RP Tile Merge Advanced requires OpenCV in the ComfyUI Python environment.')
     tiles = [tile[b:b + 1] for tile in tiles for b in range(tile.shape[0])]
@@ -155,6 +155,14 @@ def merge_advanced(tiles, context, color_method='reinhard_lab', tile_color_stren
                 ref_tile, target[..., :3] if alignment_strength else ref_tile,
                 max_shift=max_shift, grid_spacing=grid_spacing, anchor_tolerance=anchor_tolerance,
                 rigidity=rigidity, analysis_max_side=TILE_SIZE, minimum_match=minimum_match, protect_mask=protect)
+            if refine_field is not None:
+                field = refine_field(batch * count + index, ref_tile, target[..., :3], field, protect)
+                stats['max_displacement'] = float(np.linalg.norm(field, axis=-1).max())
+                grid_y, grid_x = np.meshgrid(np.linspace(0, TILE_SIZE - 1, mesh.shape[0], dtype=np.float32),
+                                             np.linspace(0, TILE_SIZE - 1, mesh.shape[1], dtype=np.float32), indexing='ij')
+                mesh = cv2.remap(field, grid_x, grid_y, cv2.INTER_LINEAR)
+                pinned &= np.linalg.norm(mesh, axis=-1) < 0.05
+                stats['anchored_points'] = int(pinned.sum())
             aligned = warp_image(target, field, alignment_strength) if alignment_strength else target.copy()
             motion = np.linalg.norm(field * alignment_strength, axis=-1) / max(max_shift, 1)
             preview = grid_preview(ref_tile, target[..., :3], mesh, pinned, alignment_strength)

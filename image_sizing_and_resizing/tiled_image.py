@@ -41,9 +41,14 @@ def tile_layout(width, height, count):
     }
 
 
-def split_tiles(image, count, upscale_method):
+def split_tiles(image, count, upscale_method, *, layout_from=None):
     height, width = image.shape[1:3]
-    layout = tile_layout(width, height, count)
+    if layout_from is None:
+        layout = tile_layout(width, height, count)
+    else:
+        layout = {key: layout_from[key] for key in
+                  ("rows", "columns", "overlap", "canvas_size", "content_size", "padding", "positions")}
+        count = len(layout["positions"])
     scaled_width, scaled_height = layout["content_size"]
     reference = comfy.utils.common_upscale(
         image[..., :3].movedim(-1, 1), scaled_width, scaled_height, upscale_method, "disabled"
