@@ -37,9 +37,17 @@ class Box:
 
 
 @dataclass(frozen=True)
+class BoxAnnotation:
+    x: float
+    y: float
+    text: str
+
+
+@dataclass(frozen=True)
 class LabeledBox:
     box: Box
-    label: str
+    annotations: tuple[BoxAnnotation, ...] = ()
+    annotation_frame: tuple[float, float, float, float] | None = None
 
 
 @dataclass(frozen=True)
@@ -88,12 +96,12 @@ def painted_regions(mask, batch, width, height):
 def crop_masked_regions(image, mask, context_padding, working_side, manual_boxes=()):
     batch, height, width, _ = image.shape
     if manual_boxes:
-        selections = ((index, item.box, item.label, torch.ones((item.box.height, item.box.width)))
+        selections = ((index, item.box, item.annotations, torch.ones((item.box.height, item.box.width)))
                       for index in range(batch) for item in manual_boxes)
     else:
         selections = painted_regions(mask, batch, width, height)
     references, analysis, bounds, regions = [], [], [], []
-    for batch_index, box, label, alpha in selections:
+    for batch_index, box, annotations, alpha in selections:
         margin = max(16, round(max(box.width, box.height) * context_padding)) if context_padding else 0
         crop = Box(max(0, box.x0 - margin), max(0, box.y0 - margin), min(width, box.x1 + margin), min(height, box.y1 + margin))
         crop_image = image[batch_index:batch_index + 1, crop.y0:crop.y1, crop.x0:crop.x1, :3]
@@ -105,13 +113,12 @@ def crop_masked_regions(image, mask, context_padding, working_side, manual_boxes
         analysis_scale = min(1, 512 / max(pw, ph))
         thumbnail = resize(reference, max(1, round(pw * analysis_scale)), max(1, round(ph * analysis_scale)), "area")
         region_alpha = F.pad(alpha, (box.x0 - crop.x0, crop.x1 - box.x1, box.y0 - crop.y0, crop.y1 - box.y1))
-        target = Box(math.floor((box.x0 - crop.x0) * cw / crop.width),
-                     math.floor((box.y0 - crop.y0) * ch / crop.height),
-                     math.ceil((box.x1 - crop.x0) * cw / crop.width),
-                     math.ceil((box.y1 - crop.y0) * ch / crop.height))
+        frame = ((box.x0 - crop.x0) * cw / crop.width, (box.y0 - crop.y0) * ch / crop.height,
+                 (box.x1 - crop.x0) * cw / crop.width, (box.y1 - crop.y0) * ch / crop.height)
+        target = Box(math.floor(frame[0]), math.floor(frame[1]), math.ceil(frame[2]), math.ceil(frame[3]))
         references.append(reference)
         analysis.append(thumbnail)
-        bounds.append(target if label is None else LabeledBox(target, label))
+        bounds.append(target if annotations is None else LabeledBox(target, annotations, frame))
         regions.append(Region(batch_index, crop, (cw, ch), (pw, ph), region_alpha))
     return references, analysis, bounds, MaskedRegionContext((width, height), batch, tuple(regions))
 

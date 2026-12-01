@@ -47,9 +47,9 @@ Split fits the image to an overlapping grid of 1024 × 1024 tiles. Send `tiles` 
 
 In **RP Load Image Regions**, use **Mask** to paint in the native Mask Editor or **Boxes** to draw precise rectangles with optional labels. Crop outputs one image per connected painted area or per rectangle. Paste uses the selection shapes and scaled source coordinates to place the edits. An empty selection runs the regular tiled workflow.
 
-In **Boxes**, arm **New box** for one rectangle, double-click a box to edit its label, and use the mouse wheel and Space-drag to navigate the image.
+In **Boxes**, draw a rectangle, select the pen and click inside the box to place each annotation. Turn the pen off to click an annotation to edit or delete it, or drag it to move it. Use the mouse wheel and Space-drag to navigate.
 
-**RP Region Boxes** and **RP Region Prompts** combine Qwen-VL observations and manual labels into one fixed JSON prompt per crop for Ming Image. [Masked tiled upscale](./example_workflows/RP%20Tiled%20Upscale%20-%20Masked%20Ming%20Restore.json) · [Ming guided restore](./example_workflows/RP%20Ming%20Guided%20Restore.json)
+**RP Region Boxes** and **RP Region Prompts** combine Qwen-VL observations and positioned annotations into one fixed JSON prompt per crop for Ming Image. [Masked tiled upscale](./example_workflows/RP%20Tiled%20Upscale%20-%20Masked%20Ming%20Restore.json) · [Ming guided restore](./example_workflows/RP%20Ming%20Guided%20Restore.json)
 
 ## Workflow utilities
 

@@ -22,11 +22,14 @@ export function loadPixels(entries, width, height) {
     if (!Array.isArray(entries)) return [];
     const extents = [width, height, width, height];
     return entries.flatMap((entry) => {
-        const {box, label} = entry ?? {};
+        const {box, annotations, label} = entry ?? {};
         if (!Array.isArray(box) || box.length !== 4 || !box.every((v) => Number.isFinite(v) && v >= 0 && v <= 1)) return [];
         const [x0, y0, x1, y1] = box.map((v, i) => Math.round(v * extents[i]));
         if (x1 <= x0 || y1 <= y0) return [];
-        return [{x0, y0, x1, y1, label: typeof label === "string" ? label : ""}];
+        const notes = annotations ?? (typeof label === "string" && label.trim() ? [{x: 0.5, y: 0.5, text: label}] : []);
+        return [{x0, y0, x1, y1, annotations: Array.isArray(notes) ? notes.filter((note) =>
+            note && typeof note.text === "string" && note.text.trim() &&
+            [note.x, note.y].every((v) => Number.isFinite(v) && v >= 0 && v <= 1)) : []}];
     });
 }
 
@@ -34,7 +37,10 @@ export function saveRegions(state, key, regions, width, height) {
     const images = {...state.images};
     if (!regions.length) delete images[key];
     else {
-        images[key] = regions.map(({x0, y0, x1, y1, label}) => ({ box: [x0 / width, y0 / height, x1 / width, y1 / height], label }));
+        images[key] = regions.map(({x0, y0, x1, y1, annotations}) => ({
+            box: [x0 / width, y0 / height, x1 / width, y1 / height],
+            annotations,
+        }));
     }
     return {version: 1, images};
 }
@@ -45,6 +51,13 @@ export function rectangle(a, b) {
 
 export function clamp(value, min, max) {
     return Math.max(min, Math.min(value, max));
+}
+
+export function annotationAt(box, point) {
+    return {
+        x: clamp((point.x - box.x0) / (box.x1 - box.x0), 0, 1),
+        y: clamp((point.y - box.y0) / (box.y1 - box.y0), 0, 1),
+    };
 }
 
 export function moveRegion(region, dx, dy, width, height) {

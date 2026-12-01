@@ -8,7 +8,7 @@ import folder_paths
 from comfy_api.latest import io
 from nodes import LoadImage
 
-from .masked_regions import Box, CATEGORY, LabeledBox, ManualRegions
+from .masked_regions import Box, BoxAnnotation, CATEGORY, LabeledBox, ManualRegions
 
 
 def image_key(image):
@@ -16,6 +16,26 @@ def image_key(image):
     kind = {folder_paths.get_temp_directory(): "temp", folder_paths.get_output_directory(): "output"}.get(directory, "input")
     name = PurePosixPath(name.replace("\\", "/")).as_posix()
     return f"{kind}/{name}"
+
+
+def is_unit_coordinate(value):
+    return type(value) in (float, int) and 0 <= value <= 1
+
+
+def read_annotations(entry):
+    if "annotations" not in entry:
+        legacy = entry.get("label", "")
+        return (BoxAnnotation(0.5, 0.5, legacy),) if isinstance(legacy, str) and legacy.strip() else ()
+    if not isinstance(entry["annotations"], list):
+        raise ValueError("Invalid annotation list for the bounding box.")
+    annotations = []
+    for item in entry["annotations"]:
+        if (not isinstance(item, dict) or not isinstance(item.get("text"), str)
+                or not all(is_unit_coordinate(item.get(axis)) for axis in ("x", "y"))):
+            raise ValueError("An annotation needs normalized x and y coordinates and text.")
+        if item["text"].strip():
+            annotations.append(BoxAnnotation(item["x"], item["y"], item["text"]))
+    return tuple(annotations)
 
 
 def read_regions(data, image, width, height):
@@ -32,14 +52,13 @@ def read_regions(data, image, width, height):
     for entry in regions:
         if not isinstance(entry, dict):
             raise ValueError("Invalid bounding box entry.")
-        coords, label = entry.get("box"), entry.get("label", "")
-        if (not isinstance(coords, list) or len(coords) != 4 or not isinstance(label, str)
-                or not all(type(v) in (float, int) and 0 <= v <= 1 and math.isfinite(v) for v in coords)):
-            raise ValueError("A bounding box needs four normalized coordinates and a text label.")
+        coords = entry.get("box")
+        if not isinstance(coords, list) or len(coords) != 4 or not all(map(is_unit_coordinate, coords)):
+            raise ValueError("A bounding box needs four normalized coordinates.")
         box = Box(*(math.floor(v * extent + 0.5) for v, extent in zip(coords, (width, height, width, height))))
         if box.width <= 0 or box.height <= 0:
             raise ValueError("A bounding box is empty at the selected image's resolution.")
-        output.append(LabeledBox(box, label))
+        output.append(LabeledBox(box, read_annotations(entry)))
     return tuple(output)
 
 
@@ -48,7 +67,7 @@ class RPLoadImageRegions(io.ComfyNode):
     def define_schema(cls):
         return io.Schema(
             node_id="RPLoadImageRegions", display_name="RP Load Image Regions", category=CATEGORY,
-            description="Load an image and use the native Mask Editor or draw independent bounding boxes with optional labels.",
+            description="Load an image and use the native Mask Editor or draw independent boxes with positioned annotations.",
             inputs=[io.Combo.Input("image", options=LoadImage.INPUT_TYPES()["required"]["image"][0], upload=io.UploadType.image),
                     io.Combo.Input("selection_mode", options=["Mask", "Boxes"], default="Mask"),
                     io.String.Input("region_data", default='{"version":1,"images":{}}', dynamic_prompts=False,

@@ -8,7 +8,7 @@ import torch
 from comfy_api.latest import io
 
 from .dense_grid_align import cv2
-from .masked_regions import Box, CATEGORY, LabeledBox, RegionBounds, resize
+from .masked_regions import Box, BoxAnnotation, CATEGORY, LabeledBox, RegionBounds, resize
 
 
 RegionLayout = io.Custom("RP_REGION_LAYOUT")
@@ -35,7 +35,8 @@ KINDS = {
 class Detail:
     box: Box
     label: str
-    user_label: str = ""
+    annotations: tuple[BoxAnnotation, ...] = ()
+    annotation_frame: tuple[float, float, float, float] | None = None
 
 
 def json_from_text(text, opener, value_type):
@@ -57,7 +58,7 @@ def plain_words(text, limit):
 def detail_boxes(width, height, grounding, limit, selection):
     frame = Box(0, 0, width, height)
     if isinstance(selection, LabeledBox):
-        return (Detail(frame.intersect(selection.box), "selected detail", selection.label),)
+        return (Detail(frame.intersect(selection.box), "selected detail", selection.annotations, selection.annotation_frame),)
     area = frame.intersect(selection) if selection is not None else frame
     details = []
     for item in json_from_text(grounding, "[", list) or []:
@@ -90,18 +91,20 @@ def patterns_for(label):
     return next((choices for kind, choices in KINDS.items() if re.search(rf"\b(?:{kind})\b", label, re.I)), tuple(MARKS))
 
 
-def caption_instruction(label, user_label=""):
+def caption_instruction(detail):
     markings = "Keep inscriptions as visual marks. Return no transcribed labels or readings. "
-    if user_label.strip():
-        markings = (f"User label for this box: {json.dumps(user_label, ensure_ascii=False)}. "
-                    "Use it to identify or clarify the existing detail. Keep supplied text or digits exact when they identify an existing marking. "
+    if detail.annotations:
+        points = [{"x": round(item.x, 5), "y": round(item.y, 5), "text": item.text} for item in detail.annotations]
+        markings = (f"User annotations: {json.dumps(points, ensure_ascii=False)}. "
+                    "Each normalized x, y point starts from the top left of this crop and refers to a different local detail. "
+                    "Describe the visible feature at or nearest each point. Preserve any supplied characters that identify an existing marking there. "
                     "Describe unidentified inscriptions as visual marks and avoid inferred readings. ")
     return (
-        f"Describe only the visible {label} in this crop. Give factual shapes, colors, materials and spatial relationships. "
+        f"Describe only the visible {detail.label} in this crop. Give factual shapes, colors, materials and spatial relationships. "
         "Describe the direction of a clearly visible pointer and any reflections. Preserve the visible parts of cropped objects. "
         + markings + 'Output only JSON {"appearance":"brief shapes and colors", "geometry":"brief fixed spatial arrangement", '
         '"marking_patterns":[]}. Include only visible marking patterns from '
-        + ", ".join(patterns_for(label)) + ". Use at most 25 English words across appearance and geometry."
+        + ", ".join(patterns_for(detail.label)) + ". Use at most 25 English words across appearance and geometry."
     )
 
 
@@ -127,7 +130,7 @@ def prepare_detail_crops(image, grounding, limit, selection):
             corner = round(box.x0 * factor), round(box.y0 * factor)
             cv2.rectangle(pixels, corner, (round(box.x1 * factor) - 1, round(box.y1 * factor) - 1), (0.25, 1, 0.62), 1)
             cv2.putText(pixels, str(index), (corner[0] + 3, corner[1] + 13), cv2.FONT_HERSHEY_SIMPLEX, 0.4, (0.25, 1, 0.62), 1)
-    return crops, [caption_instruction(detail.label, detail.user_label) for detail in details], details, preview
+    return crops, [caption_instruction(detail) for detail in details], details, preview
 
 
 def observations(text, label):
@@ -151,6 +154,10 @@ def observations(text, label):
     return fields
 
 
+def coordinates(cx, cy, width, height):
+    return f"cx: {cx:.5f}, cy: {cy:.5f}, w: {width:.5f}, h: {height:.5f}"
+
+
 def build_prompt(image, layout, captions, base_prompt, mode):
     height, width = image.shape[1:3]
     common = math.gcd(width, height)
@@ -168,16 +175,30 @@ def build_prompt(image, layout, captions, base_prompt, mode):
             description += " " + " ".join(f"{key.title()}: {text}." for key, text in fields.items())
         elif "appearance" in fields:
             description += " " + fields["appearance"] + "."
-        if detail.user_label.strip():
-            hint = json.dumps(detail.user_label, ensure_ascii=False)
-            description += (f" User-provided guidance for the existing detail: {hint}. "
-                            "Use object names to identify the subject and keep explicitly identified markings in their original positions with the supplied characters.")
-        coords = (f"cx: {(box.x0 + box.x1) / (2 * width):.5f}, cy: {(box.y0 + box.y1) / (2 * height):.5f}, "
-                  f"w: {box.width / width:.5f}, h: {box.height / height:.5f}")
+        coords = coordinates((box.x0 + box.x1) / (2 * width), (box.y0 + box.y1) / (2 * height),
+                             box.width / width, box.height / height)
         layers.append({"description": description, "coordinates": coords,
                        "hierarchy_and_relation": "Existing source detail at the same position, with the original scale and orientation.",
                        "color_specs": []})
         audit.append(description)
+        if detail.annotations:
+            x0, y0, x1, y1 = detail.annotation_frame or (box.x0, box.y0, box.x1, box.y1)
+            for item in detail.annotations:
+                x = (x0 + item.x * (x1 - x0)) / width
+                y = (y0 + item.y * (y1 - y0)) / height
+                hint = json.dumps(item.text, ensure_ascii=False)
+                coords = coordinates(x, y, (x1 - x0) * 0.12 / width, (y1 - y0) * 0.12 / height)
+                layers.append({
+                    "description": f"User annotation for the existing detail at this point: {hint}.",
+                    "coordinates": coords,
+                    "hierarchy_and_relation": (
+                        "The center marks a point within the selected source detail. Use the reference for the feature's "
+                        "actual extent and orientation. Treat an object name as guidance for identifying it. Preserve explicitly "
+                        "identified markings in place with their supplied characters."
+                    ),
+                    "color_specs": [],
+                })
+                audit.append(f"({item.x:.1%}, {item.y:.1%}) {hint}")
     return json.dumps({"canvas_settings": canvas, "layers": layers}, ensure_ascii=False), "\n".join(audit)
 
 

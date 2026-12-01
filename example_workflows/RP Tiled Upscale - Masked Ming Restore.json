@@ -2541,7 +2541,7 @@
       "inputs": [],
       "outputs": [],
       "widgets_values": [
-        "ENGLISH\nIn RP Load Image Regions, pick Mask or Boxes and click Edit selection. In Boxes, click New box and drag on the image. Double-click a box to edit its label. Scroll to zoom, hold Space and drag to pan. An empty selection uses only the tiled branch.\n\nITALIANO\nIn RP Load Image Regions scegli Mask o Boxes e premi Edit selection. In Boxes, premi Nuovo riquadro e trascina sull’immagine. Fai doppio clic sul riquadro per l’etichetta. Usa la rotella per lo zoom, Spazio e trascina per spostare l’immagine. Con una selezione vuota si usa solo il ramo tiled."
+        "ENGLISH\nIn RP Load Image Regions, pick Mask or Boxes and click Edit selection. Draw a box, select the pen and click inside the box to place each annotation. With the pen off, drag an annotation to move it or click to edit or erase it. An empty selection uses only the tiled branch.\n\nITALIANO\nIn RP Load Image Regions scegli Mask o Boxes e premi Edit selection. Disegna un riquadro, seleziona la penna e fai clic al suo interno per aggiungere ogni etichetta. A penna spenta, trascina un’etichetta per spostarla o fai clic per modificarla o cancellarla. Con una selezione vuota si usa solo il ramo tiled."
       ]
     },
     {

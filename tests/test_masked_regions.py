@@ -14,7 +14,7 @@ except ModuleNotFoundError:
     raise unittest.SkipTest("Masked region tests require the ComfyUI Python environment")
 
 from image_sizing_and_resizing.load_image_regions import read_regions
-from image_sizing_and_resizing.masked_regions import Box, LabeledBox, RPMaskedRegionPaste, crop_masked_regions, paste_masked_regions
+from image_sizing_and_resizing.masked_regions import Box, BoxAnnotation, LabeledBox, RPMaskedRegionPaste, crop_masked_regions, paste_masked_regions
 from image_sizing_and_resizing.region_prompts import RPRegionBoxes, RPRegionPrompts, detail_boxes
 
 
@@ -93,14 +93,15 @@ class MaskedRegionTests(unittest.TestCase):
     def test_manual_boxes_keep_exact_footprints_and_order_when_they_overlap(self):
         state = json.dumps({"version": 1, "images": {"input/folder/photo.png": [
             {"box": [0.1, 0.2, 0.6, 0.7], "label": "number 45"},
-            {"box": [0.4, 0.4, 0.9, 0.8], "label": "Quadrante «é»"},
+            {"box": [0.4, 0.4, 0.9, 0.8], "annotations": [{"x": 0.25, "y": 0.8, "text": "Quadrante «é»"}]},
         ]}})
         regions = read_regions(state, "folder\\photo.png", 20, 10)
-        self.assertEqual(regions, (LabeledBox(Box(2, 2, 12, 7), "number 45"), LabeledBox(Box(8, 4, 18, 8), "Quadrante «é»")))
+        self.assertEqual(regions, (LabeledBox(Box(2, 2, 12, 7), (BoxAnnotation(0.5, 0.5, "number 45"),)),
+                                   LabeledBox(Box(8, 4, 18, 8), (BoxAnnotation(0.25, 0.8, "Quadrante «é»"),))))
         self.assertEqual(read_regions(state, "other/photo.png", 20, 10), ())
         source = torch.zeros((1, 10, 20, 3))
         crops, _, bounds, context = crop_masked_regions(source, torch.zeros((1, 64, 64)), 0.25, 256, regions)
-        self.assertEqual([box.label for box in bounds], [item.label for item in regions])
+        self.assertEqual([box.annotations for box in bounds], [item.annotations for item in regions])
         expected = source.clone()
         expected[:, 2:7, 2:12] = 0.4
         expected[:, 4:8, 8:18] = 0.8
@@ -111,19 +112,28 @@ class MaskedRegionTests(unittest.TestCase):
     def test_manual_labels_reach_the_caption_and_the_ming_json(self):
         source = torch.zeros((1, 64, 96, 3))
         grounding = '[{"bbox_2d":[0,0,100,100],"label":"different object"}]'
-        manual = LabeledBox(Box(24, 16, 72, 48), 'number 45 / Quadrante «é»')
+        manual = LabeledBox(Box(24, 16, 72, 48), (BoxAnnotation(0.25, 0.75, "number 45"), BoxAnnotation(0.5, 0.125, "lancette «é»")))
         self.assertEqual(RPRegionBoxes.check_lazy_status(source, None, 7, manual), [])
         self.assertEqual(RPRegionBoxes.check_lazy_status(source, None, 7, manual.box), ["grounding"])
-        crops, requests, layout, _ = RPRegionBoxes.execute(source, grounding, 7, manual).result
+        references, _, bounds, context = crop_masked_regions(source, torch.zeros((1, 64, 64)), 0.25, 256, (manual,))
+        crops, requests, layout, _ = RPRegionBoxes.execute(references[0], grounding, 7, bounds[0]).result
         self.assertEqual(len(crops), 1)
-        self.assertEqual(layout[0].box, manual.box)
-        self.assertIn(manual.label, requests[0])
-        prompts, audit = RPRegionPrompts.execute([source], [layout], ['{"appearance":"black dial"}'],
+        self.assertEqual(layout[0].box, bounds[0].box)
+        prompts, audit = RPRegionPrompts.execute(references, [layout], ['{"appearance":"black dial"}'],
                                                 ["Restore the reference"], ["Compact JSON"]).result
-        detail = json.loads(prompts[0])["layers"][1]["description"]
-        self.assertIn(manual.label, detail)
-        self.assertIn("black dial", detail)
-        self.assertIn(manual.label, audit)
+        layers = json.loads(prompts[0])["layers"]
+        self.assertEqual(len(layers), 4)
+        self.assertIn("black dial", layers[1]["description"])
+        region = context.regions[0]
+        for note, layer in zip(manual.annotations, layers[2:]):
+            self.assertIn(json.dumps(vars(note), ensure_ascii=False), requests[0])
+            self.assertIn(note.text, layer["description"])
+            self.assertIn(note.text, audit)
+            center_x = (manual.box.x0 - region.crop.x0 + note.x * manual.box.width) / region.crop.width
+            center_y = (manual.box.y0 - region.crop.y0 + note.y * manual.box.height) / region.crop.height
+            center_x *= region.content_size[0] / region.canvas_size[0]
+            center_y *= region.content_size[1] / region.canvas_size[1]
+            self.assertTrue(layer["coordinates"].startswith(f"cx: {center_x:.5f}, cy: {center_y:.5f},"))
 
 
 if __name__ == "__main__":
