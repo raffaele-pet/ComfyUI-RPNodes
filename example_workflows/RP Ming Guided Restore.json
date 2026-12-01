@@ -675,7 +675,7 @@
           "link": 21059
         },
         {
-          "name": "selection_bounds",
+          "name": "selection_boxes",
           "type": "RP_REGION_BOUNDS",
           "link": null
         }
@@ -698,7 +698,7 @@
           "shape": 6
         },
         {
-          "name": "layout",
+          "name": "boxes",
           "type": "RP_REGION_LAYOUT",
           "links": [
             21064
@@ -740,7 +740,7 @@
           "link": 21063
         },
         {
-          "name": "layouts",
+          "name": "boxes",
           "type": "RP_REGION_LAYOUT",
           "link": 21064
         },

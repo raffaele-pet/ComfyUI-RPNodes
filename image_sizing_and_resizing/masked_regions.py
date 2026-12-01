@@ -85,11 +85,11 @@ def painted_regions(mask, batch, width, height):
             yield batch_index, Box(x, y, x + w, y + h), None, torch.from_numpy(np.where(labels[tight] == label, alpha[tight], 0))
 
 
-def crop_masked_regions(image, mask, context_padding, working_side, manual_regions=()):
+def crop_masked_regions(image, mask, context_padding, working_side, manual_boxes=()):
     batch, height, width, _ = image.shape
-    if manual_regions:
+    if manual_boxes:
         selections = ((index, item.box, item.label, torch.ones((item.box.height, item.box.width)))
-                      for index in range(batch) for item in manual_regions)
+                      for index in range(batch) for item in manual_boxes)
     else:
         selections = painted_regions(mask, batch, width, height)
     references, analysis, bounds, regions = [], [], [], []
@@ -169,16 +169,16 @@ class RPMaskedRegionCrop(io.ComfyNode):
             inputs=[io.Image.Input("image"), io.Mask.Input("mask"),
                     io.Float.Input("context_padding", default=0.25, min=0, max=2, step=0.05),
                     io.Int.Input("working_side", default=1024, min=256, max=2048, step=32),
-                    ManualRegions.Input("manual_regions", optional=True)],
+                    ManualRegions.Input("manual_boxes", optional=True)],
             outputs=[io.Image.Output(display_name="crops", is_output_list=True),
                      io.Image.Output(display_name="analysis", is_output_list=True),
-                     RegionBounds.Output(display_name="selection_bounds", is_output_list=True),
-                     RegionContext.Output(display_name="region_context")],
+                     RegionBounds.Output(display_name="selection_boxes", is_output_list=True),
+                     RegionContext.Output(display_name="box_context")],
         )
 
     @classmethod
-    def execute(cls, image, mask, context_padding, working_side, manual_regions=None):
-        return io.NodeOutput(*crop_masked_regions(image, mask, context_padding, working_side, manual_regions or ()))
+    def execute(cls, image, mask, context_padding, working_side, manual_boxes=None):
+        return io.NodeOutput(*crop_masked_regions(image, mask, context_padding, working_side, manual_boxes or ()))
 
 
 class RPMaskedRegionPaste(io.ComfyNode):
@@ -188,19 +188,19 @@ class RPMaskedRegionPaste(io.ComfyNode):
             node_id="RPMaskedRegionPaste", display_name="RP Masked Region Paste", category=CATEGORY,
             description="Place edited crops on the final image at their original coordinates, scaled to the output size.",
             is_input_list=True,
-            inputs=[io.Image.Input("image"), RegionContext.Input("region_context"),
+            inputs=[io.Image.Input("image"), RegionContext.Input("box_context"),
                     io.Image.Input("edited", lazy=True),
                     io.Int.Input("feather", default=8, min=0, max=128, tooltip="Inner feather in output pixels.")],
             outputs=[io.Image.Output(display_name="image")],
         )
 
     @classmethod
-    def check_lazy_status(cls, image, region_context, edited, feather):
-        return ["edited"] if region_context[0].regions and (not edited or edited[0] is None) else []
+    def check_lazy_status(cls, image, box_context, edited, feather):
+        return ["edited"] if box_context[0].regions and (not edited or edited[0] is None) else []
 
     @classmethod
-    def execute(cls, image, region_context, edited, feather):
-        return io.NodeOutput(paste_masked_regions(image[0], region_context[0], edited, feather[0]))
+    def execute(cls, image, box_context, edited, feather):
+        return io.NodeOutput(paste_masked_regions(image[0], box_context[0], edited, feather[0]))
 
 
 NODE_CLASS_MAPPINGS = {"RPMaskedRegionCrop": RPMaskedRegionCrop, "RPMaskedRegionPaste": RPMaskedRegionPaste}

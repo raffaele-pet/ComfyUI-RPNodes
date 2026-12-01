@@ -543,7 +543,7 @@
           ]
         },
         {
-          "name": "manual_regions",
+          "name": "manual_boxes",
           "type": "RP_MANUAL_REGIONS",
           "links": [
             4215
@@ -2004,7 +2004,7 @@
           "link": 4198
         },
         {
-          "name": "selection_bounds",
+          "name": "selection_boxes",
           "type": "RP_REGION_BOUNDS",
           "link": 4211
         }
@@ -2027,7 +2027,7 @@
           "shape": 6
         },
         {
-          "name": "layout",
+          "name": "boxes",
           "type": "RP_REGION_LAYOUT",
           "links": [
             4203
@@ -2170,7 +2170,7 @@
           "link": 4202
         },
         {
-          "name": "layouts",
+          "name": "boxes",
           "type": "RP_REGION_LAYOUT",
           "link": 4203
         },
@@ -2426,7 +2426,7 @@
           "link": 4191
         },
         {
-          "name": "manual_regions",
+          "name": "manual_boxes",
           "type": "RP_MANUAL_REGIONS",
           "link": 4215
         }
@@ -2452,7 +2452,7 @@
           "shape": 6
         },
         {
-          "name": "selection_bounds",
+          "name": "selection_boxes",
           "type": "RP_REGION_BOUNDS",
           "links": [
             4211
@@ -2460,7 +2460,7 @@
           "shape": 6
         },
         {
-          "name": "region_context",
+          "name": "box_context",
           "type": "RP_MASKED_REGION_CONTEXT",
           "links": [
             4193
@@ -2496,7 +2496,7 @@
           "link": 4192
         },
         {
-          "name": "region_context",
+          "name": "box_context",
           "type": "RP_MASKED_REGION_CONTEXT",
           "link": 4193
         },
@@ -2541,7 +2541,7 @@
       "inputs": [],
       "outputs": [],
       "widgets_values": [
-        "ENGLISH\nIn RP Load Image Regions, pick Mask or Boxes and click Edit selection. Mask opens ComfyUI Mask Editor. Boxes lets you draw precise regions and give each an optional label for Qwen and Ming. With no selection, only the tiled branch runs.\n\nITALIANO\nIn RP Load Image Regions scegli Mask o Boxes e premi Edit selection. Mask apre il Mask Editor di ComfyUI. Con Boxes traccia riquadri precisi e aggiungi, se vuoi, un’etichetta per Qwen e Ming. Con una selezione vuota si usa solo il ramo tiled."
+        "ENGLISH\nIn RP Load Image Regions, pick Mask or Boxes and click Edit selection. In Boxes, click New box and drag on the image. Double-click a box to edit its label. Scroll to zoom, hold Space and drag to pan. An empty selection uses only the tiled branch.\n\nITALIANO\nIn RP Load Image Regions scegli Mask o Boxes e premi Edit selection. In Boxes, premi Nuovo riquadro e trascina sull’immagine. Fai doppio clic sul riquadro per l’etichetta. Usa la rotella per lo zoom, Spazio e trascina per spostare l’immagine. Con una selezione vuota si usa solo il ramo tiled."
       ]
     },
     {

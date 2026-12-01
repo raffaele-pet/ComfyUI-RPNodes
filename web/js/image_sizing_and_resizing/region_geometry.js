@@ -61,3 +61,28 @@ export function resizeRegion(region, corner, point, width, height) {
     else next.y1 = clamp(point.y, region.y0 + 1, height);
     return next;
 }
+
+const portNames = {
+    RPLoadImageRegions: {outputs: {manual_regions: "manual_boxes"}},
+    RPMaskedRegionCrop: {inputs: {manual_regions: "manual_boxes"}, outputs: {selection_bounds: "selection_boxes", region_context: "box_context"}},
+    RPMaskedRegionPaste: {inputs: {region_context: "box_context"}},
+    RPRegionBoxes: {inputs: {selection_bounds: "selection_boxes"}, outputs: {layout: "boxes"}},
+    RPRegionPrompts: {inputs: {layouts: "boxes"}},
+};
+
+export function migrateBoxPorts(workflow) {
+    for (const node of workflow.nodes ?? []) {
+        const sides = portNames[node.type];
+        if (!sides) continue;
+        for (const [side, names] of Object.entries(sides)) {
+            for (const port of node[side] ?? []) {
+                if (!Object.hasOwn(names, port.name)) continue;
+                const name = names[port.name];
+                if (port.localized_name === port.name) port.localized_name = name;
+                if (port.label === port.name) port.label = name;
+                port.name = name;
+            }
+        }
+    }
+    for (const graph of workflow.definitions?.subgraphs ?? []) migrateBoxPorts(graph);
+}

@@ -189,19 +189,19 @@ class RPRegionBoxes(io.ComfyNode):
             description="Create detail crops and caption instructions from Qwen-VL grounding or a precise labeled manual box.",
             inputs=[io.Image.Input("image"), io.String.Input("grounding", force_input=True, lazy=True),
                     io.Int.Input("max_boxes", default=7, min=1, max=12),
-                    RegionBounds.Input("selection_bounds", optional=True)],
+                    RegionBounds.Input("selection_boxes", optional=True)],
             outputs=[io.Image.Output(display_name="detail_crops", is_output_list=True),
                      io.String.Output(display_name="caption_requests", is_output_list=True),
-                     RegionLayout.Output(display_name="layout"), io.Image.Output(display_name="preview")],
+                     RegionLayout.Output(display_name="boxes"), io.Image.Output(display_name="preview")],
         )
 
     @classmethod
-    def check_lazy_status(cls, image, grounding, max_boxes, selection_bounds=None):
-        return ["grounding"] if grounding is None and not isinstance(selection_bounds, LabeledBox) else []
+    def check_lazy_status(cls, image, grounding, max_boxes, selection_boxes=None):
+        return ["grounding"] if grounding is None and not isinstance(selection_boxes, LabeledBox) else []
 
     @classmethod
-    def execute(cls, image, grounding, max_boxes, selection_bounds=None):
-        return io.NodeOutput(*prepare_detail_crops(image, grounding, max_boxes, selection_bounds))
+    def execute(cls, image, grounding, max_boxes, selection_boxes=None):
+        return io.NodeOutput(*prepare_detail_crops(image, grounding, max_boxes, selection_boxes))
 
 
 class RPRegionPrompts(io.ComfyNode):
@@ -211,29 +211,29 @@ class RPRegionPrompts(io.ComfyNode):
             node_id="RPRegionPrompts", display_name="RP Region Prompts", category=CATEGORY,
             description="Combine each region's observations and optional manual label with a fixed Ming Image JSON prompt, in crop order.",
             is_input_list=True,
-            inputs=[io.Image.Input("images"), RegionLayout.Input("layouts", lazy=True),
+            inputs=[io.Image.Input("images"), RegionLayout.Input("boxes", lazy=True),
                     io.String.Input("captions", force_input=True, lazy=True), io.String.Input("base_prompt", force_input=True),
                     io.Combo.Input("mode", options=MODES, default=MODES[0])],
             outputs=[io.String.Output(display_name="prompts", is_output_list=True), io.String.Output(display_name="observations")],
         )
 
     @classmethod
-    def check_lazy_status(cls, images, layouts, captions, base_prompt, mode):
+    def check_lazy_status(cls, images, boxes, captions, base_prompt, mode):
         if mode[0] == "Base prompt":
             return []
-        return [key for key, values in (("layouts", layouts), ("captions", captions)) if not values or values[0] is None]
+        return [key for key, values in (("boxes", boxes), ("captions", captions)) if not values or values[0] is None]
 
     @classmethod
-    def execute(cls, images, layouts, captions, base_prompt, mode):
+    def execute(cls, images, boxes, captions, base_prompt, mode):
         if mode[0] == "Base prompt":
             return io.NodeOutput([base_prompt[0]] * len(images), "Base prompt")
-        if len(images) != len(layouts) or sum(map(len, layouts)) != len(captions):
-            raise ValueError("RP Region Prompts requires one layout per image and one caption per detail, in crop order.")
+        if len(images) != len(boxes) or sum(map(len, boxes)) != len(captions):
+            raise ValueError("RP Region Prompts requires one set of boxes per image and one caption per box, in crop order.")
         prompts, audit = [], []
         start = 0
-        for index, (image, layout) in enumerate(zip(images, layouts), 1):
-            end = start + len(layout)
-            prompt, notes = build_prompt(image, layout, captions[start:end], base_prompt[0], mode[0])
+        for index, (image, image_boxes) in enumerate(zip(images, boxes), 1):
+            end = start + len(image_boxes)
+            prompt, notes = build_prompt(image, image_boxes, captions[start:end], base_prompt[0], mode[0])
             prompts.append(prompt)
             audit.append(f"Region {index}\n{notes}")
             start = end

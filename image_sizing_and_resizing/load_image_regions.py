@@ -53,7 +53,7 @@ class RPLoadImageRegions(io.ComfyNode):
                     io.Combo.Input("selection_mode", options=["Mask", "Boxes"], default="Mask"),
                     io.String.Input("region_data", default='{"version":1,"images":{}}', dynamic_prompts=False,
                                     socketless=True, advanced=True)],
-            outputs=[io.Image.Output(), io.Mask.Output(), ManualRegions.Output(display_name="manual_regions")],
+            outputs=[io.Image.Output(), io.Mask.Output(), ManualRegions.Output(display_name="manual_boxes")],
         )
 
     @classmethod

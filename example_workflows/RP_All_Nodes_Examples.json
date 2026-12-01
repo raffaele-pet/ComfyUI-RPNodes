@@ -3582,7 +3582,7 @@
           ]
         },
         {
-          "name": "manual_regions",
+          "name": "manual_boxes",
           "type": "RP_MANUAL_REGIONS",
           "links": [
             634
@@ -3634,7 +3634,7 @@
           "link": 622
         },
         {
-          "name": "manual_regions",
+          "name": "manual_boxes",
           "type": "RP_MANUAL_REGIONS",
           "link": 634
         }
@@ -3655,13 +3655,13 @@
           "shape": 6
         },
         {
-          "name": "selection_bounds",
+          "name": "selection_boxes",
           "type": "RP_REGION_BOUNDS",
           "links": [],
           "shape": 6
         },
         {
-          "name": "region_context",
+          "name": "box_context",
           "type": "RP_MASKED_REGION_CONTEXT",
           "links": [
             624
@@ -3697,7 +3697,7 @@
           "link": 623
         },
         {
-          "name": "region_context",
+          "name": "box_context",
           "type": "RP_MASKED_REGION_CONTEXT",
           "link": 624
         },
@@ -3815,7 +3815,7 @@
           "link": 628
         },
         {
-          "name": "selection_bounds",
+          "name": "selection_boxes",
           "type": "RP_REGION_BOUNDS",
           "link": null
         }
@@ -3834,7 +3834,7 @@
           "shape": 6
         },
         {
-          "name": "layout",
+          "name": "boxes",
           "type": "RP_REGION_LAYOUT",
           "links": [
             630
@@ -3874,7 +3874,7 @@
           "link": 629
         },
         {
-          "name": "layouts",
+          "name": "boxes",
           "type": "RP_REGION_LAYOUT",
           "link": 630
         },

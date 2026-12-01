@@ -1,28 +1,37 @@
 import { app } from "/scripts/app.js";
 import { api } from "/scripts/api.js";
-import { clamp, imageLocation, loadPixels, moveRegion, readState, rectangle, resizeRegion, saveRegions } from "./region_geometry.js";
+import {
+    clamp, imageLocation, loadPixels, migrateBoxPorts, moveRegion, readState, rectangle, resizeRegion, saveRegions,
+} from "./region_geometry.js";
 
-const colors = ["#78abff", "#77d7b4", "#ffbd73", "#d8a4ff", "#f48aa8"];
 const corners = ["nw", "ne", "sw", "se"];
+const labels = {
+    en: ["Box Editor", "New box", "Undo", "Redo", "Save", "Cancel", "Maximize window", "Restore window",
+        "Reset zoom", "Image canvas", "Edit label", "Delete box", "Label", "Loading image…", "Could not open the selected image."],
+    it: ["Editor riquadri", "Nuovo riquadro", "Annulla modifica", "Ripristina", "Salva", "Annulla", "Massimizza finestra",
+        "Ripristina finestra", "Reimposta zoom", "Canvas immagine", "Modifica etichetta", "Elimina riquadro", "Etichetta",
+        "Caricamento immagine…", "Impossibile aprire l’immagine selezionata."],
+};
 
-function element(tag, text = "", className = "") {
+function element(tag, className = "", text = "") {
     const node = document.createElement(tag);
-    node.textContent = text;
     node.className = className;
+    node.textContent = text;
     return node;
 }
 
-function svg(tag, attributes = {}) {
-    const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
-    for (const [key, value] of Object.entries(attributes)) node.setAttribute(key, value);
-    return node;
-}
-
-function button(text, action, className = "") {
-    const item = element("button", text, className);
-    item.type = "button";
-    item.addEventListener("click", action);
-    return item;
+function control(label, icon, variant, action, text = "") {
+    const button = element("button", "rp-box-control " + variant, text);
+    button.type = "button";
+    button.title = label;
+    button.setAttribute("aria-label", label);
+    if (icon) {
+        const glyph = element("i", icon);
+        glyph.setAttribute("aria-hidden", "true");
+        button.prepend(glyph);
+    }
+    button.addEventListener("click", action);
+    return button;
 }
 
 function actionWarning(detail) {
@@ -52,366 +61,459 @@ function ensureStyle() {
     document.head.append(style);
 }
 
-export function openBoxEditor(location, entries, onApply) {
+function openBoxEditor(location, entries, onApply) {
     ensureStyle();
-    const modal = element("dialog", "", "rp-image-regions");
-    modal.setAttribute("aria-labelledby", "rp-image-region-title");
-    const title = element("h2", "RP Load Image Regions");
-    title.id = "rp-image-region-title";
-    const header = element("header");
-    const heading = element("div");
-    const file = element("p", location.filename);
-    heading.append(title, file);
-    header.append(heading);
+    const locale = app.extensionManager.setting?.get?.("Comfy.Locale") || document.documentElement.lang;
+    const [title, newBox, undo, redo, save, cancel, maximize, restore, resetZoom, canvas, editLabel, deleteBox,
+        labelText, loading, loadError] = labels[locale?.split("-")[0]] || labels.en;
 
-    const body = element("div", "", "rp-reg-body");
-    const view = element("div", "", "rp-reg-view");
-    const toolbar = element("div", "", "rp-reg-toolbar");
-    const tools = element("div", "", "rp-reg-row");
-    const zoomTools = element("div", "", "rp-reg-row");
-    const zoomLabel = element("span", "—", "rp-reg-zoom");
-    const viewport = element("div", "", "rp-reg-viewport");
+    const modal = element("dialog", "rp-image-regions");
+    modal.setAttribute("aria-label", title);
+    const header = element("header", "rp-box-toolbar");
+    const start = element("div", "rp-box-tools");
+    const end = element("div", "rp-box-tools");
+    const viewport = element("div", "rp-box-viewport");
     viewport.tabIndex = 0;
-    viewport.setAttribute("aria-label", "Image canvas");
-    const scroll = element("div", "", "rp-reg-scroll");
-    const surface = element("div", "", "rp-reg-surface");
-    const preview = element("img");
-    preview.alt = "";
-    const overlay = svg("svg", {"aria-hidden": "true"});
-    surface.append(preview, overlay);
-    scroll.append(surface);
-    viewport.append(scroll);
-    view.append(toolbar, viewport);
-
-    const panel = element("aside", "", "rp-reg-panel");
-    const regionHeading = element("h3", "Bounding boxes");
-    const boxes = element("div", "", "rp-reg-list");
-    const fields = element("div", "", "rp-reg-fields");
-    const labelField = element("label", "Label");
-    const label = element("textarea");
-    label.placeholder = "e.g. number 45";
-    label.rows = 3;
-    labelField.append(label);
-    const coordinates = element("div", "", "rp-reg-coordinates");
-    const coordinateFields = ["X", "Y", "Width", "Height"].map((name) => {
-        const field = element("label", `${name} (px)`);
-        const input = element("input");
-        input.type = "number";
-        input.step = 1;
-        field.append(input);
-        coordinates.append(field);
-        input.addEventListener("change", setCoordinates);
-        input.addEventListener("blur", setCoordinates);
-        return input;
-    });
-    const remove = button("Delete box", deleteSelected);
-    const fieldActions = element("div", "", "rp-reg-row");
-    fieldActions.append(remove);
-    fields.append(labelField, coordinates, fieldActions);
-    panel.append(regionHeading, boxes, fields);
-    body.append(view, panel);
-
-    const footer = element("footer");
-    const status = element("p", "Loading image…", "rp-reg-muted");
+    viewport.setAttribute("aria-label", canvas);
+    const image = element("img", "rp-box-image");
+    image.alt = "";
+    image.draggable = false;
+    const overlays = element("div", "rp-box-overlays");
+    const pending = element("div", "rp-box-shape rp-box-pending");
+    pending.hidden = true;
+    const label = element("textarea", "rp-box-label-input");
+    label.setAttribute("aria-label", labelText);
+    label.placeholder = labelText;
+    label.rows = 2;
+    label.hidden = true;
+    const info = element("div", "rp-box-info");
+    const zoomLabel = control(resetZoom, "", "rp-box-zoom", fitImage);
+    const dimensions = element("small");
+    const status = element("div", "rp-box-status", loading);
     status.setAttribute("role", "status");
-    const apply = button("Apply boxes", () => {
-        if (!width || drag) return;
-        if (coordinateFields.includes(document.activeElement)) setCoordinates();
+    info.hidden = true;
+    info.append(zoomLabel, dimensions);
+    viewport.append(image, overlays, pending, label, info, status);
+
+    const add = control(newBox, "icon-[lucide--plus]", "rp-box-add", () => {
+        if (!drag) setDrawing(!drawing);
+        viewport.focus({preventScroll: true});
+    }, newBox);
+    const back = control(undo, "icon-[lucide--undo-2]", "rp-box-arrow", () => restoreHistory(previous, next));
+    const forward = control(redo, "icon-[lucide--redo-2]", "rp-box-arrow", () => restoreHistory(next, previous));
+    const apply = control(save, "pi pi-check", "rp-box-save", () => {
+        if (drag || !width) return;
+        finishLabel(true);
         onApply(regions, width, height);
         modal.close();
-    }, "rp-reg-primary");
-    footer.append(status, button("Cancel", () => modal.close()), apply);
-    modal.append(header, body, footer);
+    }, save);
+    const close = control(cancel, "pi pi-times", "rp-box-cancel", () => modal.close(), cancel);
+    const expand = control(maximize, "icon-[lucide--maximize-2]", "rp-box-expand", () => {
+        const expanded = modal.classList.toggle("rp-box-maximized");
+        expand.firstElementChild.className = expanded ? "icon-[lucide--minimize-2]" : "icon-[lucide--maximize-2]";
+        expand.title = expanded ? restore : maximize;
+        expand.setAttribute("aria-label", expand.title);
+        viewport.focus({preventScroll: true});
+    });
+    start.append(element("h3", "", title), back, forward, add);
+    end.append(apply, close, expand);
+    header.append(start, end);
+    modal.append(header, viewport);
 
-    let regions = [], selected = -1, tool = "Draw", scale = 1, fit = true;
-    let width = 0, height = 0, drag = null, draft = null, labelSnapshot = null;
-    const undoStack = [];
-    const snapshot = () => ({ regions: regions.map((region) => ({...region})), selected });
-    const color = (index) => colors[index % colors.length];
-    const toolButtons = ["Draw", "Select", "Pan"].map((name) => button(name, () => setTool(name)));
-    const undo = button("Undo", undoChange);
-    const zoomOut = button("−", () => changeZoom(0.8));
-    zoomOut.setAttribute("aria-label", "Zoom out");
-    const fitButton = button("Fit", () => { fit = true; fitImage(); });
-    const zoomIn = button("+", () => changeZoom(1.25));
-    zoomIn.setAttribute("aria-label", "Zoom in");
-    tools.append(...toolButtons, undo);
-    zoomTools.append(zoomOut, zoomLabel, zoomIn, fitButton);
-    toolbar.append(tools, zoomTools);
+    let width = 0, height = 0, baseScale = 1, scale = 1, left = 0, top = 0, fitted = true;
+    let regions = [], selected = -1, editing = -1, drawing = false, space = false, drag = null;
+    const previous = [], next = [];
+    const snapshot = () => ({regions: regions.map((box) => ({...box})), selected});
 
-    function setTool(name) {
-        tool = name;
-        viewport.dataset.tool = tool;
-        for (const item of toolButtons) item.setAttribute("aria-pressed", String(item.textContent === tool));
-        drawOverlay();
+    function setDrawing(value) {
+        drawing = value;
+        add.setAttribute("aria-pressed", String(value));
+        viewport.classList.toggle("rp-box-drawing", value);
+        viewport.style.cursor = "";
     }
 
-    function remember(value = snapshot()) {
-        if (undoStack.length >= 50) undoStack.shift();
-        undoStack.push(value);
-        undo.disabled = false;
+    function record(before) {
+        if (previous.length === 100) previous.shift();
+        previous.push(before);
+        next.length = 0;
     }
 
-    function undoChange() {
-        if (!undoStack.length || drag) return;
-        ({regions, selected} = undoStack.pop());
-        refresh();
+    function restoreHistory(from, to) {
+        if (drag) return;
+        finishLabel(true);
+        if (!from.length) return;
+        to.push(snapshot());
+        ({regions, selected} = from.pop());
+        setDrawing(false);
+        render();
+        viewport.focus({preventScroll: true});
     }
 
-    function deleteSelected() {
-        if (selected < 0 || drag) return;
-        remember();
-        regions.splice(selected, 1);
-        selected = Math.min(selected, regions.length - 1);
-        refresh();
+    function beginLabel(index) {
+        if (drawing || drag) return;
+        finishLabel(true);
+        selected = editing = index;
+        label.value = regions[index].label;
+        label.hidden = false;
+        render();
+        label.focus({preventScroll: true});
+        label.select();
     }
 
-    function setCoordinates() {
-        if (selected < 0) return;
-        const values = coordinateFields.map((input) => input.valueAsNumber);
-        if (!values.every(Number.isFinite)) return refreshFields();
-        const [px, py, w, h] = values.map(Math.round);
-        const x0 = clamp(px, 0, width - 1), y0 = clamp(py, 0, height - 1);
-        const x1 = x0 + clamp(w, 1, width - x0), y1 = y0 + clamp(h, 1, height - y0);
-        const region = regions[selected];
-        if (region.x0 === x0 && region.y0 === y0 && region.x1 === x1 && region.y1 === y1) return refreshFields();
-        remember();
-        Object.assign(region, {x0, y0, x1, y1});
-        refresh();
-    }
-
-    function refreshFields() {
-        const active = regions[selected];
-        fields.hidden = !active;
-        if (!active) return;
-        const values = [active.x0, active.y0, active.x1 - active.x0, active.y1 - active.y0];
-        const limits = [width - 1, height - 1, width - active.x0, height - active.y0];
-        coordinateFields.forEach((input, i) => {
-            input.min = i < 2 ? 0 : 1;
-            input.max = limits[i];
-            input.value = values[i];
-        });
-        if (label.value !== active.label) label.value = active.label;
-    }
-
-    function refreshList() {
-        regionHeading.textContent = `Bounding boxes (${regions.length})`;
-        if (!regions.length) {
-            boxes.replaceChildren(element("p", "Drag on the image to draw a box.", "rp-reg-empty"));
-            return;
+    function finishLabel(commit) {
+        if (editing < 0) return;
+        const box = regions[editing];
+        const value = label.value;
+        editing = -1;
+        label.hidden = true;
+        if (commit && box.label !== value) {
+            record(snapshot());
+            box.label = value;
         }
-        boxes.replaceChildren(...regions.map((region, index) => {
-            const item = button("", () => { selected = index; refresh(); }, "rp-reg-item");
-            const number = element("span", index + 1, "rp-reg-chip");
-            number.style.background = color(index);
-            item.setAttribute("aria-pressed", String(index === selected));
-            item.append(number, element("span", region.label.trim() || `Box ${index + 1}`));
-            return item;
-        }));
+        render();
     }
 
-    function handlePosition(region, corner) {
-        return [corner.includes("w") ? region.x0 : region.x1, corner.includes("n") ? region.y0 : region.y1];
+    function remove(index) {
+        finishLabel(true);
+        record(snapshot());
+        regions.splice(index, 1);
+        selected = -1;
+        render();
+        viewport.focus({preventScroll: true});
     }
 
-    function drawOverlay() {
-        const graphics = [];
-        for (const [index, region] of regions.entries()) {
-            const active = index === selected;
-            const tint = color(index);
-            const { x0, y0, x1, y1 } = region;
-            graphics.push(svg("rect", {x:x0, y:y0, width:x1-x0, height:y1-y0, fill:tint,
-                "fill-opacity":active ? 0.16 : 0.07, stroke:tint, "stroke-width":active ? 2 : 1,
-                "vector-effect":"non-scaling-stroke"}));
-            const markSize = 17 / scale;
-            const pinY = clamp(y0, 0, Math.max(0, height - markSize));
-            const pinX = clamp(x0, 0, Math.max(0, width - markSize));
-            graphics.push(svg("rect", {x:pinX, y:pinY, width:markSize, height:markSize, rx:2/scale, fill:tint}));
-            const number = svg("text", {x:pinX+markSize/2, y:pinY+markSize*0.73, "text-anchor":"middle",
-                fill:"#141519", "font-size":11/scale, "font-weight":"700"});
-            number.textContent = index + 1;
-            graphics.push(number);
-            if (active && tool === "Select") for (const corner of corners) {
-                const [x,y] = handlePosition(region, corner);
-                const half = 4/scale;
-                graphics.push(svg("rect", {x:x-half,y:y-half,width:2*half,height:2*half,fill:tint,stroke:"#15161b",
-                    "stroke-width":1,"vector-effect":"non-scaling-stroke"}));
+    function position(element, x, y, w, h) {
+        Object.assign(element.style, {left: x + "px", top: y + "px", width: w + "px", height: h + "px"});
+    }
+
+    function placeBox(element, box) {
+        position(element, left + box.x0 * scale, top + box.y0 * scale,
+            (box.x1 - box.x0) * scale, (box.y1 - box.y0) * scale);
+    }
+
+    function render() {
+        back.disabled = !previous.length;
+        forward.disabled = !next.length;
+        position(image, left, top, width * scale, height * scale);
+        zoomLabel.textContent = Math.round(100 * scale / baseScale) + "%";
+        overlays.replaceChildren(...regions.map((box, index) => {
+            const active = selected === index;
+            const shape = element("div", "rp-box-shape" + (active ? " rp-box-active" : ""));
+            shape.dataset.box = String(index);
+            placeBox(shape, box);
+            if (active) {
+                for (const corner of corners) {
+                    const handle = element("span", "rp-box-handle");
+                    handle.dataset.corner = corner;
+                    shape.append(handle);
+                }
             }
+            if ((box.label || active) && editing !== index) {
+                const actions = element("div", "rp-box-actions");
+                const boxWidth = (box.x1 - box.x0) * scale;
+                const boxHeight = (box.y1 - box.y0) * scale;
+                if (active && (boxWidth < 76 || boxHeight < 27)) {
+                    actions.classList.add("rp-box-actions-outside");
+                    if (top + box.y0 * scale < 30) actions.classList.add("rp-box-actions-below");
+                }
+                const text = box.label.trim().replace(/\s+/g, " ");
+                const edit = control(editLabel, active ? "icon-[lucide--pencil]" : "", "rp-box-tag", () => beginLabel(index), text);
+                edit.title = text || editLabel;
+                actions.append(edit);
+                if (active) actions.append(control(deleteBox, "icon-[lucide--trash-2]", "rp-box-delete", () => remove(index)));
+                actions.addEventListener("pointerdown", (event) => {
+                    if (editing >= 0 && event.button === 0) event.preventDefault();
+                });
+                shape.append(actions);
+            }
+            return shape;
+        }));
+        if (editing >= 0) {
+            const box = regions[editing];
+            const w = Math.min(Math.max(190, (box.x1 - box.x0) * scale), 360, viewport.clientWidth - 12);
+            const x = clamp(left + box.x0 * scale, 6, viewport.clientWidth - w - 6);
+            const y = clamp(top + box.y0 * scale, 6, viewport.clientHeight - 55);
+            position(label, x, y, w, 49);
         }
-        if (draft) graphics.push(svg("rect", {x:draft.x0,y:draft.y0,width:draft.x1-draft.x0,height:draft.y1-draft.y0,
-            fill:color(regions.length),"fill-opacity":0.18,stroke:color(regions.length),"stroke-width":2,"vector-effect":"non-scaling-stroke"}));
-        overlay.replaceChildren(...graphics);
-    }
-
-    function refresh() {
-        refreshList();
-        refreshFields();
-        drawOverlay();
-        undo.disabled = !undoStack.length;
-        if (width) status.textContent = `${width} × ${height} px · ${regions.length} ${regions.length === 1 ? "box" : "boxes"}`;
-    }
-
-    function setScale(value) {
-        scale = value;
-        surface.style.width = `${width * scale}px`;
-        surface.style.height = `${height * scale}px`;
-        zoomLabel.textContent = `${Math.round(scale * 100)}%`;
-        drawOverlay();
     }
 
     function fitImage() {
         if (!width || !viewport.clientWidth || !viewport.clientHeight) return;
-        setScale(Math.max(0.0001, Math.min((viewport.clientWidth - 26) / width, (viewport.clientHeight - 26) / height, 4)));
-        viewport.scrollLeft = viewport.scrollTop = 0;
+        fitted = true;
+        baseScale = scale = Math.min(viewport.clientWidth / width, viewport.clientHeight / height);
+        left = (viewport.clientWidth - width * scale) / 2;
+        top = (viewport.clientHeight - height * scale) / 2;
+        render();
     }
 
-    function changeZoom(multiplier) {
-        if (!width) return;
-        const rect = surface.getBoundingClientRect(), viewRect = viewport.getBoundingClientRect();
-        const x = (viewRect.left + viewport.clientWidth/2 - rect.left) / scale;
-        const y = (viewRect.top + viewport.clientHeight/2 - rect.top) / scale;
-        fit = false;
-        setScale(clamp(scale * multiplier, Math.min(0.02, scale), 8));
-        const next = surface.getBoundingClientRect();
-        viewport.scrollLeft += next.left + x * scale - viewRect.left - viewport.clientWidth/2;
-        viewport.scrollTop += next.top + y * scale - viewRect.top - viewport.clientHeight/2;
+    function zoomAt(x, y, factor, dx = 0, dy = 0) {
+        const newScale = clamp(scale * factor, baseScale * 0.2, baseScale * 10);
+        left = x + (left - x) * newScale / scale + dx;
+        top = y + (top - y) * newScale / scale + dy;
+        scale = newScale;
+        fitted = false;
+        render();
     }
 
-    function imagePoint(event) {
-        const rect = surface.getBoundingClientRect();
-        return {x:clamp(Math.round((event.clientX - rect.left) * width / rect.width),0,width),
-                y:clamp(Math.round((event.clientY - rect.top) * height / rect.height),0,height)};
+    function canvasPoint(event) {
+        const bounds = viewport.getBoundingClientRect();
+        return {x: event.clientX - bounds.left, y: event.clientY - bounds.top};
     }
+
+    function imagePoint(point) {
+        return {x: (point.x - left) / scale, y: (point.y - top) / scale};
+    }
+
+    function snap(point) {
+        return {x: clamp(Math.round(point.x), 0, width), y: clamp(Math.round(point.y), 0, height)};
+    }
+
+    function hitCorner(point, box) {
+        let closest, radius = 9;
+        for (const corner of corners) {
+            const x = corner.includes("w") ? box.x0 : box.x1;
+            const y = corner.includes("n") ? box.y0 : box.y1;
+            const distance = Math.hypot(point.x - x, point.y - y) * scale;
+            if (distance < radius) [closest, radius] = [corner, distance];
+        }
+        return closest;
+    }
+
+    function setCursor(point) {
+        const corner = !drawing && !space && regions[selected] && hitCorner(point, regions[selected]);
+        viewport.style.cursor = corner ? corner + "-resize" : "";
+    }
+
+    function boxAt(point, cycle) {
+        const hits = regions.map((box, index) => point.x >= box.x0 && point.x <= box.x1 &&
+            point.y >= box.y0 && point.y <= box.y1 ? index : -1).filter((index) => index >= 0).reverse();
+        if (!hits.length) return -1;
+        return cycle ? hits[(hits.indexOf(selected) + 1) % hits.length] : hits[0];
+    }
+
+    const touches = new Map();
+    function touchView() {
+        const [a, b] = touches.values();
+        return {x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, distance: Math.hypot(a.x - b.x, a.y - b.y)};
+    }
+
+    viewport.addEventListener("wheel", (event) => {
+        if (!width || event.target === label || !event.deltaY) return;
+        event.preventDefault();
+        if (drag) return;
+        const {x, y} = canvasPoint(event);
+        zoomAt(x, y, event.deltaY < 0 ? 1.1 : 0.9);
+    }, {passive: false});
 
     viewport.addEventListener("pointerdown", (event) => {
-        if (!width || drag || (event.button !== 0 && event.button !== 1)) return;
-        if (event.button === 1 || tool === "Pan") {
-            drag = {kind:"pan", x:event.clientX, y:event.clientY, left:viewport.scrollLeft, top:viewport.scrollTop};
-        } else {
-            if (!surface.contains(event.target)) return;
-            const point = imagePoint(event);
-            if (tool === "Draw") {
-                drag = {kind:"draw", point};
-                draft = rectangle(point, point);
-            } else {
-                const active = regions[selected];
-                const corner = active && corners.find((name) => {
-                    const [x,y] = handlePosition(active,name);
-                    return Math.hypot(x-point.x,y-point.y) * scale <= 9;
-                });
-                const index = corner ? selected : regions.findLastIndex((region) =>
-                    point.x >= region.x0 && point.x <= region.x1 && point.y >= region.y0 && point.y <= region.y1);
-                const before = snapshot();
-                selected = index;
-                refresh();
-                if (index < 0) return;
-                drag = {kind:corner ? "resize" : "move", corner, point, before, original:{...regions[index]}};
+        if (!width || (event.button !== 0 && event.button !== 1)) return;
+        const pan = space || event.button === 1;
+        if (!pan && event.target.closest("button,textarea")) return;
+        const point = canvasPoint(event);
+        if (event.pointerType === "touch") {
+            touches.set(event.pointerId, point);
+            viewport.setPointerCapture(event.pointerId);
+            if (touches.size > 1) {
+                if (drag?.before) ({regions, selected} = drag.before);
+                pending.hidden = true;
+                drag = {kind: "pinch"};
+                viewport.dataset.drag = "pan";
+                render();
+                return;
             }
         }
+        if (drag) return;
+        finishLabel(true);
+        const pixel = imagePoint(point);
+        const onImage = pixel.x >= 0 && pixel.y >= 0 && pixel.x <= width && pixel.y <= height;
+        const corner = !pan && !drawing && !event.altKey && regions[selected] && hitCorner(pixel, regions[selected]);
+        const index = corner ? selected : (!pan && !drawing ? boxAt(pixel, event.altKey) : -1);
+        if (pan || (!drawing && index < 0)) {
+            drag = {kind: "pan", point, left, top};
+            if (!pan && selected >= 0) {
+                selected = -1;
+                render();
+            }
+        } else if (drawing) {
+            if (!onImage) return;
+            drag = {kind: "draw", point: snap(pixel)};
+            pending.hidden = false;
+            placeBox(pending, rectangle(drag.point, drag.point));
+        } else {
+            const before = snapshot();
+            selected = index;
+            render();
+            drag = {kind: corner ? "resize" : "move", point: pixel, corner, before, original: {...regions[selected]}};
+        }
         event.preventDefault();
-        viewport.focus({preventScroll:true});
-        viewport.dataset.dragging = drag.kind;
+        viewport.focus({preventScroll: true});
+        viewport.dataset.drag = drag.kind;
+        drag.id = event.pointerId;
         viewport.setPointerCapture(event.pointerId);
     });
 
-    viewport.addEventListener("pointermove", (event) => {
-        if (!drag) return;
-        if (drag.kind === "pan") {
-            viewport.scrollLeft = drag.left - (event.clientX - drag.x);
-            viewport.scrollTop = drag.top - (event.clientY - drag.y);
+    function movePointer(event) {
+        const point = canvasPoint(event);
+        if (touches.has(event.pointerId)) {
+            const prior = touches.size === 2 ? touchView() : null;
+            touches.set(event.pointerId, point);
+            if (drag?.kind === "pinch" && prior?.distance > 0) {
+                const current = touchView();
+                zoomAt(prior.x, prior.y, current.distance / prior.distance, current.x - prior.x, current.y - prior.y);
+            }
+        }
+        const pixel = imagePoint(point);
+        if (!drag) {
+            setCursor(pixel);
             return;
         }
-        const point = imagePoint(event);
-        if (drag.kind === "draw") draft = rectangle(drag.point, point);
-        else if (drag.kind === "move") regions[selected] = moveRegion(drag.original, point.x-drag.point.x, point.y-drag.point.y, width, height);
-        else regions[selected] = resizeRegion(drag.original, drag.corner, point, width, height);
-        refreshFields();
-        drawOverlay();
-    });
+        if (event.pointerId !== drag.id) return;
+        if (drag.kind === "pan") {
+            if (point.x === drag.point.x && point.y === drag.point.y && fitted) return;
+            fitted = false;
+            left = drag.left + point.x - drag.point.x;
+            top = drag.top + point.y - drag.point.y;
+        } else if (drag.kind === "draw") {
+            placeBox(pending, rectangle(drag.point, snap(pixel)));
+            return;
+        } else if (drag.kind === "move") {
+            regions[selected] = moveRegion(drag.original, Math.round(pixel.x - drag.point.x), Math.round(pixel.y - drag.point.y), width, height);
+        } else {
+            regions[selected] = resizeRegion(drag.original, drag.corner, snap(pixel), width, height);
+        }
+        render();
+    }
 
-    function endDrag(event) {
+    function endPointer(event) {
+        touches.delete(event.pointerId);
         if (!drag) return;
+        if (drag.kind === "pinch") {
+            if (touches.size === 1) {
+                const [[id, point]] = touches;
+                drag = {kind: "pan", id, point, left, top};
+                return;
+            }
+            if (touches.size) return;
+        } else if (event.pointerId !== drag.id) return;
+        else if (event.type === "pointerup") movePointer(event);
         const current = drag;
         drag = null;
-        delete viewport.dataset.dragging;
-        if (viewport.hasPointerCapture(event.pointerId)) viewport.releasePointerCapture(event.pointerId);
-        if (current.kind === "pan") return;
-        if (current.kind === "draw" && event.type === "pointerup") draft = rectangle(current.point, imagePoint(event));
-        let added = false;
-        if (current.kind === "draw" && event.type === "pointerup" && draft.x1 > draft.x0 && draft.y1 > draft.y0) {
-            remember();
-            selected = regions.push({...draft, label:""}) - 1;
-            added = true;
-        } else if (current.before && event.type === "pointercancel") {
-            ({regions, selected} = current.before);
-        } else if (current.before && JSON.stringify(current.original) !== JSON.stringify(regions[selected])) remember(current.before);
-        draft = null;
-        refresh();
-        if (added) label.focus({preventScroll:true});
+        delete viewport.dataset.drag;
+        pending.hidden = true;
+        if (event.type !== "pointerup") {
+            if (current.before) ({regions, selected} = current.before);
+        } else if (current.kind === "draw") {
+            const box = rectangle(current.point, snap(imagePoint(canvasPoint(event))));
+            if (box.x1 > box.x0 && box.y1 > box.y0) {
+                record(snapshot());
+                selected = regions.push({...box, label: ""}) - 1;
+                setDrawing(false);
+            }
+        } else if (current.before) {
+            const {x0, y0, x1, y1} = current.original;
+            const box = regions[selected];
+            if (box.x0 !== x0 || box.y0 !== y0 || box.x1 !== x1 || box.y1 !== y1) record(current.before);
+        }
+        if (current.kind !== "draw") setCursor(imagePoint(canvasPoint(event)));
+        render();
     }
-    viewport.addEventListener("pointerup", endDrag);
-    viewport.addEventListener("pointercancel", endDrag);
 
-    label.addEventListener("focus", () => { labelSnapshot = snapshot(); });
-    label.addEventListener("input", () => {
-        if (selected < 0) return;
-        regions[selected].label = label.value;
-        refreshList();
+    viewport.addEventListener("pointermove", movePointer);
+    viewport.addEventListener("pointerup", endPointer);
+    viewport.addEventListener("pointercancel", endPointer);
+    viewport.addEventListener("lostpointercapture", endPointer);
+    viewport.addEventListener("contextmenu", (event) => {
+        if (event.target !== label) event.preventDefault();
     });
-    label.addEventListener("blur", () => {
-        if (labelSnapshot && selected === labelSnapshot.selected && regions[selected]?.label !== labelSnapshot.regions[selected]?.label) remember(labelSnapshot);
-        labelSnapshot = null;
+    viewport.addEventListener("dblclick", (event) => {
+        if (drawing || event.target.closest("button,textarea")) return;
+        const index = boxAt(imagePoint(canvasPoint(event)), false);
+        if (index >= 0) beginLabel(index);
     });
+
+    label.addEventListener("blur", () => finishLabel(true));
     modal.addEventListener("keydown", (event) => {
-        if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
+        const key = event.key.toLowerCase();
+        const modifier = (event.ctrlKey || event.metaKey) && !event.altKey;
+        event.stopPropagation();
+        if (modifier && key === "enter") {
             event.preventDefault();
             apply.click();
-        }
-        if (event.target.matches("input,textarea,button")) return;
-        if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "z") {
+        } else if (event.target === label) {
+            if (key === "escape" || (key === "enter" && !event.shiftKey)) {
+                event.preventDefault();
+                finishLabel(key === "enter");
+                viewport.focus({preventScroll: true});
+            }
+        } else if (modifier && (key === "z" || key === "y")) {
             event.preventDefault();
-            undoChange();
-        }
-        if (event.key === "Delete") { event.preventDefault(); deleteSelected(); }
-        const direction = {ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[event.key];
-        if (direction && selected >= 0 && !drag && tool === "Select") {
+            if (key === "y" || event.shiftKey) restoreHistory(next, previous);
+            else restoreHistory(previous, next);
+        } else if (key === " " && !modifier) {
             event.preventDefault();
-            remember();
-            const step = event.shiftKey ? 10 : 1;
-            regions[selected] = moveRegion(regions[selected], direction[0]*step, direction[1]*step, width, height);
-            refresh();
+            space = true;
+            viewport.classList.add("rp-box-space");
+            viewport.focus({preventScroll: true});
+        } else if (key === "escape" && drawing && !drag) {
+            event.preventDefault();
+            setDrawing(false);
+        } else if ((key === "delete" || key === "backspace") && selected >= 0 && !drag) {
+            event.preventDefault();
+            remove(selected);
+        }
+    });
+    const clearSpace = () => {
+        space = false;
+        viewport.classList.remove("rp-box-space");
+    };
+    modal.addEventListener("keyup", (event) => { if (event.key === " ") clearSpace(); });
+    window.addEventListener("blur", clearSpace);
+    modal.addEventListener("cancel", (event) => {
+        if (drag) {
+            event.preventDefault();
+            if (drag.before) ({regions, selected} = drag.before);
+            drag = null;
+            touches.clear();
+            pending.hidden = true;
+            delete viewport.dataset.drag;
+            render();
         }
     });
 
-    apply.disabled = true;
-    for (const item of [...toolButtons, zoomIn, zoomOut, fitButton]) item.disabled = true;
-    const observer = new ResizeObserver(() => { if (fit) fitImage(); });
+    const observer = new ResizeObserver(() => { if (fitted) fitImage(); else render(); });
     observer.observe(viewport);
-    modal.addEventListener("close", () => { observer.disconnect(); modal.remove(); }, {once:true});
+    modal.addEventListener("close", () => {
+        observer.disconnect();
+        window.removeEventListener("blur", clearSpace);
+        modal.remove();
+    }, {once: true});
+    add.disabled = apply.disabled = true;
+    setDrawing(false);
+    render();
     document.body.append(modal);
     modal.showModal();
-    setTool("Draw");
-    refresh();
-    preview.addEventListener("load", () => {
-        width = preview.naturalWidth;
-        height = preview.naturalHeight;
-        overlay.setAttribute("viewBox", `0 0 ${width} ${height}`);
+    viewport.focus({preventScroll: true});
+    image.addEventListener("load", () => {
+        width = image.naturalWidth;
+        height = image.naturalHeight;
         regions = loadPixels(entries, width, height);
-        selected = regions.length ? 0 : -1;
-        if (regions.length) setTool("Select");
-        for (const item of [...toolButtons, zoomIn, zoomOut, fitButton, apply]) item.disabled = false;
+        status.hidden = true;
+        info.hidden = false;
+        dimensions.textContent = width + "×" + height;
+        add.disabled = apply.disabled = false;
         fitImage();
-        refresh();
-        viewport.focus({preventScroll:true});
-    }, {once:true});
-    preview.addEventListener("error", () => { status.textContent = "Could not open the selected image."; }, {once:true});
+    }, {once: true});
+    image.addEventListener("error", () => { status.textContent = loadError; }, {once: true});
     const {filename, subfolder, type} = location;
-    preview.src = api.apiURL(`/view?${new URLSearchParams({filename, subfolder, type, channel:"rgb"})}`);
+    image.src = api.apiURL("/view?" + new URLSearchParams({filename, subfolder, type, channel: "rgb"}));
     return modal;
 }
 
 app.registerExtension({
     name: "RPNodes.LoadImageRegions",
+    beforeConfigureGraph(workflow) {
+        migrateBoxPorts(workflow);
+    },
     nodeCreated(node) {
         if (node.comfyClass !== "RPLoadImageRegions") return;
         const find = (name) => node.widgets?.find((widget) => widget.name === name);
@@ -428,11 +530,13 @@ app.registerExtension({
             if (editor?.open || !data) return;
             const state = readState(data.value);
             editor = openBoxEditor(location, state.images[location.key], (regions, width, height) => {
+                const value = JSON.stringify(saveRegions(readState(data.value), location.key, regions, width, height));
+                if (value === data.value) return;
                 node.graph?.beforeChange?.();
-                data.value = JSON.stringify(saveRegions(readState(data.value), location.key, regions, width, height));
+                data.value = value;
                 node.graph?.afterChange?.();
                 node.setDirtyCanvas(true, true);
             });
-        }, {serialize:false});
+        }, {serialize: false});
     },
 });
