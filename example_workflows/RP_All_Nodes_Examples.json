@@ -1,8 +1,8 @@
 {
   "id": "cddd54c8-2732-44eb-b74e-3490f5748d3e",
   "revision": 2,
-  "last_node_id": 592,
-  "last_link_id": 620,
+  "last_node_id": 630,
+  "last_link_id": 633,
   "nodes": [
     {
       "id": 446,
@@ -3547,6 +3547,476 @@
         19,
         true
       ]
+    },
+    {
+      "id": 620,
+      "type": "LoadImage",
+      "pos": [
+        5970,
+        8610
+      ],
+      "size": [
+        315,
+        390
+      ],
+      "flags": {},
+      "order": 79,
+      "mode": 2,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            621,
+            623,
+            627,
+            629
+          ]
+        },
+        {
+          "name": "MASK",
+          "type": "MASK",
+          "links": [
+            622
+          ]
+        }
+      ],
+      "properties": {
+        "cnr_id": "comfy-core",
+        "ver": "0.46.0",
+        "Node name for S&R": "LoadImage"
+      },
+      "widgets_values": [
+        "quadro.jpg",
+        "image"
+      ],
+      "widgets_values_named": {
+        "image": "quadro.jpg",
+        "upload": "image"
+      }
+    },
+    {
+      "id": 621,
+      "type": "RPMaskedRegionCrop",
+      "pos": [
+        6350,
+        8610
+      ],
+      "size": [
+        330,
+        195
+      ],
+      "flags": {},
+      "order": 80,
+      "mode": 2,
+      "properties": {
+        "Node name for S&R": "RPMaskedRegionCrop"
+      },
+      "inputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "link": 621
+        },
+        {
+          "name": "mask",
+          "type": "MASK",
+          "link": 622
+        }
+      ],
+      "outputs": [
+        {
+          "name": "crops",
+          "type": "IMAGE",
+          "links": [
+            625
+          ],
+          "shape": 6
+        },
+        {
+          "name": "analysis",
+          "type": "IMAGE",
+          "links": [],
+          "shape": 6
+        },
+        {
+          "name": "selection_bounds",
+          "type": "RP_REGION_BOUNDS",
+          "links": [],
+          "shape": 6
+        },
+        {
+          "name": "region_context",
+          "type": "RP_MASKED_REGION_CONTEXT",
+          "links": [
+            624
+          ]
+        }
+      ],
+      "widgets_values": [
+        0.25,
+        1024
+      ]
+    },
+    {
+      "id": 622,
+      "type": "RPMaskedRegionPaste",
+      "pos": [
+        6750,
+        8610
+      ],
+      "size": [
+        335,
+        175
+      ],
+      "flags": {},
+      "order": 81,
+      "mode": 2,
+      "properties": {
+        "Node name for S&R": "RPMaskedRegionPaste"
+      },
+      "inputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "link": 623
+        },
+        {
+          "name": "region_context",
+          "type": "RP_MASKED_REGION_CONTEXT",
+          "link": 624
+        },
+        {
+          "name": "edited",
+          "type": "IMAGE",
+          "link": 625
+        }
+      ],
+      "outputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "links": [
+            626
+          ]
+        }
+      ],
+      "widgets_values": [
+        8
+      ]
+    },
+    {
+      "id": 623,
+      "type": "PreviewImage",
+      "pos": [
+        7160,
+        8610
+      ],
+      "size": [
+        335,
+        365
+      ],
+      "flags": {},
+      "order": 82,
+      "mode": 2,
+      "properties": {
+        "Node name for S&R": "PreviewImage"
+      },
+      "inputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "link": 626
+        }
+      ],
+      "outputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "links": []
+        }
+      ]
+    },
+    {
+      "id": 624,
+      "type": "PrimitiveStringMultiline",
+      "pos": [
+        5970,
+        9100
+      ],
+      "size": [
+        315,
+        120
+      ],
+      "flags": {},
+      "order": 83,
+      "mode": 2,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "STRING",
+          "type": "STRING",
+          "links": [
+            628
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "PrimitiveStringMultiline"
+      },
+      "widgets_values": [
+        "[{\"bbox_2d\":[250,250,750,750],\"label\":\"central detail\"}]"
+      ],
+      "widgets_values_named": {
+        "value": "[{\"bbox_2d\":[250,250,750,750],\"label\":\"central detail\"}]"
+      }
+    },
+    {
+      "id": 625,
+      "type": "RPRegionBoxes",
+      "pos": [
+        6350,
+        9100
+      ],
+      "size": [
+        330,
+        185
+      ],
+      "flags": {},
+      "order": 84,
+      "mode": 2,
+      "properties": {
+        "Node name for S&R": "RPRegionBoxes"
+      },
+      "inputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "link": 627
+        },
+        {
+          "name": "grounding",
+          "type": "STRING",
+          "link": 628
+        },
+        {
+          "name": "selection_bounds",
+          "type": "RP_REGION_BOUNDS",
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "name": "detail_crops",
+          "type": "IMAGE",
+          "links": [],
+          "shape": 6
+        },
+        {
+          "name": "caption_requests",
+          "type": "STRING",
+          "links": [],
+          "shape": 6
+        },
+        {
+          "name": "layout",
+          "type": "RP_REGION_LAYOUT",
+          "links": [
+            630
+          ]
+        },
+        {
+          "name": "preview",
+          "type": "IMAGE",
+          "links": []
+        }
+      ],
+      "widgets_values": [
+        7
+      ]
+    },
+    {
+      "id": 626,
+      "type": "RPRegionPrompts",
+      "pos": [
+        6750,
+        9100
+      ],
+      "size": [
+        340,
+        195
+      ],
+      "flags": {},
+      "order": 85,
+      "mode": 2,
+      "properties": {
+        "Node name for S&R": "RPRegionPrompts"
+      },
+      "inputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "link": 629
+        },
+        {
+          "name": "layouts",
+          "type": "RP_REGION_LAYOUT",
+          "link": 630
+        },
+        {
+          "name": "captions",
+          "type": "STRING",
+          "link": 631
+        },
+        {
+          "name": "base_prompt",
+          "type": "STRING",
+          "link": 632
+        }
+      ],
+      "outputs": [
+        {
+          "name": "prompts",
+          "type": "STRING",
+          "links": [
+            633
+          ],
+          "shape": 6
+        },
+        {
+          "name": "observations",
+          "type": "STRING",
+          "links": []
+        }
+      ],
+      "widgets_values": [
+        "Compact JSON"
+      ]
+    },
+    {
+      "id": 627,
+      "type": "PrimitiveStringMultiline",
+      "pos": [
+        5970,
+        9280
+      ],
+      "size": [
+        315,
+        120
+      ],
+      "flags": {},
+      "order": 86,
+      "mode": 2,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "STRING",
+          "type": "STRING",
+          "links": [
+            631
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "PrimitiveStringMultiline"
+      },
+      "widgets_values": [
+        "{\"appearance\":\"visible shapes and markings\"}"
+      ],
+      "widgets_values_named": {
+        "value": "{\"appearance\":\"visible shapes and markings\"}"
+      }
+    },
+    {
+      "id": 628,
+      "type": "PrimitiveStringMultiline",
+      "pos": [
+        6350,
+        9360
+      ],
+      "size": [
+        330,
+        150
+      ],
+      "flags": {},
+      "order": 87,
+      "mode": 2,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "STRING",
+          "type": "STRING",
+          "links": [
+            632
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "PrimitiveStringMultiline"
+      },
+      "widgets_values": [
+        "Restore this crop as the same image at higher optical definition. Match the reference framing, composition, proportions, perspective, lighting and colors. Clarify existing fine contours, features, textures and materials. Preserve the position, direction and count of visible parts, including shapes that cross the boundary. Keep indistinct writing as the original soft strokes. Leave the surrounding context and smooth surfaces faithful to the reference."
+      ],
+      "widgets_values_named": {
+        "value": "Restore this crop as the same image at higher optical definition. Match the reference framing, composition, proportions, perspective, lighting and colors. Clarify existing fine contours, features, textures and materials. Preserve the position, direction and count of visible parts, including shapes that cross the boundary. Keep indistinct writing as the original soft strokes. Leave the surrounding context and smooth surfaces faithful to the reference."
+      }
+    },
+    {
+      "id": 629,
+      "type": "PreviewAny",
+      "pos": [
+        7160,
+        9100
+      ],
+      "size": [
+        335,
+        390
+      ],
+      "flags": {},
+      "order": 88,
+      "mode": 2,
+      "properties": {
+        "Node name for S&R": "PreviewAny"
+      },
+      "inputs": [
+        {
+          "name": "source",
+          "type": "*",
+          "link": 633
+        }
+      ],
+      "outputs": [
+        {
+          "name": "STRING",
+          "type": "STRING",
+          "links": []
+        }
+      ],
+      "widgets_values": []
+    },
+    {
+      "id": 630,
+      "type": "Note",
+      "pos": [
+        7560,
+        8610
+      ],
+      "size": [
+        350,
+        305
+      ],
+      "flags": {},
+      "order": 89,
+      "mode": 2,
+      "properties": {
+        "Node name for S&R": "Note"
+      },
+      "inputs": [],
+      "outputs": [],
+      "widgets_values": [
+        "ENGLISH\nThe upper row demonstrates crop and paste. The lower row uses sample Qwen data. Open RP Tiled Upscale - Masked Ming Restore.json for the complete workflow.\n\nITALIANO\nLa riga superiore mostra ritaglio e reinserimento. Quella inferiore usa dati Qwen di esempio. Apri RP Tiled Upscale - Masked Ming Restore.json per il workflow completo."
+      ]
     }
   ],
   "links": [
@@ -3965,6 +4435,110 @@
       592,
       3,
       "VHS_VIDEOINFO"
+    ],
+    [
+      621,
+      620,
+      0,
+      621,
+      0,
+      "IMAGE"
+    ],
+    [
+      622,
+      620,
+      1,
+      621,
+      1,
+      "MASK"
+    ],
+    [
+      623,
+      620,
+      0,
+      622,
+      0,
+      "IMAGE"
+    ],
+    [
+      624,
+      621,
+      3,
+      622,
+      1,
+      "RP_MASKED_REGION_CONTEXT"
+    ],
+    [
+      625,
+      621,
+      0,
+      622,
+      2,
+      "IMAGE"
+    ],
+    [
+      626,
+      622,
+      0,
+      623,
+      0,
+      "IMAGE"
+    ],
+    [
+      627,
+      620,
+      0,
+      625,
+      0,
+      "IMAGE"
+    ],
+    [
+      628,
+      624,
+      0,
+      625,
+      1,
+      "STRING"
+    ],
+    [
+      629,
+      620,
+      0,
+      626,
+      0,
+      "IMAGE"
+    ],
+    [
+      630,
+      625,
+      2,
+      626,
+      1,
+      "RP_REGION_LAYOUT"
+    ],
+    [
+      631,
+      627,
+      0,
+      626,
+      2,
+      "STRING"
+    ],
+    [
+      632,
+      628,
+      0,
+      626,
+      3,
+      "STRING"
+    ],
+    [
+      633,
+      626,
+      0,
+      629,
+      0,
+      "STRING"
     ]
   ],
   "groups": [
@@ -4156,6 +4730,18 @@
         6860,
         1090,
         455
+      ],
+      "color": "#3f789e",
+      "flags": {}
+    },
+    {
+      "id": 22,
+      "title": "RP Masked Region Crop & Paste",
+      "bounding": [
+        5910,
+        8510,
+        2070,
+        1045
       ],
       "color": "#3f789e",
       "flags": {}

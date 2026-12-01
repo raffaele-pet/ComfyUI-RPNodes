@@ -1,0 +1,189 @@
+import math
+from dataclasses import dataclass
+
+import numpy as np
+import torch
+import torch.nn.functional as F
+
+from comfy_api.latest import io
+
+from .dense_grid_align import cv2
+
+
+CATEGORY = "RP/image_sizing_and_resizing"
+RegionContext = io.Custom("RP_MASKED_REGION_CONTEXT")
+RegionBounds = io.Custom("RP_REGION_BOUNDS")
+
+
+@dataclass(frozen=True)
+class Box:
+    x0: int
+    y0: int
+    x1: int
+    y1: int
+
+    @property
+    def width(self):
+        return self.x1 - self.x0
+
+    @property
+    def height(self):
+        return self.y1 - self.y0
+
+    def intersect(self, other):
+        return Box(max(self.x0, other.x0), max(self.y0, other.y0),
+                   min(self.x1, other.x1), min(self.y1, other.y1))
+
+
+@dataclass(frozen=True)
+class Region:
+    batch: int
+    crop: Box
+    content_size: tuple[int, int]
+    canvas_size: tuple[int, int]
+    alpha: torch.Tensor
+
+
+@dataclass(frozen=True)
+class MaskedRegionContext:
+    source_size: tuple[int, int]
+    batch_size: int
+    regions: tuple[Region, ...]
+
+
+def resize(image, width, height, method):
+    return F.interpolate(image.movedim(-1, 1), size=(height, width), mode=method,
+                         **({} if method == "area" else {"align_corners": False})).movedim(1, -1)
+
+
+def crop_masked_regions(image, mask, context_padding, working_side):
+    batch, height, width, _ = image.shape
+    context = MaskedRegionContext((width, height), batch, ())
+    if not torch.any(mask > 0):
+        return [], [], [], context
+    if cv2 is None:
+        raise RuntimeError("RP Masked Region Crop requires OpenCV.")
+    if mask.ndim != 3 or mask.shape[0] not in (1, batch):
+        raise ValueError("RP Masked Region Crop requires one mask or one mask per image.")
+    if tuple(mask.shape[1:]) != (height, width):
+        mask = F.interpolate(mask[:, None].float(), size=(height, width), mode="nearest-exact")[:, 0]
+    mask = mask.detach().to(device="cpu", dtype=torch.float32).clamp(0, 1).numpy()
+
+    references, analysis, bounds, regions = [], [], [], []
+    for batch_index in range(batch):
+        alpha = mask[0 if len(mask) == 1 else batch_index]
+        count, labels, stats, _ = cv2.connectedComponentsWithStats((alpha > 0).astype(np.uint8), connectivity=8)
+        order = sorted(range(1, count), key=lambda label: (int(stats[label, cv2.CC_STAT_TOP]),
+                                                           int(stats[label, cv2.CC_STAT_LEFT])))
+        for label in order:
+            x, y, w, h, _ = (int(value) for value in stats[label])
+            margin = max(16, round(max(w, h) * context_padding)) if context_padding else 0
+            crop = Box(max(0, x - margin), max(0, y - margin), min(width, x + w + margin), min(height, y + h + margin))
+            crop_image = image[batch_index:batch_index + 1, crop.y0:crop.y1, crop.x0:crop.x1, :3]
+            scale = working_side / max(crop.width, crop.height)
+            cw, ch = max(1, round(crop.width * scale)), max(1, round(crop.height * scale))
+            pw, ph = math.ceil(cw / 32) * 32, math.ceil(ch / 32) * 32
+            pixels = resize(crop_image.float(), cw, ch, "bicubic" if scale >= 1 else "area").clamp(0, 1)
+            reference = F.pad(pixels.movedim(-1, 1), (0, pw - cw, 0, ph - ch), mode="replicate").movedim(1, -1)
+            analysis_scale = min(1, 512 / max(pw, ph))
+            thumbnail = resize(reference, max(1, round(pw * analysis_scale)), max(1, round(ph * analysis_scale)), "area")
+            local = np.s_[crop.y0:crop.y1, crop.x0:crop.x1]
+            region_alpha = torch.from_numpy(np.where(labels[local] == label, alpha[local], 0))
+            references.append(reference)
+            analysis.append(thumbnail)
+            bounds.append(Box(math.floor((x - crop.x0) * cw / crop.width),
+                              math.floor((y - crop.y0) * ch / crop.height),
+                              math.ceil((x + w - crop.x0) * cw / crop.width),
+                              math.ceil((y + h - crop.y0) * ch / crop.height)))
+            regions.append(Region(batch_index, crop, (cw, ch), (pw, ph), region_alpha))
+    return references, analysis, bounds, MaskedRegionContext(context.source_size, batch, tuple(regions))
+
+
+def paste_masked_regions(image, context, edited, feather):
+    if not context.regions:
+        return image
+    patches = [patch[index:index + 1] for patch in edited for index in range(patch.shape[0])]
+    if len(patches) != len(context.regions) or image.shape[0] != context.batch_size:
+        raise ValueError("RP Masked Region Paste requires one edited crop per region in crop order.")
+
+    result = image.clone()
+    out_height, out_width = image.shape[1:3]
+    scale_x, scale_y = out_width / context.source_size[0], out_height / context.source_size[1]
+    device = image.device
+    for region, patch in zip(context.regions, patches):
+        cw, ch = region.content_size
+        pw, ph = region.canvas_size
+        if tuple(patch.shape[1:3]) != (ph, pw):
+            raise ValueError(f"RP Masked Region Paste expected {pw} × {ph} for the edited crop, got {patch.shape[2]} × {patch.shape[1]}.")
+        box = region.crop
+        x0, x1 = math.floor(box.x0 * scale_x), min(out_width, math.ceil(box.x1 * scale_x))
+        y0, y1 = math.floor(box.y0 * scale_y), min(out_height, math.ceil(box.y1 * scale_y))
+        x = (torch.arange(x0, x1, dtype=torch.float32, device=device) + 0.5) / scale_x
+        y = (torch.arange(y0, y1, dtype=torch.float32, device=device) + 0.5) / scale_y
+        gy, gx = torch.meshgrid(2 * (y - box.y0) / box.height - 1,
+                                2 * (x - box.x0) / box.width - 1, indexing="ij")
+        grid = torch.stack((gx, gy), dim=-1)[None]
+        mask = region.alpha.to(device=device)[None, None]
+        # Keep soft strokes and confine interpolation and feathering to the painted footprint.
+        sx, sy = (x - box.x0).floor().long(), (y - box.y0).floor().long()
+        inside_x, inside_y = (sx >= 0) & (sx < box.width), (sy >= 0) & (sy < box.height)
+        support = ((mask[:, :, sy.clamp(0, box.height - 1)[:, None], sx.clamp(0, box.width - 1)] > 0)
+                   & inside_y[:, None] & inside_x)
+        alpha = F.grid_sample(mask, grid, align_corners=False) * support
+        if feather:
+            edge = np.pad(support[0, 0].cpu().numpy().astype(np.uint8), 1)
+            distance = cv2.distanceTransform(edge, cv2.DIST_L2, 5)[1:-1, 1:-1]
+            width = max(1.0, min(feather, float(distance.max())))
+            alpha *= torch.from_numpy(np.minimum(distance / width, 1)).to(device)
+
+        pixels = patch[:, :ch, :cw, :3].to(device=device, dtype=torch.float32).movedim(-1, 1)
+        pixels = F.grid_sample(pixels, grid, mode="bicubic", padding_mode="border", align_corners=False).clamp(0, 1)
+        destination = result[region.batch:region.batch + 1, y0:y1, x0:x1, :3]
+        destination.copy_(torch.lerp(destination.float(), pixels.movedim(1, -1), alpha.movedim(1, -1)).to(image.dtype))
+    return result
+
+
+class RPMaskedRegionCrop(io.ComfyNode):
+    @classmethod
+    def define_schema(cls):
+        return io.Schema(
+            node_id="RPMaskedRegionCrop", display_name="RP Masked Region Crop", category=CATEGORY,
+            description="Extract one crop per connected area in a Mask Editor mask, with context for editing.",
+            inputs=[io.Image.Input("image"), io.Mask.Input("mask"),
+                    io.Float.Input("context_padding", default=0.25, min=0, max=2, step=0.05),
+                    io.Int.Input("working_side", default=1024, min=256, max=2048, step=32)],
+            outputs=[io.Image.Output(display_name="crops", is_output_list=True),
+                     io.Image.Output(display_name="analysis", is_output_list=True),
+                     RegionBounds.Output(display_name="selection_bounds", is_output_list=True),
+                     RegionContext.Output(display_name="region_context")],
+        )
+
+    @classmethod
+    def execute(cls, image, mask, context_padding, working_side):
+        return io.NodeOutput(*crop_masked_regions(image, mask, context_padding, working_side))
+
+
+class RPMaskedRegionPaste(io.ComfyNode):
+    @classmethod
+    def define_schema(cls):
+        return io.Schema(
+            node_id="RPMaskedRegionPaste", display_name="RP Masked Region Paste", category=CATEGORY,
+            description="Place edited crops on the final image at their original coordinates, scaled to the output size.",
+            is_input_list=True,
+            inputs=[io.Image.Input("image"), RegionContext.Input("region_context"),
+                    io.Image.Input("edited", lazy=True),
+                    io.Int.Input("feather", default=8, min=0, max=128, tooltip="Inner feather in output pixels.")],
+            outputs=[io.Image.Output(display_name="image")],
+        )
+
+    @classmethod
+    def check_lazy_status(cls, image, region_context, edited, feather):
+        return ["edited"] if region_context[0].regions and (not edited or edited[0] is None) else []
+
+    @classmethod
+    def execute(cls, image, region_context, edited, feather):
+        return io.NodeOutput(paste_masked_regions(image[0], region_context[0], edited, feather[0]))
+
+
+NODE_CLASS_MAPPINGS = {"RPMaskedRegionCrop": RPMaskedRegionCrop, "RPMaskedRegionPaste": RPMaskedRegionPaste}
+NODE_DISPLAY_NAME_MAPPINGS = {"RPMaskedRegionCrop": "RP Masked Region Crop", "RPMaskedRegionPaste": "RP Masked Region Paste"}

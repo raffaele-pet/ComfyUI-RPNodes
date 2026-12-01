@@ -43,6 +43,12 @@ Scales the longer side to at least 1024 px while preserving proportions.
 
 Split fits the image to an overlapping grid of 1024 × 1024 tiles. Send `tiles` through the editor in order, then connect the decoded tiles and the original `tile_context` to Merge. Merge aligns tiles to the source, blends seams, removes padding and can match colors. [Tile wiring and sizing](./docs/tile-editing.md) · [Merge controls](./docs/tile-merge-advanced.md) · [Tiled upscale workflow](./example_workflows/RP%20Tiled%20Upscale.json)
 
+### RP Masked Region Crop & Paste
+
+Paint separate areas in **Load Image → Mask Editor**. Crop outputs one image per connected area. Paste places the edited crops over the tiled result using the painted shapes and scaled source coordinates. A blank mask runs the regular tiled workflow.
+
+**RP Region Boxes** and **RP Region Prompts** turn Qwen-VL observations into one fixed JSON prompt per crop for Ming Image. [Masked tiled upscale](./example_workflows/RP%20Tiled%20Upscale%20-%20Masked%20Ming%20Restore.json) · [Ming guided restore](./example_workflows/RP%20Ming%20Guided%20Restore.json)
+
 ## Workflow utilities
 
 These nodes act on the open workflow without running the queue.
