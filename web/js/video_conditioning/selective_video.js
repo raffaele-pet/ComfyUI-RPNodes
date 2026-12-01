@@ -386,7 +386,9 @@ const editorStyle = `
     .rp-selective-editor .rp-timeline input[type=range] { flex:1; min-width:48px; }
     .rp-selective-editor .rp-frame { width:70px; }
     .rp-selective-editor .rp-time { min-width:64px; text-align:right; font-variant-numeric:tabular-nums; }
+    .rp-selective-editor .rp-sidebar { display:flex; flex-direction:column; gap:10px; min-width:0; min-height:0; }
     .rp-selective-editor aside { display:flex; flex-direction:column; min-width:0; min-height:0; overflow:auto; gap:10px; padding-right:4px; }
+    .rp-selective-editor .rp-sidebar aside { flex:1; }
     .rp-selective-editor .rp-flex { flex:1; min-width:0; }
     .rp-selective-editor button,.rp-selective-editor select,.rp-selective-editor input:not([type=range]):not([type=checkbox]) {
         color:inherit; border:1px solid var(--border-color,#545761); background:var(--comfy-input-bg,#191b20);
@@ -448,8 +450,6 @@ const editorStyle = `
     @media(max-width:760px) {
         .rp-selective-editor[open] { padding:9px; }
         .rp-selective-editor .rp-layout { grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(245px,1fr) minmax(0,1fr); }
-        .rp-selective-editor footer > span { display:none; }
-        .rp-selective-editor footer { justify-content:flex-end; }
     }
 `;
 
@@ -1256,8 +1256,6 @@ function openEditor(video, groups, session, loadingSettings, onSave) {
     const side = element("aside");
     add.classList.add("rp-add-selection");
     side.append(groupList, add);
-    const layout = element("div", "", "rp-layout");
-    layout.append(view, side);
 
     const header = element("header");
     const close = button("×", () => modal.close());
@@ -1278,7 +1276,11 @@ function openEditor(video, groups, session, loadingSettings, onSave) {
     }
     const apply = button("Apply selections", () => runPreparation(true), "rp-primary");
     footer.append(row(button("Cancel", () => modal.close()), apply));
-    modal.append(element("style", editorStyle + guideStyle), header, layout, footer);
+    const sidebar = element("div", "", "rp-sidebar");
+    sidebar.append(side, footer);
+    const layout = element("div", "", "rp-layout");
+    layout.append(view, sidebar);
+    modal.append(element("style", editorStyle + guideStyle), header, layout);
     modal.addEventListener("close", () => {
         life.abort();
         stopPlayback(false);
