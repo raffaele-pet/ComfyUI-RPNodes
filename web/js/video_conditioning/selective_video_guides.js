@@ -92,8 +92,8 @@ export function createGuideEditor(stage, video, guideVisible, onOpacity) {
     panelHandle.append(grip, panelTitle);
     const status = element("p", "rp-guide-status");
     status.setAttribute("role", "status");
-    const resetScale = element("button", "", "Reset scale");
-    const resetPosition = element("button", "", "Reset position");
+    const resetScale = element("button", "rp-editor-button", "Reset scale");
+    const resetPosition = element("button", "rp-editor-button", "Reset position");
     resetPosition.title = "Reset offset and rotation";
     const fields = ["Width", "Height"].map((title, index) => {
         const label = element("label", "", `${title} %`);

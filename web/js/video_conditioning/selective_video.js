@@ -139,11 +139,21 @@ function element(tag, text, className) {
     return node;
 }
 
-function button(title, action, className) {
-    const control = element("button", title, className);
+function button(title, action, { className = "", variant = "secondary", icon } = {}) {
+    const control = element("button", title, `rp-editor-button ${className}`.trim());
     control.type = "button";
+    control.dataset.variant = variant;
+    if (icon) {
+        const glyph = element("i", "", icon);
+        glyph.setAttribute("aria-hidden", "true");
+        control.prepend(glyph);
+    }
     control.addEventListener("click", action);
     return control;
+}
+
+function closeButton(action, className = "rp-icon-button") {
+    return button("", action, { className, variant: "muted-textonly", icon: "icon-[lucide--x]" });
 }
 
 function input(type, value, label) {
@@ -198,13 +208,13 @@ function colorPicker(onColor) {
         panel.hidden = false;
         toggle.setAttribute("aria-expanded", "true");
         paletteRow.firstElementChild.focus();
-    });
+    }, { className: "rp-icon-button" });
     toggle.append(sample);
     toggle.setAttribute("aria-label", "Selection color");
     toggle.setAttribute("aria-expanded", "false");
 
-    const closeButton = button("×", () => close(true));
-    closeButton.setAttribute("aria-label", "Close color picker");
+    const dismiss = closeButton(() => close(true));
+    dismiss.setAttribute("aria-label", "Close color picker");
     const paletteRow = element("div", "", "rp-color-swatches");
     for (const [name, color] of Object.entries(selectionColors)) {
         const chip = button("", () => {
@@ -218,7 +228,7 @@ function colorPicker(onColor) {
         paletteRow.append(chip);
     }
     panel.append(paletteRow);
-    panel.append(row(hex, closeButton), ...channels.map((slider) => label(slider.ariaLabel, slider)));
+    panel.append(row(hex, dismiss), ...channels.map((slider) => label(slider.ariaLabel, slider)));
     panel.addEventListener("keydown", (event) => {
         if (event.key !== "Escape") return;
         event.preventDefault();
@@ -342,8 +352,9 @@ function mergedPreview(items, selected) {
 const editorStyle = `
     .rp-selective-editor[open] { box-sizing:border-box; width:98vw; max-width:none;
         height:96dvh; max-height:none; display:flex; flex-direction:column; gap:12px;
-        overflow:hidden; color:var(--fg-color,#ebedf1); background:var(--comfy-menu-bg,#202125);
-        border:1px solid var(--border-color,#545761); border-radius:12px; padding:16px;
+        overflow:hidden; color:var(--foreground,var(--fg-color,#ebedf1));
+        background:var(--background,var(--comfy-menu-bg,#202125));
+        border:1px solid var(--border,var(--border-color,#545761)); border-radius:12px; padding:16px;
         font:14px/1.4 system-ui,sans-serif; }
     .rp-selective-editor::backdrop { background:#000b; }
     .rp-selective-editor * { box-sizing:border-box; }
@@ -362,7 +373,6 @@ const editorStyle = `
     .rp-selective-editor .rp-stage video[hidden] { display:none; }
     .rp-selective-editor .rp-stage.rp-playing .rp-guide-layer,
     .rp-selective-editor .rp-stage.rp-playing .rp-guide-controls { visibility:hidden; }
-    .rp-selective-editor .rp-timeline .rp-play { min-width:34px; display:grid; place-items:center; }
     .rp-selective-editor .rp-play svg { width:14px; height:14px; fill:currentColor; }
     .rp-selective-editor .rp-prepare-spinner:not([hidden]) { position:absolute; inset:0; z-index:2;
         display:grid; place-items:center; background:#0006; }
@@ -390,15 +400,27 @@ const editorStyle = `
     .rp-selective-editor aside { display:flex; flex-direction:column; min-width:0; min-height:0; overflow:auto; gap:10px; padding-right:4px; }
     .rp-selective-editor .rp-sidebar aside { flex:1; }
     .rp-selective-editor .rp-flex { flex:1; min-width:0; }
-    .rp-selective-editor button,.rp-selective-editor select,.rp-selective-editor input:not([type=range]):not([type=checkbox]) {
+    .rp-selective-editor select,.rp-selective-editor input:not([type=range]):not([type=checkbox]) {
         color:inherit; border:1px solid var(--border-color,#545761); background:var(--comfy-input-bg,#191b20);
-        border-radius:6px; padding:6px 9px; font:inherit; }
-    .rp-selective-editor button { cursor:pointer; white-space:nowrap; }
-    .rp-selective-editor button:disabled { opacity:.45; cursor:default; }
-    .rp-selective-editor button.rp-primary { color:#fff; background:#315fbc; border-color:#638ae0; }
-    .rp-selective-editor button[aria-pressed=true] { border-color:#83a8ff; }
+        border-radius:6px; padding:5px 9px; font:inherit; }
+    .rp-selective-editor .rp-editor-button { display:inline-flex; align-items:center; justify-content:center;
+        gap:8px; height:32px; padding:0 8px; border:0; border-radius:8px; appearance:none;
+        background:var(--secondary,var(--comfy-input-bg,#27272a)); color:inherit;
+        font:500 12px/1rem var(--font-inter,system-ui,sans-serif);
+        white-space:nowrap; cursor:pointer; transition:background-color .1s; }
+    .rp-selective-editor .rp-editor-button:hover:not(:disabled) { background:var(--accent,#39393b); }
+    .rp-selective-editor .rp-editor-button:disabled { opacity:.5; cursor:default; }
+    .rp-selective-editor .rp-editor-button[data-variant="primary"] { background:var(--primary,#008dec); }
+    .rp-selective-editor .rp-editor-button[data-variant="primary"]:hover:not(:disabled) {
+        background:color-mix(in srgb,var(--primary,#008dec) 90%,transparent); }
+    .rp-selective-editor .rp-editor-button[data-variant="muted-textonly"] {
+        background:transparent; color:var(--muted-foreground,var(--descrip-text,#a4a9b4)); }
+    .rp-selective-editor .rp-editor-button[data-variant="muted-textonly"]:hover:not(:disabled) { background:var(--accent,#39393b); }
+    .rp-selective-editor .rp-editor-button i { flex:none; }
+    .rp-selective-editor .rp-icon-button { width:32px; padding:0; flex:none; font-size:14px; }
+    .rp-selective-editor .rp-editor-button.rp-truncate { display:block; text-align:left; }
     .rp-selective-editor button:focus-visible,.rp-selective-editor input:focus-visible,.rp-selective-editor select:focus-visible {
-        outline:2px solid #83a8ff; outline-offset:1px; }
+        outline:1px solid var(--ring,#83a8ff); outline-offset:1px; }
     .rp-selective-editor .rp-list { display:grid; gap:4px; }
     .rp-selective-editor .rp-group-list { gap:9px; }
     .rp-selective-editor .rp-group-card { display:grid; gap:10px; min-width:0; padding:9px;
@@ -410,27 +432,18 @@ const editorStyle = `
     .rp-selective-editor .rp-dot { display:inline-block; height:10px; width:10px; flex:0 0 10px; border-radius:50%; }
     .rp-selective-editor .rp-anchors { display:flex; align-items:center; gap:7px; min-height:37px; overflow:auto; padding:4px 3px; }
     .rp-selective-editor .rp-anchor { display:inline-flex; position:relative; flex:0 0 auto; }
-    .rp-selective-editor .rp-anchor .rp-anchor-remove { position:absolute; right:-4px; top:-5px; width:16px;
-        height:16px; padding:0; border-radius:50%; display:grid; place-items:center; }
-    .rp-selective-editor .rp-anchor-remove::before,.rp-selective-editor .rp-anchor-remove::after {
-        content:""; grid-area:1/1; width:7px; height:1px; background:currentColor; transform:rotate(45deg); }
-    .rp-selective-editor .rp-anchor-remove::after { transform:rotate(-45deg); }
-    .rp-selective-editor .rp-anchors button { padding:3px 8px; }
     .rp-selective-guides .rp-anchor { margin-inline-end:3px; }
+    .rp-selective-guides .rp-anchor .rp-anchor-remove { position:absolute; right:-4px; top:-4px;
+        width:12px; height:12px; padding:0; border-radius:50%; }
+    .rp-selective-guides .rp-anchor-remove i { width:8px; height:8px; }
     .rp-selective-guides .rp-anchor button:first-child { min-width:26px; height:22px; padding:0 5px;
-        font-size:12px; line-height:1; }
-    .rp-selective-guides .rp-anchor .rp-anchor-remove { width:12px; height:12px; top:-4px; right:-4px; }
-    .rp-selective-guides .rp-anchor-remove::before,.rp-selective-guides .rp-anchor-remove::after { width:5px; }
-    .rp-selective-guides .rp-anchor button:first-child { border-color:var(--rp-anchor-color); }
+        border:1px solid var(--rp-anchor-color); line-height:1; }
     .rp-selective-guides .rp-anchor button[aria-pressed="true"]:first-child {
         background:color-mix(in srgb,var(--rp-anchor-color) 24%,var(--comfy-input-bg,#202125)); }
     .rp-selective-editor .rp-color-picker { position:relative; }
-    .rp-selective-editor .rp-color-picker > button { display:grid; place-items:center; width:41px; height:34px; }
-    .rp-selective-guides .rp-selection-remove,.rp-selective-guides .rp-color-picker > button {
-        display:grid; place-items:center; width:40px; height:34px; padding:0; flex:none; }
     .rp-selective-guides select.rp-guide-placeholder { color:var(--descrip-text,#a4a9b4); }
     .rp-selective-guides select option,.rp-selective-guides select optgroup { color:var(--fg-color,#ebedf1); }
-    .rp-selective-editor .rp-color-picker .rp-dot { width:19px; height:15px; border-radius:3px; }
+    .rp-selective-editor .rp-color-picker .rp-dot { flex:none; width:19px; height:15px; border-radius:3px; }
     .rp-selective-editor .rp-color-panel:not([hidden]) { display:grid; gap:7px; position:absolute;
         top:calc(100% + 5px); right:0; z-index:1; width:214px; padding:9px; border-radius:8px;
         border:1px solid var(--border-color,#545761); background:var(--comfy-menu-bg,#202125);
@@ -440,7 +453,7 @@ const editorStyle = `
     .rp-selective-editor .rp-color-panel label { display:grid; grid-template-columns:40px 1fr; }
     .rp-selective-editor .rp-color-panel input[type=range] { width:100%; }
     .rp-selective-editor .rp-color-swatches { display:grid; grid-template-columns:repeat(5,1fr); gap:5px; }
-    .rp-selective-editor .rp-color-swatches button { min-height:25px; padding:0; }
+    .rp-selective-editor .rp-color-swatches button { height:25px; padding:0; }
     .rp-selective-editor .rp-add-selection { align-self:flex-start; }
     .rp-selective-guides footer { justify-content:flex-end; }
     .rp-selective-editor input[aria-label="Group name"] { text-transform:uppercase; }
@@ -993,7 +1006,7 @@ function openEditor(video, groups, session, loadingSettings, onSave) {
         }
     }
 
-    const track = button("Track & preview", () => runPreparation(), "rp-primary");
+    const track = button("Track & preview", () => runPreparation(), { variant: "primary" });
 
     const detect = button("Detect", async () => {
         const group = activeGroup;
@@ -1128,7 +1141,7 @@ function openEditor(video, groups, session, loadingSettings, onSave) {
                 for (const group of groups) syncGroupCard(group);
                 renderAnchors();
                 updateButtons();
-            }, "rp-anchor-remove");
+            }, { className: "rp-anchor-remove", icon: "icon-[lucide--x]" });
             remove.setAttribute("aria-label", `Remove anchor frame ${frame + 1}`);
             remove.title = `Remove this card’s detections on frame ${frame + 1}`;
             remove.disabled = !timestamps.length;
@@ -1153,14 +1166,15 @@ function openEditor(video, groups, session, loadingSettings, onSave) {
         groupHeaders.clear();
         for (const selection of groups) {
             const card = element("section", "", "rp-group-card");
-            const remove = button("×", () => {
+            const remove = closeButton(() => {
                 const index = groups.indexOf(selection);
                 groups.splice(index, 1);
                 if (selection.parts.length) invalidateTracking();
                 if (!groups.length) groups.push(newSelection());
                 openGroup(selection === activeGroup ? groups[Math.min(index, groups.length - 1)] : activeGroup);
-            }, "rp-selection-remove");
-            const open = selection === activeGroup ? null : button("", () => openGroup(selection), "rp-flex rp-truncate");
+            }, "rp-icon-button rp-selection-remove");
+            const open = selection === activeGroup ? null
+                : button("", () => openGroup(selection), { className: "rp-flex rp-truncate" });
             if (open) card.append(row(open, remove));
             else {
                 selectionRow.replaceChildren(prompt, detect, remove);
@@ -1174,7 +1188,7 @@ function openEditor(video, groups, session, loadingSettings, onSave) {
         updateButtons();
     }
 
-    const play = button("", startPlayback, "rp-play");
+    const play = button("", startPlayback, { className: "rp-icon-button rp-play" });
     const icon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
     const playIcon = document.createElementNS(icon.namespaceURI, "path");
     icon.setAttribute("viewBox", "0 0 20 20");
@@ -1182,8 +1196,10 @@ function openEditor(video, groups, session, loadingSettings, onSave) {
     icon.append(playIcon);
     play.append(icon);
     updatePlayButton(false);
-    const previous = button("‹", () => seek(slider.valueAsNumber - 1));
-    const next = button("›", () => seek(slider.valueAsNumber + 1));
+    const previous = button("", () => seek(slider.valueAsNumber - 1),
+        { className: "rp-icon-button", icon: "icon-[lucide--chevron-left]" });
+    const next = button("", () => seek(slider.valueAsNumber + 1),
+        { className: "rp-icon-button", icon: "icon-[lucide--chevron-right]" });
     previous.setAttribute("aria-label", "Previous frame");
     next.setAttribute("aria-label", "Next frame");
     slider.addEventListener("input", () => {
@@ -1258,7 +1274,7 @@ function openEditor(video, groups, session, loadingSettings, onSave) {
     side.append(groupList, add);
 
     const header = element("header");
-    const close = button("×", () => modal.close());
+    const close = closeButton(() => modal.close());
     close.setAttribute("aria-label", "Close editor");
     header.append(element("h2", "Video selections"), close);
     const footer = element("footer");
@@ -1274,8 +1290,9 @@ function openEditor(video, groups, session, loadingSettings, onSave) {
         onSave(saved, preview);
         modal.close();
     }
-    const apply = button("Apply selections", () => runPreparation(true), "rp-primary");
-    footer.append(row(button("Cancel", () => modal.close()), apply));
+    const apply = button("Apply selections", () => runPreparation(true), { variant: "primary", icon: "pi pi-check" });
+    const cancel = button("Cancel", () => modal.close(), { icon: "pi pi-times" });
+    footer.append(row(cancel, apply));
     const sidebar = element("div", "", "rp-sidebar");
     sidebar.append(side, footer);
     const layout = element("div", "", "rp-layout");
