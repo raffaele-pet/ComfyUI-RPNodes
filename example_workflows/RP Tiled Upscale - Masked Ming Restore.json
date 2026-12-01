@@ -2,7 +2,7 @@
   "id": "30a24773-ae52-4955-a3f1-e093efae5932",
   "revision": 1,
   "last_node_id": 2461,
-  "last_link_id": 4214,
+  "last_link_id": 4215,
   "nodes": [
     {
       "id": 1199,
@@ -512,14 +512,14 @@
     },
     {
       "id": 1214,
-      "type": "LoadImage",
+      "type": "RPLoadImageRegions",
       "pos": [
         -500,
         1430
       ],
       "size": [
         400,
-        370
+        418
       ],
       "flags": {},
       "order": 8,
@@ -541,23 +541,28 @@
           "links": [
             4191
           ]
+        },
+        {
+          "name": "manual_regions",
+          "type": "RP_MANUAL_REGIONS",
+          "links": [
+            4215
+          ]
         }
       ],
       "properties": {
-        "cnr_id": "comfy-core",
-        "ver": "0.26.0",
-        "Node name for S&R": "LoadImage",
-        "widget_ue_connectable": {
-          "image": true,
-          "upload": true
-        }
+        "Node name for S&R": "RPLoadImageRegions"
       },
       "widgets_values": [
         "LTX_2.5_t2v_00014_.00_00_00_00.Immagine004.png",
+        "Mask",
+        "{\"version\":1,\"images\":{}}",
         "image"
       ],
       "widgets_values_named": {
         "image": "LTX_2.5_t2v_00014_.00_00_00_00.Immagine004.png",
+        "selection_mode": "Mask",
+        "region_data": "{\"version\":1,\"images\":{}}",
         "upload": "image"
       },
       "color": "#375570",
@@ -2401,7 +2406,7 @@
       ],
       "size": [
         330,
-        195
+        215
       ],
       "flags": {},
       "order": 43,
@@ -2419,6 +2424,11 @@
           "name": "mask",
           "type": "MASK",
           "link": 4191
+        },
+        {
+          "name": "manual_regions",
+          "type": "RP_MANUAL_REGIONS",
+          "link": 4215
         }
       ],
       "outputs": [
@@ -2531,7 +2541,7 @@
       "inputs": [],
       "outputs": [],
       "widgets_values": [
-        "ENGLISH\nOpen Load Image in Mask Editor and paint the areas for Ming. Connected strokes make one crop. RP Masked Region Paste uses the painted shape after RP Tile Merge. A blank mask runs the regular tiled workflow.\n\nITALIANO\nApri Load Image in Mask Editor e dipingi le zone per Ming. Ogni area collegata produce un ritaglio. RP Masked Region Paste usa la sagoma dipinta dopo RP Tile Merge. Con una maschera vuota si usa il ramo tiled originale."
+        "ENGLISH\nIn RP Load Image Regions, pick Mask or Boxes and click Edit selection. Mask opens ComfyUI Mask Editor. Boxes lets you draw precise regions and give each an optional label for Qwen and Ming. With no selection, only the tiled branch runs.\n\nITALIANO\nIn RP Load Image Regions scegli Mask o Boxes e premi Edit selection. Mask apre il Mask Editor di ComfyUI. Con Boxes traccia riquadri precisi e aggiungi, se vuoi, un’etichetta per Qwen e Ming. Con una selezione vuota si usa solo il ramo tiled."
       ]
     },
     {
@@ -3066,6 +3076,14 @@
       1250,
       0,
       "IMAGE"
+    ],
+    [
+      4215,
+      1214,
+      2,
+      2458,
+      2,
+      "RP_MANUAL_REGIONS"
     ]
   ],
   "groups": [

@@ -8,7 +8,7 @@ import torch
 from comfy_api.latest import io
 
 from .dense_grid_align import cv2
-from .masked_regions import Box, CATEGORY, RegionBounds, resize
+from .masked_regions import Box, CATEGORY, LabeledBox, RegionBounds, resize
 
 
 RegionLayout = io.Custom("RP_REGION_LAYOUT")
@@ -35,6 +35,7 @@ KINDS = {
 class Detail:
     box: Box
     label: str
+    user_label: str = ""
 
 
 def json_from_text(text, opener, value_type):
@@ -55,6 +56,8 @@ def plain_words(text, limit):
 
 def detail_boxes(width, height, grounding, limit, selection):
     frame = Box(0, 0, width, height)
+    if isinstance(selection, LabeledBox):
+        return (Detail(frame.intersect(selection.box), "selected detail", selection.label),)
     area = frame.intersect(selection) if selection is not None else frame
     details = []
     for item in json_from_text(grounding, "[", list) or []:
@@ -87,12 +90,16 @@ def patterns_for(label):
     return next((choices for kind, choices in KINDS.items() if re.search(rf"\b(?:{kind})\b", label, re.I)), tuple(MARKS))
 
 
-def caption_instruction(label):
+def caption_instruction(label, user_label=""):
+    markings = "Keep inscriptions as visual marks. Return no transcribed labels or readings. "
+    if user_label.strip():
+        markings = (f"User label for this box: {json.dumps(user_label, ensure_ascii=False)}. "
+                    "Use it to identify or clarify the existing detail. Keep supplied text or digits exact when they identify an existing marking. "
+                    "Describe unidentified inscriptions as visual marks and avoid inferred readings. ")
     return (
         f"Describe only the visible {label} in this crop. Give factual shapes, colors, materials and spatial relationships. "
         "Describe the direction of a clearly visible pointer and any reflections. Preserve the visible parts of cropped objects. "
-        "Keep inscriptions as visual marks. Return no transcribed labels or readings. "
-        'Output only JSON {"appearance":"brief shapes and colors", "geometry":"brief fixed spatial arrangement", '
+        + markings + 'Output only JSON {"appearance":"brief shapes and colors", "geometry":"brief fixed spatial arrangement", '
         '"marking_patterns":[]}. Include only visible marking patterns from '
         + ", ".join(patterns_for(label)) + ". Use at most 25 English words across appearance and geometry."
     )
@@ -120,7 +127,7 @@ def prepare_detail_crops(image, grounding, limit, selection):
             corner = round(box.x0 * factor), round(box.y0 * factor)
             cv2.rectangle(pixels, corner, (round(box.x1 * factor) - 1, round(box.y1 * factor) - 1), (0.25, 1, 0.62), 1)
             cv2.putText(pixels, str(index), (corner[0] + 3, corner[1] + 13), cv2.FONT_HERSHEY_SIMPLEX, 0.4, (0.25, 1, 0.62), 1)
-    return crops, [caption_instruction(detail.label) for detail in details], details, preview
+    return crops, [caption_instruction(detail.label, detail.user_label) for detail in details], details, preview
 
 
 def observations(text, label):
@@ -161,6 +168,10 @@ def build_prompt(image, layout, captions, base_prompt, mode):
             description += " " + " ".join(f"{key.title()}: {text}." for key, text in fields.items())
         elif "appearance" in fields:
             description += " " + fields["appearance"] + "."
+        if detail.user_label.strip():
+            hint = json.dumps(detail.user_label, ensure_ascii=False)
+            description += (f" User-provided guidance for the existing detail: {hint}. "
+                            "Use object names to identify the subject and keep explicitly identified markings in their original positions with the supplied characters.")
         coords = (f"cx: {(box.x0 + box.x1) / (2 * width):.5f}, cy: {(box.y0 + box.y1) / (2 * height):.5f}, "
                   f"w: {box.width / width:.5f}, h: {box.height / height:.5f}")
         layers.append({"description": description, "coordinates": coords,
@@ -175,14 +186,18 @@ class RPRegionBoxes(io.ComfyNode):
     def define_schema(cls):
         return io.Schema(
             node_id="RPRegionBoxes", display_name="RP Region Boxes", category=CATEGORY,
-            description="Turn Qwen-VL grounding into detail crops and caption instructions. Optional bounds restrict observations to a selection.",
-            inputs=[io.Image.Input("image"), io.String.Input("grounding", force_input=True),
+            description="Create detail crops and caption instructions from Qwen-VL grounding or a precise labeled manual box.",
+            inputs=[io.Image.Input("image"), io.String.Input("grounding", force_input=True, lazy=True),
                     io.Int.Input("max_boxes", default=7, min=1, max=12),
                     RegionBounds.Input("selection_bounds", optional=True)],
             outputs=[io.Image.Output(display_name="detail_crops", is_output_list=True),
                      io.String.Output(display_name="caption_requests", is_output_list=True),
                      RegionLayout.Output(display_name="layout"), io.Image.Output(display_name="preview")],
         )
+
+    @classmethod
+    def check_lazy_status(cls, image, grounding, max_boxes, selection_bounds=None):
+        return ["grounding"] if grounding is None and not isinstance(selection_bounds, LabeledBox) else []
 
     @classmethod
     def execute(cls, image, grounding, max_boxes, selection_bounds=None):
@@ -194,7 +209,7 @@ class RPRegionPrompts(io.ComfyNode):
     def define_schema(cls):
         return io.Schema(
             node_id="RPRegionPrompts", display_name="RP Region Prompts", category=CATEGORY,
-            description="Combine each region's observations with a fixed Ming Image JSON prompt, in crop order.",
+            description="Combine each region's observations and optional manual label with a fixed Ming Image JSON prompt, in crop order.",
             is_input_list=True,
             inputs=[io.Image.Input("images"), RegionLayout.Input("layouts", lazy=True),
                     io.String.Input("captions", force_input=True, lazy=True), io.String.Input("base_prompt", force_input=True),

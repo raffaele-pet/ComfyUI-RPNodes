@@ -13,8 +13,9 @@ try:
 except ModuleNotFoundError:
     raise unittest.SkipTest("Masked region tests require the ComfyUI Python environment")
 
-from image_sizing_and_resizing.masked_regions import Box, RPMaskedRegionPaste, crop_masked_regions, paste_masked_regions
-from image_sizing_and_resizing.region_prompts import RPRegionPrompts, detail_boxes
+from image_sizing_and_resizing.load_image_regions import read_regions
+from image_sizing_and_resizing.masked_regions import Box, LabeledBox, RPMaskedRegionPaste, crop_masked_regions, paste_masked_regions
+from image_sizing_and_resizing.region_prompts import RPRegionBoxes, RPRegionPrompts, detail_boxes
 
 
 class MaskedRegionTests(unittest.TestCase):
@@ -88,6 +89,41 @@ class MaskedRegionTests(unittest.TestCase):
         self.assertIn("blue seam", prompts[1])
         self.assertIn("Region 2", audit)
         self.assertEqual(json.loads(prompts[1])["canvas_settings"]["aspect_ratio"], "56:45, 112 × 90 px")
+
+    def test_manual_boxes_keep_exact_footprints_and_order_when_they_overlap(self):
+        state = json.dumps({"version": 1, "images": {"input/folder/photo.png": [
+            {"box": [0.1, 0.2, 0.6, 0.7], "label": "number 45"},
+            {"box": [0.4, 0.4, 0.9, 0.8], "label": "Quadrante «é»"},
+        ]}})
+        regions = read_regions(state, "folder\\photo.png", 20, 10)
+        self.assertEqual(regions, (LabeledBox(Box(2, 2, 12, 7), "number 45"), LabeledBox(Box(8, 4, 18, 8), "Quadrante «é»")))
+        self.assertEqual(read_regions(state, "other/photo.png", 20, 10), ())
+        source = torch.zeros((1, 10, 20, 3))
+        crops, _, bounds, context = crop_masked_regions(source, torch.zeros((1, 64, 64)), 0.25, 256, regions)
+        self.assertEqual([box.label for box in bounds], [item.label for item in regions])
+        expected = source.clone()
+        expected[:, 2:7, 2:12] = 0.4
+        expected[:, 4:8, 8:18] = 0.8
+        edits = [torch.full_like(crops[0], 0.4), torch.full_like(crops[1], 0.8)]
+        result = paste_masked_regions(source, context, edits, 0)
+        torch.testing.assert_close(result, expected, atol=1e-6, rtol=0)
+
+    def test_manual_labels_reach_the_caption_and_the_ming_json(self):
+        source = torch.zeros((1, 64, 96, 3))
+        grounding = '[{"bbox_2d":[0,0,100,100],"label":"different object"}]'
+        manual = LabeledBox(Box(24, 16, 72, 48), 'number 45 / Quadrante «é»')
+        self.assertEqual(RPRegionBoxes.check_lazy_status(source, None, 7, manual), [])
+        self.assertEqual(RPRegionBoxes.check_lazy_status(source, None, 7, manual.box), ["grounding"])
+        crops, requests, layout, _ = RPRegionBoxes.execute(source, grounding, 7, manual).result
+        self.assertEqual(len(crops), 1)
+        self.assertEqual(layout[0].box, manual.box)
+        self.assertIn(manual.label, requests[0])
+        prompts, audit = RPRegionPrompts.execute([source], [layout], ['{"appearance":"black dial"}'],
+                                                ["Restore the reference"], ["Compact JSON"]).result
+        detail = json.loads(prompts[0])["layers"][1]["description"]
+        self.assertIn(manual.label, detail)
+        self.assertIn("black dial", detail)
+        self.assertIn(manual.label, audit)
 
 
 if __name__ == "__main__":

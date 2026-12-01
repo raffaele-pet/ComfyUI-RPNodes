@@ -2,7 +2,7 @@
   "id": "cddd54c8-2732-44eb-b74e-3490f5748d3e",
   "revision": 2,
   "last_node_id": 630,
-  "last_link_id": 633,
+  "last_link_id": 634,
   "nodes": [
     {
       "id": 446,
@@ -3550,14 +3550,14 @@
     },
     {
       "id": 620,
-      "type": "LoadImage",
+      "type": "RPLoadImageRegions",
       "pos": [
         5970,
         8610
       ],
       "size": [
         315,
-        390
+        438
       ],
       "flags": {},
       "order": 79,
@@ -3580,19 +3580,28 @@
           "links": [
             622
           ]
+        },
+        {
+          "name": "manual_regions",
+          "type": "RP_MANUAL_REGIONS",
+          "links": [
+            634
+          ]
         }
       ],
       "properties": {
-        "cnr_id": "comfy-core",
-        "ver": "0.46.0",
-        "Node name for S&R": "LoadImage"
+        "Node name for S&R": "RPLoadImageRegions"
       },
       "widgets_values": [
         "quadro.jpg",
+        "Mask",
+        "{\"version\":1,\"images\":{}}",
         "image"
       ],
       "widgets_values_named": {
         "image": "quadro.jpg",
+        "selection_mode": "Mask",
+        "region_data": "{\"version\":1,\"images\":{}}",
         "upload": "image"
       }
     },
@@ -3605,7 +3614,7 @@
       ],
       "size": [
         330,
-        195
+        215
       ],
       "flags": {},
       "order": 80,
@@ -3623,6 +3632,11 @@
           "name": "mask",
           "type": "MASK",
           "link": 622
+        },
+        {
+          "name": "manual_regions",
+          "type": "RP_MANUAL_REGIONS",
+          "link": 634
         }
       ],
       "outputs": [
@@ -4015,7 +4029,7 @@
       "inputs": [],
       "outputs": [],
       "widgets_values": [
-        "ENGLISH\nThe upper row demonstrates crop and paste. The lower row uses sample Qwen data. Open RP Tiled Upscale - Masked Ming Restore.json for the complete workflow.\n\nITALIANO\nLa riga superiore mostra ritaglio e reinserimento. Quella inferiore usa dati Qwen di esempio. Apri RP Tiled Upscale - Masked Ming Restore.json per il workflow completo."
+        "ENGLISH\nChoose Mask for painted areas or Boxes for labeled rectangles. The upper row shows crop and paste. The lower row uses sample Qwen data.\n\nITALIANO\nScegli Mask per le aree dipinte o Boxes per i riquadri etichettati. La riga superiore mostra ritaglio e reinserimento. Quella inferiore usa dati Qwen di esempio."
       ]
     }
   ],
@@ -4539,6 +4553,14 @@
       629,
       0,
       "STRING"
+    ],
+    [
+      634,
+      620,
+      2,
+      621,
+      2,
+      "RP_MANUAL_REGIONS"
     ]
   ],
   "groups": [
