@@ -1,16 +1,14 @@
 import { app } from "/scripts/app.js";
 import { api } from "/scripts/api.js";
 import {
-    annotationAt, clamp, imageLocation, loadPixels, migrateBoxPorts, moveRegion, readState, rectangle, resizeRegion, saveRegions,
+    bounds, clamp, containsPoint, imageLocation, loadPixels, migrateBoxPorts, moveCorner, moveRegion, readState, rectangle, saveRegions,
 } from "./region_geometry.js";
 
-const corners = ["nw", "ne", "sw", "se"];
 const labels = {
     en: ["Box Editor", "New box", "Undo", "Redo", "Save", "Cancel", "Maximize window", "Restore window",
-        "Reset zoom", "Image canvas", "Annotation pen", "Delete annotation", "Delete box", "Annotation",
-        "Loading image…", "Could not open the selected image."],
+        "Reset zoom", "Image canvas", "Edit label", "Delete box", "Label", "Loading image…", "Could not open the selected image."],
     it: ["Editor riquadri", "Nuovo riquadro", "Annulla modifica", "Ripristina", "Salva", "Annulla", "Massimizza finestra",
-        "Ripristina finestra", "Reimposta zoom", "Canvas immagine", "Penna per etichette", "Elimina etichetta", "Elimina riquadro", "Etichetta",
+        "Ripristina finestra", "Reimposta zoom", "Canvas immagine", "Modifica etichetta", "Elimina riquadro", "Etichetta",
         "Caricamento immagine…", "Impossibile aprire l’immagine selezionata."],
 };
 
@@ -65,7 +63,7 @@ function ensureStyle() {
 function openBoxEditor(location, entries, onApply) {
     ensureStyle();
     const locale = app.extensionManager.setting?.get?.("Comfy.Locale") || document.documentElement.lang;
-    const [title, newBox, undo, redo, save, cancel, maximize, restore, resetZoom, canvas, penName, deleteNote, deleteBox,
+    const [title, newBox, undo, redo, save, cancel, maximize, restore, resetZoom, canvas, editLabel, deleteBox,
         labelText, loading, loadError] = labels[locale?.split("-")[0]] || labels.en;
 
     const modal = element("dialog", "rp-image-regions");
@@ -82,19 +80,11 @@ function openBoxEditor(location, entries, onApply) {
     const overlays = element("div", "rp-box-overlays");
     const pending = element("div", "rp-box-shape rp-box-pending");
     pending.hidden = true;
-    const labelEditor = element("div", "rp-box-label-editor");
-    labelEditor.hidden = true;
     const label = element("textarea", "rp-box-label-input");
     label.setAttribute("aria-label", labelText);
     label.placeholder = labelText;
     label.rows = 2;
-    const erase = control(deleteNote, "icon-[lucide--trash-2]", "rp-box-delete-note", () => {
-        label.value = "";
-        finishLabel(true);
-        viewport.focus({preventScroll: true});
-    });
-    erase.addEventListener("pointerdown", (event) => event.preventDefault());
-    labelEditor.append(label, erase);
+    label.hidden = true;
     const info = element("div", "rp-box-info");
     const zoomLabel = control(resetZoom, "", "rp-box-zoom", fitImage);
     const dimensions = element("small");
@@ -102,18 +92,12 @@ function openBoxEditor(location, entries, onApply) {
     status.setAttribute("role", "status");
     info.hidden = true;
     info.append(zoomLabel, dimensions);
-    viewport.append(image, overlays, pending, labelEditor, info, status);
+    viewport.append(image, overlays, pending, label, info, status);
 
     const add = control(newBox, "icon-[lucide--plus]", "rp-box-add", () => {
         if (!drag) setDrawing(!drawing);
         viewport.focus({preventScroll: true});
     }, newBox);
-    const pen = control(penName, "icon-[lucide--pencil]", "rp-box-pen", () => {
-        if (drag) return;
-        finishLabel(true);
-        setPen(!penMode);
-        viewport.focus({preventScroll: true});
-    });
     const back = control(undo, "icon-[lucide--undo-2]", "rp-box-arrow", () => restoreHistory(previous, next));
     const forward = control(redo, "icon-[lucide--redo-2]", "rp-box-arrow", () => restoreHistory(next, previous));
     const apply = control(save, "pi pi-check", "rp-box-save", () => {
@@ -130,33 +114,20 @@ function openBoxEditor(location, entries, onApply) {
         expand.setAttribute("aria-label", expand.title);
         viewport.focus({preventScroll: true});
     });
-    start.append(element("h3", "", title), back, forward, add, pen);
+    start.append(element("h3", "", title), back, forward, add);
     end.append(apply, close, expand);
     header.append(start, end);
     modal.append(header, viewport);
 
     let width = 0, height = 0, baseScale = 1, scale = 1, left = 0, top = 0, fitted = true;
-    let regions = [], selected = -1, activeNote = -1, editing = null, drawing = false, penMode = false, space = false, drag = null;
+    let regions = [], selected = -1, editing = -1, drawing = false, space = false, drag = null;
     const previous = [], next = [];
-    const snapshot = () => ({
-        regions: regions.map((box) => ({...box, annotations: box.annotations.map((note) => ({...note}))})),
-        selected,
-        activeNote,
-    });
+    const snapshot = () => ({regions: regions.map((box) => ({...box})), selected});
 
     function setDrawing(value) {
-        if (value) setPen(false);
         drawing = value;
         add.setAttribute("aria-pressed", String(value));
         viewport.classList.toggle("rp-box-drawing", value);
-        viewport.style.cursor = "";
-    }
-
-    function setPen(value) {
-        if (value) setDrawing(false);
-        penMode = value;
-        pen.setAttribute("aria-pressed", String(value));
-        viewport.classList.toggle("rp-box-writing", value);
         viewport.style.cursor = "";
     }
 
@@ -171,43 +142,32 @@ function openBoxEditor(location, entries, onApply) {
         finishLabel(true);
         if (!from.length) return;
         to.push(snapshot());
-        ({regions, selected, activeNote} = from.pop());
+        ({regions, selected} = from.pop());
         setDrawing(false);
-        if (!regions.length) setPen(false);
         render();
         viewport.focus({preventScroll: true});
     }
 
-    function beginLabel(boxIndex, noteIndex, point) {
-        selected = boxIndex;
-        activeNote = noteIndex;
-        const note = regions[boxIndex].annotations[noteIndex];
-        editing = {boxIndex, noteIndex, point: note ?? point};
-        label.value = note?.text ?? "";
-        erase.hidden = !note;
-        labelEditor.hidden = false;
+    function beginLabel(index) {
+        if (drawing || drag) return;
+        finishLabel(true);
+        selected = editing = index;
+        label.value = regions[index].label;
+        label.hidden = false;
         render();
         label.focus({preventScroll: true});
         label.select();
     }
 
     function finishLabel(commit) {
-        if (!editing) return;
-        const {boxIndex, noteIndex, point} = editing;
-        const notes = regions[boxIndex].annotations;
+        if (editing < 0) return;
+        const box = regions[editing];
         const value = label.value;
-        editing = null;
-        labelEditor.hidden = true;
-        if (commit && (notes[noteIndex]?.text ?? "") !== value && (noteIndex >= 0 || value.trim())) {
+        editing = -1;
+        label.hidden = true;
+        if (commit && box.label !== value) {
             record(snapshot());
-            if (!value.trim()) {
-                notes.splice(noteIndex, 1);
-                activeNote = -1;
-            } else if (noteIndex >= 0) {
-                notes[noteIndex] = {...point, text: value};
-            } else {
-                activeNote = notes.push({...point, text: value}) - 1;
-            }
+            box.label = value;
         }
         render();
     }
@@ -217,16 +177,6 @@ function openBoxEditor(location, entries, onApply) {
         record(snapshot());
         regions.splice(index, 1);
         selected = -1;
-        activeNote = -1;
-        if (!regions.length) setPen(false);
-        render();
-        viewport.focus({preventScroll: true});
-    }
-
-    function removeNote() {
-        record(snapshot());
-        regions[selected].annotations.splice(activeNote, 1);
-        activeNote = -1;
         render();
         viewport.focus({preventScroll: true});
     }
@@ -235,76 +185,68 @@ function openBoxEditor(location, entries, onApply) {
         Object.assign(element.style, {left: x + "px", top: y + "px", width: w + "px", height: h + "px"});
     }
 
-    function placeBox(element, box) {
+    function placeBox(element, points) {
+        const box = bounds(points);
         position(element, left + box.x0 * scale, top + box.y0 * scale,
             (box.x1 - box.x0) * scale, (box.y1 - box.y0) * scale);
+        return box;
     }
 
     function render() {
         back.disabled = !previous.length;
         forward.disabled = !next.length;
-        pen.disabled = !regions.length;
         position(image, left, top, width * scale, height * scale);
         zoomLabel.textContent = Math.round(100 * scale / baseScale) + "%";
         overlays.replaceChildren(...regions.map((box, index) => {
             const active = selected === index;
             const shape = element("div", "rp-box-shape" + (active ? " rp-box-active" : ""));
             shape.dataset.box = String(index);
-            placeBox(shape, box);
+            const frame = placeBox(shape, box.points);
+            const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+            svg.setAttribute("aria-hidden", "true");
+            const polygon = document.createElementNS(svg.namespaceURI, "polygon");
+            polygon.setAttribute("points", box.points.map(({x,y}) =>
+                [(x - frame.x0) * scale, (y - frame.y0) * scale].join(",")).join(" "));
+            svg.append(polygon);
+            shape.append(svg);
             if (active) {
-                for (const corner of corners) {
+                for (const {x, y} of box.points) {
                     const handle = element("span", "rp-box-handle");
-                    handle.dataset.corner = corner;
+                    handle.style.left = (x - frame.x0) * scale + "px";
+                    handle.style.top = (y - frame.y0) * scale + "px";
                     shape.append(handle);
                 }
             }
-            if (active) {
+            if ((box.label || active) && editing !== index) {
                 const actions = element("div", "rp-box-actions");
-                const boxWidth = (box.x1 - box.x0) * scale;
-                const boxHeight = (box.y1 - box.y0) * scale;
-                if (boxWidth < 32 || boxHeight < 27) {
+                const boxWidth = (frame.x1 - frame.x0) * scale;
+                const boxHeight = (frame.y1 - frame.y0) * scale;
+                if (active && (boxWidth < 76 || boxHeight < 27)) {
                     actions.classList.add("rp-box-actions-outside");
-                    if (top + box.y0 * scale < 30) actions.classList.add("rp-box-actions-below");
+                    if (top + frame.y0 * scale < 30) actions.classList.add("rp-box-actions-below");
+                } else {
+                    const first = box.points[0];
+                    actions.style.left = clamp((first.x - frame.x0) * scale + 3, 3, Math.max(3, boxWidth - 65)) + "px";
+                    actions.style.top = clamp((first.y - frame.y0) * scale + 3, 3, Math.max(3, boxHeight - 24)) + "px";
                 }
-                actions.append(control(deleteBox, "icon-[lucide--trash-2]", "rp-box-delete", () => remove(index)));
+                const text = box.label.trim().replace(/\s+/g, " ");
+                const edit = control(editLabel, active ? "icon-[lucide--pencil]" : "", "rp-box-tag", () => beginLabel(index), text);
+                edit.title = text || editLabel;
+                actions.append(edit);
+                if (active) actions.append(control(deleteBox, "icon-[lucide--trash-2]", "rp-box-delete", () => remove(index)));
                 actions.addEventListener("pointerdown", (event) => {
-                    if (editing && event.button === 0) event.preventDefault();
+                    if (editing >= 0 && event.button === 0) event.preventDefault();
                 });
                 shape.append(actions);
             }
-            for (const [noteIndex, note] of box.annotations.entries()) {
-                if (editing?.boxIndex === index && editing.noteIndex === noteIndex) continue;
-                const text = note.text.trim().replace(/\s+/g, " ");
-                const mark = control(text, "", "rp-box-mark", (event) => {
-                    if (event.detail || drawing || drag) return;
-                    finishLabel(true);
-                    const current = box.annotations.indexOf(note);
-                    if (current >= 0) beginLabel(index, current);
-                }, text);
-                mark.dataset.annotation = String(noteIndex);
-                mark.style.left = note.x * 100 + "%";
-                mark.style.top = note.y * 100 + "%";
-                mark.classList.toggle("rp-box-mark-left", note.x > 0.65);
-                mark.classList.toggle("rp-box-mark-active", active && activeNote === noteIndex);
-                shape.append(mark);
-            }
-            if (editing?.boxIndex === index) {
-                const origin = element("span", "rp-box-note-origin");
-                origin.style.left = editing.point.x * 100 + "%";
-                origin.style.top = editing.point.y * 100 + "%";
-                shape.append(origin);
-            }
             return shape;
         }));
-        if (editing) {
-            const box = regions[editing.boxIndex];
-            const {x, y} = editing.point;
-            const w = Math.min(290, viewport.clientWidth - 12);
-            const px = left + (box.x0 + x * (box.x1 - box.x0)) * scale;
-            const py = top + (box.y0 + y * (box.y1 - box.y0)) * scale;
-            const anchor = px + w + 12 > viewport.clientWidth ? px - w - 8 : px + 8;
-            position(labelEditor, clamp(anchor, 6, viewport.clientWidth - w - 6),
-                clamp(py - 10, 6, viewport.clientHeight - 58), w, 52);
+        if (editing >= 0) {
+            const box = bounds(regions[editing].points);
+            const w = Math.min(Math.max(190, (box.x1 - box.x0) * scale), 360, viewport.clientWidth - 12);
+            const x = clamp(left + box.x0 * scale, 6, viewport.clientWidth - w - 6);
+            const y = clamp(top + box.y0 * scale, 6, viewport.clientHeight - 55);
+            position(label, x, y, w, 49);
         }
     }
 
@@ -340,10 +282,8 @@ function openBoxEditor(location, entries, onApply) {
     }
 
     function hitCorner(point, box) {
-        let closest, radius = 9;
-        for (const corner of corners) {
-            const x = corner.includes("w") ? box.x0 : box.x1;
-            const y = corner.includes("n") ? box.y0 : box.y1;
+        let closest = null, radius = 9;
+        for (const [corner, {x,y}] of box.points.entries()) {
             const distance = Math.hypot(point.x - x, point.y - y) * scale;
             if (distance < radius) [closest, radius] = [corner, distance];
         }
@@ -351,15 +291,14 @@ function openBoxEditor(location, entries, onApply) {
     }
 
     function setCursor(point) {
-        const corner = !drawing && !penMode && !space && regions[selected] && hitCorner(point, regions[selected]);
-        viewport.style.cursor = corner ? corner + "-resize" : "";
+        const corner = (!drawing && !space && regions[selected]) ? hitCorner(point, regions[selected]) : null;
+        viewport.style.cursor = corner !== null ? "move" : "";
     }
 
-    function boxAt(point, cycle, preferSelected = false) {
-        const hits = regions.map((box, index) => point.x >= box.x0 && point.x <= box.x1 &&
-            point.y >= box.y0 && point.y <= box.y1 ? index : -1).filter((index) => index >= 0).reverse();
+    function boxAt(point, cycle) {
+        const hits = regions.map((box, index) => containsPoint(box.points, point) ? index : -1)
+            .filter((index) => index >= 0).reverse();
         if (!hits.length) return -1;
-        if (preferSelected && !cycle && hits.includes(selected)) return selected;
         return cycle ? hits[(hits.indexOf(selected) + 1) % hits.length] : hits[0];
     }
 
@@ -380,17 +319,13 @@ function openBoxEditor(location, entries, onApply) {
     viewport.addEventListener("pointerdown", (event) => {
         if (!width || (event.button !== 0 && event.button !== 1)) return;
         const pan = space || event.button === 1;
-        const button = event.target.closest("button,textarea");
-        const mark = button?.matches("[data-annotation]") ? button : null;
-        if (!pan && button && !mark) return;
-        const owner = mark ? Number(mark.parentElement.dataset.box) : -1;
-        const note = mark && regions[owner].annotations[Number(mark.dataset.annotation)];
+        if (!pan && event.target.closest("button,textarea")) return;
         const point = canvasPoint(event);
         if (event.pointerType === "touch") {
             touches.set(event.pointerId, point);
             viewport.setPointerCapture(event.pointerId);
             if (touches.size > 1) {
-                if (drag?.before) ({regions, selected, activeNote} = drag.before);
+                if (drag?.before) ({regions, selected} = drag.before);
                 pending.hidden = true;
                 drag = {kind: "pinch"};
                 viewport.dataset.drag = "pan";
@@ -402,20 +337,12 @@ function openBoxEditor(location, entries, onApply) {
         finishLabel(true);
         const pixel = imagePoint(point);
         const onImage = pixel.x >= 0 && pixel.y >= 0 && pixel.x <= width && pixel.y <= height;
-        const corner = !pan && !drawing && !penMode && !mark && !event.altKey && regions[selected] && hitCorner(pixel, regions[selected]);
-        const index = corner ? selected : (!pan && !drawing ? boxAt(pixel, event.altKey, penMode) : -1);
-        if (!pan && note) {
-            const noteIndex = regions[owner].annotations.indexOf(note);
-            if (noteIndex < 0) return;
-            const before = snapshot();
-            selected = owner;
-            activeNote = noteIndex;
-            drag = {kind: "annotation", point: pixel, original: note, before, moved: false};
-        } else if (pan || (!drawing && index < 0)) {
+        const corner = (!pan && !drawing && !event.altKey && regions[selected]) ? hitCorner(pixel, regions[selected]) : null;
+        const index = corner !== null ? selected : (!pan && !drawing ? boxAt(pixel, event.altKey) : -1);
+        if (pan || (!drawing && index < 0)) {
             drag = {kind: "pan", point, left, top};
             if (!pan && selected >= 0) {
                 selected = -1;
-                activeNote = -1;
                 render();
             }
         } else if (drawing) {
@@ -423,14 +350,11 @@ function openBoxEditor(location, entries, onApply) {
             drag = {kind: "draw", point: snap(pixel)};
             pending.hidden = false;
             placeBox(pending, rectangle(drag.point, drag.point));
-        } else if (penMode) {
-            drag = {kind: "new-annotation", boxIndex: index, point: pixel};
         } else {
             const before = snapshot();
             selected = index;
-            activeNote = -1;
             render();
-            drag = {kind: corner ? "resize" : "move", point: pixel, corner, before, original: {...regions[selected]}};
+            drag = {kind: corner !== null ? "resize" : "move", point: pixel, corner, before, original: regions[selected]};
         }
         event.preventDefault();
         viewport.focus({preventScroll: true});
@@ -463,21 +387,13 @@ function openBoxEditor(location, entries, onApply) {
         } else if (drag.kind === "draw") {
             placeBox(pending, rectangle(drag.point, snap(pixel)));
             return;
-        } else if (drag.kind === "new-annotation") {
-            return;
-        } else if (drag.kind === "annotation") {
-            const dx = pixel.x - drag.point.x, dy = pixel.y - drag.point.y;
-            if (!drag.moved && Math.hypot(dx, dy) * scale < 3) return;
-            drag.moved = true;
-            const box = regions[selected];
-            const original = drag.original;
-            const point = {x: box.x0 + original.x * (box.x1 - box.x0) + dx,
-                y: box.y0 + original.y * (box.y1 - box.y0) + dy};
-            box.annotations[activeNote] = {...original, ...annotationAt(box, point)};
         } else if (drag.kind === "move") {
             regions[selected] = moveRegion(drag.original, Math.round(pixel.x - drag.point.x), Math.round(pixel.y - drag.point.y), width, height);
         } else {
-            regions[selected] = resizeRegion(drag.original, drag.corner, snap(pixel), width, height);
+            const vertex = drag.original.points[drag.corner];
+            const target = snap({x: vertex.x + pixel.x - drag.point.x, y: vertex.y + pixel.y - drag.point.y});
+            const next = moveCorner(drag.original, drag.corner, target);
+            if (next) regions[selected] = next;
         }
         render();
     }
@@ -499,32 +415,17 @@ function openBoxEditor(location, entries, onApply) {
         delete viewport.dataset.drag;
         pending.hidden = true;
         if (event.type !== "pointerup") {
-            if (current.before) ({regions, selected, activeNote} = current.before);
+            if (current.before) ({regions, selected} = current.before);
         } else if (current.kind === "draw") {
-            const box = rectangle(current.point, snap(imagePoint(canvasPoint(event))));
-            if (box.x1 > box.x0 && box.y1 > box.y0) {
+            const points = rectangle(current.point, snap(imagePoint(canvasPoint(event))));
+            if (points[2].x > points[0].x && points[2].y > points[0].y) {
                 record(snapshot());
-                selected = regions.push({...box, annotations: []}) - 1;
-                activeNote = -1;
+                selected = regions.push({points, label: ""}) - 1;
                 setDrawing(false);
             }
-        } else if (current.kind === "new-annotation") {
-            const at = imagePoint(canvasPoint(event));
-            if (Math.hypot(at.x - current.point.x, at.y - current.point.y) * scale < 6) {
-                beginLabel(current.boxIndex, -1, annotationAt(regions[current.boxIndex], current.point));
-                return;
-            }
-        } else if (current.kind === "annotation") {
-            if (!current.moved) {
-                beginLabel(selected, activeNote);
-                return;
-            }
-            const note = regions[selected].annotations[activeNote];
-            if (note.x !== current.original.x || note.y !== current.original.y) record(current.before);
         } else if (current.before) {
-            const {x0, y0, x1, y1} = current.original;
-            const box = regions[selected];
-            if (box.x0 !== x0 || box.y0 !== y0 || box.x1 !== x1 || box.y1 !== y1) record(current.before);
+            if (regions[selected].points.some(({x,y}, index) =>
+                x !== current.original.points[index].x || y !== current.original.points[index].y)) record(current.before);
         }
         if (current.kind !== "draw") setCursor(imagePoint(canvasPoint(event)));
         render();
@@ -537,9 +438,13 @@ function openBoxEditor(location, entries, onApply) {
     viewport.addEventListener("contextmenu", (event) => {
         if (event.target !== label) event.preventDefault();
     });
-    labelEditor.addEventListener("focusout", (event) => {
-        if (!labelEditor.contains(event.relatedTarget)) finishLabel(true);
+    viewport.addEventListener("dblclick", (event) => {
+        if (drawing || event.target.closest("button,textarea")) return;
+        const index = boxAt(imagePoint(canvasPoint(event)), false);
+        if (index >= 0) beginLabel(index);
     });
+
+    label.addEventListener("blur", () => finishLabel(true));
     modal.addEventListener("keydown", (event) => {
         const key = event.key.toLowerCase();
         const modifier = (event.ctrlKey || event.metaKey) && !event.altKey;
@@ -547,8 +452,8 @@ function openBoxEditor(location, entries, onApply) {
         if (modifier && key === "enter") {
             event.preventDefault();
             apply.click();
-        } else if (labelEditor.contains(event.target)) {
-            if (key === "escape" || (event.target === label && key === "enter" && !event.shiftKey && !event.isComposing)) {
+        } else if (event.target === label) {
+            if (key === "escape" || (key === "enter" && !event.shiftKey && !event.isComposing)) {
                 event.preventDefault();
                 finishLabel(key === "enter");
                 viewport.focus({preventScroll: true});
@@ -562,14 +467,12 @@ function openBoxEditor(location, entries, onApply) {
             space = true;
             viewport.classList.add("rp-box-space");
             viewport.focus({preventScroll: true});
-        } else if (key === "escape" && (drawing || penMode) && !drag) {
+        } else if (key === "escape" && drawing && !drag) {
             event.preventDefault();
             setDrawing(false);
-            setPen(false);
         } else if ((key === "delete" || key === "backspace") && selected >= 0 && !drag) {
             event.preventDefault();
-            if (activeNote >= 0) removeNote();
-            else remove(selected);
+            remove(selected);
         }
     });
     const clearSpace = () => {
@@ -581,7 +484,7 @@ function openBoxEditor(location, entries, onApply) {
     modal.addEventListener("cancel", (event) => {
         if (drag) {
             event.preventDefault();
-            if (drag.before) ({regions, selected, activeNote} = drag.before);
+            if (drag.before) ({regions, selected} = drag.before);
             drag = null;
             touches.clear();
             pending.hidden = true;
@@ -599,7 +502,6 @@ function openBoxEditor(location, entries, onApply) {
     }, {once: true});
     add.disabled = apply.disabled = true;
     setDrawing(false);
-    setPen(false);
     render();
     document.body.append(modal);
     modal.showModal();

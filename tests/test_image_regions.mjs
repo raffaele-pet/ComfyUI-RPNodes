@@ -1,31 +1,41 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { annotationAt, imageLocation, loadPixels, migrateBoxPorts, moveRegion, readState, rectangle, resizeRegion, saveRegions } from "../web/js/image_sizing_and_resizing/region_geometry.js";
+import { bounds, containsPoint, imageLocation, loadPixels, migrateBoxPorts, moveCorner, moveRegion, readState, rectangle, saveRegions } from "../web/js/image_sizing_and_resizing/region_geometry.js";
 
 test("labeled boxes round-trip in pixels and remain attached to their own image", () => {
     const first = imageLocation("instruments\\cockpit.png");
     const second = imageLocation("instruments/cockpit.png [temp]");
     const regions = [
-        {x0: 53, y0: 43, x1: 89, y1: 100, annotations: [{x: 0.2, y: 0.7, text: "number 45"}, {x: 0.9, y: 0.1, text: "dial"}]},
-        {x0: 65, y0: 49, x1: 85, y1: 90, annotations: [{x: 0, y: 1, text: 'campanile\n«é»'}]},
+        {points: [{x: 53, y: 48}, {x: 89, y: 43}, {x: 95, y: 100}, {x: 50, y: 96}], label: "number 45"},
+        {points: rectangle({x: 65, y: 49}, {x: 85, y: 90}), label: 'campanile\n«é»'},
     ];
     const state = saveRegions(readState(""), first.key, regions, 3029, 1061);
     const restored = readState(JSON.stringify(state));
     assert.deepEqual(loadPixels(restored.images[first.key], 3029, 1061), regions);
     assert.deepEqual(loadPixels(restored.images[second.key], 3029, 1061), []);
     assert.deepEqual(saveRegions(restored, first.key, [], 3029, 1061).images, {});
-    assert.deepEqual(loadPixels([{box: [0, 0, 1, 1], label: "old label"}], 20, 10)[0].annotations,
-        [{x: 0.5, y: 0.5, text: "old label"}]);
 });
 
-test("drawing reverses endpoints and movement and sizing stay inside the image", () => {
-    const annotations = [{x: 0.75, y: 0.25, text: "red car"}];
-    const region = {...rectangle({x: 18, y: 6}, {x: 10, y: 2}), annotations};
-    assert.deepEqual(moveRegion(region, 20, -20, 20, 10), {x0: 12, y0: 0, x1: 20, y1: 4, annotations});
-    assert.deepEqual(resizeRegion(region, "se", {x: 5, y: 0}, 20, 10), {x0: 10, y0: 2, x1: 11, y1: 3, annotations});
-    assert.deepEqual(annotationAt(region, {x: 16, y: 3}), {x: 0.75, y: 0.25});
-    assert.deepEqual(annotationAt(region, {x: 5, y: 8}), {x: 0, y: 1});
+test("one handle changes one corner and selection follows the polygon", () => {
+    const region = {points: rectangle({x: 18, y: 6}, {x: 10, y: 2}), label: "red car"};
+    assert.deepEqual(bounds(moveRegion(region, 20, -20, 20, 10).points), {x0: 12, y0: 0, x1: 20, y1: 4});
+    const skewed = moveCorner(region, 1, {x: 16, y: 3});
+    assert.deepEqual(skewed.points, [region.points[0], {x: 16, y: 3}, ...region.points.slice(2)]);
+    assert.equal(containsPoint(skewed.points, {x: 17, y: 2.5}), false);
+    assert.equal(containsPoint(skewed.points, {x: 15, y: 4}), true);
+    assert.equal(moveCorner(region, 1, {x: 19, y: 8}), null);
+});
+
+test("legacy rectangles and single annotations migrate without guessing a label from multiple notes", () => {
+    const box = [.1, .2, .5, .6];
+    const [labeled, ambiguous] = loadPixels([
+        {box, annotations: [{text: "panel"}]},
+        {box, annotations: [{text: "panel"}, {text: "dial"}]},
+    ], 100, 100);
+    assert.deepEqual(labeled.points, rectangle({x: 10, y: 20}, {x: 50, y: 60}));
+    assert.equal(labeled.label, "panel");
+    assert.equal(ambiguous.label, "");
 });
 
 test("box port names migrate without changing links, slots or saved labels", () => {

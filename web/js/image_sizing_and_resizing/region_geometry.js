@@ -20,16 +20,21 @@ export function readState(value) {
 
 export function loadPixels(entries, width, height) {
     if (!Array.isArray(entries)) return [];
-    const extents = [width, height, width, height];
     return entries.flatMap((entry) => {
-        const {box, annotations, label} = entry ?? {};
-        if (!Array.isArray(box) || box.length !== 4 || !box.every((v) => Number.isFinite(v) && v >= 0 && v <= 1)) return [];
-        const [x0, y0, x1, y1] = box.map((v, i) => Math.round(v * extents[i]));
-        if (x1 <= x0 || y1 <= y0) return [];
-        const notes = annotations ?? (typeof label === "string" && label.trim() ? [{x: 0.5, y: 0.5, text: label}] : []);
-        return [{x0, y0, x1, y1, annotations: Array.isArray(notes) ? notes.filter((note) =>
-            note && typeof note.text === "string" && note.text.trim() &&
-            [note.x, note.y].every((v) => Number.isFinite(v) && v >= 0 && v <= 1)) : []}];
+        const {box, points, annotations, label} = entry ?? {};
+        const normalized = (v) => Number.isFinite(v) && v >= 0 && v <= 1;
+        let corners = points;
+        if (corners == null) {
+            if (!Array.isArray(box) || box.length !== 4 || !box.every(normalized) || box[2] <= box[0] || box[3] <= box[1]) return [];
+            corners = rectangle({x: box[0], y: box[1]}, {x: box[2], y: box[3]}).map(({x,y}) => [x,y]);
+        }
+        if (!Array.isArray(corners) || corners.length !== 4 ||
+            !corners.every((p) => Array.isArray(p) && p.length === 2 && p.every(normalized))) return [];
+        const pixels = corners.map(([x, y]) => ({x: +(x * width).toFixed(9), y: +(y * height).toFixed(9)}));
+        if (!validQuad(pixels)) return [];
+        const former = Array.isArray(annotations) ? [...new Set(annotations.map((item) => item?.text)
+            .filter((text) => typeof text === "string" && text.trim()))] : [];
+        return [{points: pixels, label: typeof label === "string" ? label : former.length === 1 ? former[0] : ""}];
     });
 }
 
@@ -37,42 +42,53 @@ export function saveRegions(state, key, regions, width, height) {
     const images = {...state.images};
     if (!regions.length) delete images[key];
     else {
-        images[key] = regions.map(({x0, y0, x1, y1, annotations}) => ({
-            box: [x0 / width, y0 / height, x1 / width, y1 / height],
-            annotations,
-        }));
+        images[key] = regions.map(({points, label}) => ({points: points.map(({x,y}) => [x / width, y / height]), label}));
     }
     return {version: 1, images};
 }
 
 export function rectangle(a, b) {
-    return {x0: Math.min(a.x, b.x), y0: Math.min(a.y, b.y), x1: Math.max(a.x, b.x), y1: Math.max(a.y, b.y)};
+    const x0 = Math.min(a.x, b.x), y0 = Math.min(a.y, b.y);
+    const x1 = Math.max(a.x, b.x), y1 = Math.max(a.y, b.y);
+    return [{x: x0, y: y0}, {x: x1, y: y0}, {x: x1, y: y1}, {x: x0, y: y1}];
+}
+
+export function bounds(points) {
+    const x = points.map((point) => point.x), y = points.map((point) => point.y);
+    return {x0: Math.min(...x), y0: Math.min(...y), x1: Math.max(...x), y1: Math.max(...y)};
+}
+
+export function validQuad(points) {
+    const turns = points.map((a, i) => {
+        const b = points[(i + 1) % 4], c = points[(i + 2) % 4];
+        return (b.x - a.x) * (c.y - b.y) - (b.y - a.y) * (c.x - b.x);
+    });
+    return turns.every((turn) => Math.abs(turn) > 1e-9) && turns.filter((turn) => turn > 0).length !== 2;
+}
+
+export function containsPoint(points, {x, y}) {
+    let inside = false;
+    for (let i = 0; i < points.length; i++) {
+        const a = points[i], b = points[(i + 1) % points.length];
+        if ((a.y > y) !== (b.y > y) && x < a.x + (y - a.y) * (b.x - a.x) / (b.y - a.y)) inside = !inside;
+    }
+    return inside;
 }
 
 export function clamp(value, min, max) {
     return Math.max(min, Math.min(value, max));
 }
 
-export function annotationAt(box, point) {
-    return {
-        x: clamp((point.x - box.x0) / (box.x1 - box.x0), 0, 1),
-        y: clamp((point.y - box.y0) / (box.y1 - box.y0), 0, 1),
-    };
-}
-
 export function moveRegion(region, dx, dy, width, height) {
-    dx = clamp(dx, -region.x0, width - region.x1);
-    dy = clamp(dy, -region.y0, height - region.y1);
-    return {...region, x0: region.x0 + dx, x1: region.x1 + dx, y0: region.y0 + dy, y1: region.y1 + dy};
+    const {x0, y0, x1, y1} = bounds(region.points);
+    dx = clamp(dx, -x0, width - x1);
+    dy = clamp(dy, -y0, height - y1);
+    return {...region, points: region.points.map(({x, y}) => ({x: x + dx, y: y + dy}))};
 }
 
-export function resizeRegion(region, corner, point, width, height) {
-    const next = {...region};
-    if (corner.includes("w")) next.x0 = clamp(point.x, 0, region.x1 - 1);
-    else next.x1 = clamp(point.x, region.x0 + 1, width);
-    if (corner.includes("n")) next.y0 = clamp(point.y, 0, region.y1 - 1);
-    else next.y1 = clamp(point.y, region.y0 + 1, height);
-    return next;
+export function moveCorner(region, corner, point) {
+    const points = region.points.map((vertex, index) => index === corner ? point : vertex);
+    return validQuad(points) ? {...region, points} : null;
 }
 
 const portNames = {

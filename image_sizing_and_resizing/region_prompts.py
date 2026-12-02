@@ -8,7 +8,7 @@ import torch
 from comfy_api.latest import io
 
 from .dense_grid_align import cv2
-from .masked_regions import Box, BoxAnnotation, CATEGORY, LabeledBox, RegionBounds, resize
+from .masked_regions import Box, CATEGORY, LabeledBox, RegionBounds, resize
 
 
 RegionLayout = io.Custom("RP_REGION_LAYOUT")
@@ -35,8 +35,12 @@ KINDS = {
 class Detail:
     box: Box
     label: str
-    annotations: tuple[BoxAnnotation, ...] = ()
-    annotation_frame: tuple[float, float, float, float] | None = None
+
+
+@dataclass(frozen=True)
+class PromptBoxes:
+    details: tuple[Detail, ...]
+    subject: str = ""
 
 
 def json_from_text(text, opener, value_type):
@@ -57,8 +61,6 @@ def plain_words(text, limit):
 
 def detail_boxes(width, height, grounding, limit, selection):
     frame = Box(0, 0, width, height)
-    if isinstance(selection, LabeledBox):
-        return (Detail(frame.intersect(selection.box), "selected detail", selection.annotations, selection.annotation_frame),)
     area = frame.intersect(selection) if selection is not None else frame
     details = []
     for item in json_from_text(grounding, "[", list) or []:
@@ -91,20 +93,14 @@ def patterns_for(label):
     return next((choices for kind, choices in KINDS.items() if re.search(rf"\b(?:{kind})\b", label, re.I)), tuple(MARKS))
 
 
-def caption_instruction(detail):
-    markings = "Keep inscriptions as visual marks. Return no transcribed labels or readings. "
-    if detail.annotations:
-        points = [{"x": round(item.x, 5), "y": round(item.y, 5), "text": item.text} for item in detail.annotations]
-        markings = (f"User annotations: {json.dumps(points, ensure_ascii=False)}. "
-                    "Each normalized x, y point starts from the top left of this crop and refers to a different local detail. "
-                    "Describe the visible feature at or nearest each point. Preserve any supplied characters that identify an existing marking there. "
-                    "Describe unidentified inscriptions as visual marks and avoid inferred readings. ")
+def caption_instruction(label):
     return (
-        f"Describe only the visible {detail.label} in this crop. Give factual shapes, colors, materials and spatial relationships. "
+        f"Describe only the visible {label} in this crop. Give factual shapes, colors, materials and spatial relationships. "
         "Describe the direction of a clearly visible pointer and any reflections. Preserve the visible parts of cropped objects. "
-        + markings + 'Output only JSON {"appearance":"brief shapes and colors", "geometry":"brief fixed spatial arrangement", '
+        "Keep inscriptions as visual marks. Return no transcribed labels or readings. "
+        'Output only JSON {"appearance":"brief shapes and colors", "geometry":"brief fixed spatial arrangement", '
         '"marking_patterns":[]}. Include only visible marking patterns from '
-        + ", ".join(patterns_for(detail.label)) + ". Use at most 25 English words across appearance and geometry."
+        + ", ".join(patterns_for(label)) + ". Use at most 25 English words across appearance and geometry."
     )
 
 
@@ -112,6 +108,9 @@ def prepare_detail_crops(image, grounding, limit, selection):
     if image.shape[0] != 1:
         raise ValueError("RP Region Boxes requires one image per grounding result.")
     height, width = image.shape[1:3]
+    subject = ""
+    if isinstance(selection, LabeledBox):
+        subject, selection = selection.label, selection.box
     details = detail_boxes(width, height, grounding, limit, selection)
     crops = []
     for detail in details:
@@ -130,7 +129,7 @@ def prepare_detail_crops(image, grounding, limit, selection):
             corner = round(box.x0 * factor), round(box.y0 * factor)
             cv2.rectangle(pixels, corner, (round(box.x1 * factor) - 1, round(box.y1 * factor) - 1), (0.25, 1, 0.62), 1)
             cv2.putText(pixels, str(index), (corner[0] + 3, corner[1] + 13), cv2.FONT_HERSHEY_SIMPLEX, 0.4, (0.25, 1, 0.62), 1)
-    return crops, [caption_instruction(detail) for detail in details], details, preview
+    return crops, [caption_instruction(detail.label) for detail in details], PromptBoxes(details, subject), preview
 
 
 def observations(text, label):
@@ -154,20 +153,21 @@ def observations(text, label):
     return fields
 
 
-def coordinates(cx, cy, width, height):
-    return f"cx: {cx:.5f}, cy: {cy:.5f}, w: {width:.5f}, h: {height:.5f}"
-
-
 def build_prompt(image, layout, captions, base_prompt, mode):
     height, width = image.shape[1:3]
     common = math.gcd(width, height)
     canvas = {"aspect_ratio": f"{width // common}:{height // common}, {width} × {height} px",
               "ambient_lighting": "Copy the original exposure, color balance, dark areas and glass reflections across the entire frame.",
               "image_style": "Photographic restoration at higher optical definition. The source is the exact spatial reference for crop, perspective, object silhouettes, and internal markings."}
+    subject = " ".join(layout.subject.split())
+    if subject:
+        base_prompt += (f" The existing subject in the selected region is {subject}. "
+                        "That description is visual guidance only. Do not write those words in the image. "
+                        "Preserve the original markings and add no lettering, captions, labels or overlays.")
     layers = [{"description": base_prompt, "coordinates": "cx: 0.50000, cy: 0.50000, w: 1.00000, h: 1.00000",
                "hierarchy_and_relation": "Full original photograph in its exact framing, below the detailed regions.", "color_specs": []}]
-    audit = []
-    for detail, caption in zip(layout, captions):
+    audit = [f"Subject: {subject}"] if subject else []
+    for detail, caption in zip(layout.details, captions):
         fields = observations(caption, detail.label)
         box = detail.box
         description = detail.label + "."
@@ -175,30 +175,12 @@ def build_prompt(image, layout, captions, base_prompt, mode):
             description += " " + " ".join(f"{key.title()}: {text}." for key, text in fields.items())
         elif "appearance" in fields:
             description += " " + fields["appearance"] + "."
-        coords = coordinates((box.x0 + box.x1) / (2 * width), (box.y0 + box.y1) / (2 * height),
-                             box.width / width, box.height / height)
+        coords = (f"cx: {(box.x0 + box.x1) / (2 * width):.5f}, cy: {(box.y0 + box.y1) / (2 * height):.5f}, "
+                  f"w: {box.width / width:.5f}, h: {box.height / height:.5f}")
         layers.append({"description": description, "coordinates": coords,
                        "hierarchy_and_relation": "Existing source detail at the same position, with the original scale and orientation.",
                        "color_specs": []})
         audit.append(description)
-        if detail.annotations:
-            x0, y0, x1, y1 = detail.annotation_frame or (box.x0, box.y0, box.x1, box.y1)
-            for item in detail.annotations:
-                x = (x0 + item.x * (x1 - x0)) / width
-                y = (y0 + item.y * (y1 - y0)) / height
-                hint = json.dumps(item.text, ensure_ascii=False)
-                coords = coordinates(x, y, (x1 - x0) * 0.12 / width, (y1 - y0) * 0.12 / height)
-                layers.append({
-                    "description": f"User annotation for the existing detail at this point: {hint}.",
-                    "coordinates": coords,
-                    "hierarchy_and_relation": (
-                        "The center marks a point within the selected source detail. Use the reference for the feature's "
-                        "actual extent and orientation. Treat an object name as guidance for identifying it. Preserve explicitly "
-                        "identified markings in place with their supplied characters."
-                    ),
-                    "color_specs": [],
-                })
-                audit.append(f"({item.x:.1%}, {item.y:.1%}) {hint}")
     return json.dumps({"canvas_settings": canvas, "layers": layers}, ensure_ascii=False), "\n".join(audit)
 
 
@@ -207,18 +189,14 @@ class RPRegionBoxes(io.ComfyNode):
     def define_schema(cls):
         return io.Schema(
             node_id="RPRegionBoxes", display_name="RP Region Boxes", category=CATEGORY,
-            description="Create detail crops and caption instructions from Qwen-VL grounding or a precise labeled manual box.",
-            inputs=[io.Image.Input("image"), io.String.Input("grounding", force_input=True, lazy=True),
+            description="Turn Qwen-VL grounding into detail crops and caption instructions. Optional bounds restrict observations to a selection.",
+            inputs=[io.Image.Input("image"), io.String.Input("grounding", force_input=True),
                     io.Int.Input("max_boxes", default=7, min=1, max=12),
                     RegionBounds.Input("selection_boxes", optional=True)],
             outputs=[io.Image.Output(display_name="detail_crops", is_output_list=True),
                      io.String.Output(display_name="caption_requests", is_output_list=True),
                      RegionLayout.Output(display_name="boxes"), io.Image.Output(display_name="preview")],
         )
-
-    @classmethod
-    def check_lazy_status(cls, image, grounding, max_boxes, selection_boxes=None):
-        return ["grounding"] if grounding is None and not isinstance(selection_boxes, LabeledBox) else []
 
     @classmethod
     def execute(cls, image, grounding, max_boxes, selection_boxes=None):
@@ -230,7 +208,7 @@ class RPRegionPrompts(io.ComfyNode):
     def define_schema(cls):
         return io.Schema(
             node_id="RPRegionPrompts", display_name="RP Region Prompts", category=CATEGORY,
-            description="Combine each region's observations and optional manual label with a fixed Ming Image JSON prompt, in crop order.",
+            description="Combine each region's observations and optional subject descriptions with a fixed Ming Image JSON prompt, in crop order.",
             is_input_list=True,
             inputs=[io.Image.Input("images"), RegionLayout.Input("boxes", lazy=True),
                     io.String.Input("captions", force_input=True, lazy=True), io.String.Input("base_prompt", force_input=True),
@@ -248,13 +226,13 @@ class RPRegionPrompts(io.ComfyNode):
     def execute(cls, images, boxes, captions, base_prompt, mode):
         if mode[0] == "Base prompt":
             return io.NodeOutput([base_prompt[0]] * len(images), "Base prompt")
-        if len(images) != len(boxes) or sum(map(len, boxes)) != len(captions):
-            raise ValueError("RP Region Prompts requires one set of boxes per image and one caption per box, in crop order.")
+        if len(images) != len(boxes) or sum(len(layout.details) for layout in boxes) != len(captions):
+            raise ValueError("RP Region Prompts requires one layout per image and one caption per detail, in crop order.")
         prompts, audit = [], []
         start = 0
-        for index, (image, image_boxes) in enumerate(zip(images, boxes), 1):
-            end = start + len(image_boxes)
-            prompt, notes = build_prompt(image, image_boxes, captions[start:end], base_prompt[0], mode[0])
+        for index, (image, layout) in enumerate(zip(images, boxes), 1):
+            end = start + len(layout.details)
+            prompt, notes = build_prompt(image, layout, captions[start:end], base_prompt[0], mode[0])
             prompts.append(prompt)
             audit.append(f"Region {index}\n{notes}")
             start = end

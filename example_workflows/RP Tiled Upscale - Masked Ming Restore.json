@@ -2541,7 +2541,7 @@
       "inputs": [],
       "outputs": [],
       "widgets_values": [
-        "ENGLISH\nIn RP Load Image Regions, pick Mask or Boxes and click Edit selection. Draw a box, select the pen and click inside the box to place each annotation. With the pen off, drag an annotation to move it or click to edit or erase it. An empty selection uses only the tiled branch.\n\nITALIANO\nIn RP Load Image Regions scegli Mask o Boxes e premi Edit selection. Disegna un riquadro, seleziona la penna e fai clic al suo interno per aggiungere ogni etichetta. A penna spenta, trascina un’etichetta per spostarla o fai clic per modificarla o cancellarla. Con una selezione vuota si usa solo il ramo tiled."
+        "ENGLISH\nIn RP Load Image Regions, pick Mask for the native Mask Editor or Boxes to draw a quadrilateral. Draw a rectangle, drag each corner to fit the subject and double-click inside to enter one optional subject description. Paste blends inward from the exact shape. An empty selection uses only the tiled branch.\n\nITALIANO\nIn RP Load Image Regions scegli Mask per il Mask Editor nativo o Boxes per tracciare un quadrilatero. Disegna un rettangolo, sposta gli angoli e fai doppio clic all’interno per aggiungere una sola descrizione facoltativa del soggetto. Il reinserimento sfuma verso l’interno della forma. Con una selezione vuota si usa solo il ramo tiled."
       ]
     },
     {

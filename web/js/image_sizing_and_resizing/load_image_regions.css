@@ -72,8 +72,7 @@
     border: 1px solid var(--border, #424242);
     border-radius: 10px;
 }
-.rp-image-regions :is(.rp-box-add, .rp-box-pen)[aria-pressed="true"] { background: var(--accent, #303030); }
-.rp-image-regions .rp-box-pen { width: 32px; padding: 0; }
+.rp-image-regions .rp-box-add[aria-pressed="true"] { background: var(--accent, #303030); }
 .rp-image-regions .rp-box-save { background: var(--primary, #0879cf); }
 .rp-image-regions .rp-box-save:hover:not(:disabled) { background: color-mix(in srgb, var(--primary, #0879cf) 90%, var(--foreground)); }
 .rp-image-regions .rp-box-cancel { background: var(--secondary, #262626); }
@@ -93,14 +92,12 @@
     user-select: none;
 }
 .rp-image-regions .rp-box-drawing { cursor: crosshair; }
-.rp-image-regions .rp-box-writing { cursor: crosshair; }
 .rp-image-regions .rp-box-space { cursor: grab !important; }
 .rp-image-regions .rp-box-viewport[data-drag="pan"] { cursor: grabbing !important; }
-.rp-image-regions .rp-box-viewport:is([data-drag="move"], [data-drag="annotation"]) { cursor: move !important; }
+.rp-image-regions .rp-box-viewport:is([data-drag="move"], [data-drag="resize"]) { cursor: move !important; }
 .rp-image-regions .rp-box-viewport[data-drag] .rp-box-actions,
 .rp-image-regions .rp-box-viewport.rp-box-drawing .rp-box-actions > button,
-.rp-image-regions .rp-box-viewport.rp-box-space .rp-box-actions > button,
-.rp-image-regions :is(.rp-box-drawing, .rp-box-writing, .rp-box-space) .rp-box-mark { pointer-events: none; }
+.rp-image-regions .rp-box-viewport.rp-box-space .rp-box-actions > button { pointer-events: none; }
 .rp-image-regions .rp-box-image,
 .rp-image-regions .rp-box-overlays {
     position: absolute;
@@ -111,40 +108,52 @@
 .rp-image-regions .rp-box-shape {
     position: absolute;
     box-sizing: border-box;
-    border: 1px solid rgb(255 255 255 / 62%);
     pointer-events: none;
 }
-.rp-image-regions :is(.rp-box-active, .rp-box-pending) {
-    border-color: var(--rp-box-accent);
+.rp-image-regions .rp-box-shape > svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    stroke: rgb(255 255 255 / 68%);
+    stroke-width: 1px;
+    fill: transparent;
+}
+.rp-image-regions .rp-box-active > svg {
+    stroke: var(--rp-box-accent);
+    fill: color-mix(in srgb, var(--rp-box-accent) 9%, transparent);
+}
+.rp-image-regions .rp-box-pending {
+    border: 1px solid var(--rp-box-accent);
     background: color-mix(in srgb, var(--rp-box-accent) 9%, transparent);
 }
 .rp-image-regions .rp-box-active { z-index: 1; }
 .rp-image-regions .rp-box-handle {
     position: absolute;
-    width: 7px;
-    height: 7px;
-    border-radius: 2px;
+    width: 8px;
+    height: 8px;
+    transform: translate(-50%, -50%);
+    border-radius: 50%;
     background: var(--rp-box-accent);
 }
-.rp-image-regions .rp-box-handle[data-corner^="n"] { top: -4px; }
-.rp-image-regions .rp-box-handle[data-corner^="s"] { bottom: -4px; }
-.rp-image-regions .rp-box-handle[data-corner$="w"] { left: -4px; }
-.rp-image-regions .rp-box-handle[data-corner$="e"] { right: -4px; }
 .rp-image-regions .rp-box-actions {
     position: absolute;
     top: 3px;
     right: 3px;
     left: 3px;
     display: flex;
-    justify-content: flex-end;
+    justify-content: space-between;
     align-items: center;
     gap: 3px;
 }
 .rp-image-regions .rp-box-actions-outside {
     top: auto;
     bottom: calc(100% + 5px);
-    right: -1px;
-    left: auto;
+    right: auto;
+    left: -1px;
+    min-width: 62px;
+    max-width: 184px;
 }
 .rp-image-regions .rp-box-actions-below { top: calc(100% + 5px); bottom: auto; }
 .rp-image-regions .rp-box-actions > button {
@@ -161,64 +170,10 @@
 .rp-image-regions .rp-box-actions > button:hover { background: var(--secondary, #252525); }
 .rp-image-regions .rp-box-actions .rp-box-delete { flex: none; }
 .rp-image-regions .rp-box-actions i { font-size: 12px; vertical-align: middle; }
-.rp-image-regions .rp-box-mark {
-    position: absolute;
-    transform: translate(-4px, -50%);
-    max-width: 215px;
-    height: 23px;
-    padding: 0 6px 0 3px;
-    display: block;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    border-radius: 4px;
-    background: color-mix(in srgb, var(--background, #181818) 92%, transparent);
-    cursor: move;
-    pointer-events: auto;
-}
-.rp-image-regions .rp-box-mark::before,
-.rp-image-regions .rp-box-note-origin {
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    background: var(--rp-box-accent);
-}
-.rp-image-regions .rp-box-mark::before {
-    content: "";
-    display: inline-block;
-    margin: 0 5px 1px 0;
-}
-.rp-image-regions .rp-box-mark-left {
-    transform: translate(calc(-100% + 4px), -50%);
-    padding: 0 3px 0 6px;
-}
-.rp-image-regions .rp-box-mark-left::before { display: none; }
-.rp-image-regions .rp-box-mark-left::after {
-    content: "";
-    position: absolute;
-    right: 1px;
-    top: 8px;
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    background: var(--rp-box-accent);
-}
-.rp-image-regions .rp-box-mark-left { padding-right: 12px; }
-.rp-image-regions .rp-box-mark:is(:hover, :focus-visible) { z-index: 1; }
-.rp-image-regions .rp-box-mark-active { box-shadow: inset 0 0 0 1px var(--rp-box-accent); }
-.rp-image-regions .rp-box-note-origin { position: absolute; transform: translate(-50%, -50%); }
-.rp-image-regions .rp-box-label-editor {
+.rp-image-regions .rp-box-tag i:not(:last-child) { margin-right: 4px; }
+.rp-image-regions .rp-box-label-input {
     position: absolute;
     z-index: 2;
-    display: flex;
-    align-items: flex-start;
-    border-radius: 5px;
-    background: var(--background, #181818);
-    box-shadow: 0 0 0 1px var(--rp-box-accent);
-}
-.rp-image-regions .rp-box-label-input {
-    flex: 1;
-    min-width: 0;
-    height: 100%;
     box-sizing: border-box;
     padding: 5px 7px;
     resize: none;
@@ -230,8 +185,6 @@
     font-size: 13px;
     user-select: text;
 }
-.rp-image-regions .rp-box-delete-note { height: 29px; margin: 3px 3px 0 0; }
-.rp-image-regions .rp-box-actions { z-index: 1; }
 .rp-image-regions .rp-box-info {
     position: absolute;
     left: 8px;
