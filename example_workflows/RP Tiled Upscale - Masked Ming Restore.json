@@ -2,7 +2,7 @@
   "id": "30a24773-ae52-4955-a3f1-e093efae5932",
   "revision": 1,
   "last_node_id": 2461,
-  "last_link_id": 4223,
+  "last_link_id": 4215,
   "nodes": [
     {
       "id": 1199,
@@ -1893,8 +1893,8 @@
           "name": "CLIP",
           "type": "CLIP",
           "links": [
-            4216,
-            4218
+            4195,
+            4199
           ]
         }
       ],
@@ -1930,13 +1930,13 @@
       "mode": 0,
       "inputs": [
         {
-          "link": 4216,
+          "link": 4195,
           "type": "CLIP",
           "name": "clip"
         },
         {
           "shape": 7,
-          "link": 4222,
+          "link": 4196,
           "type": "IMAGE",
           "name": "image"
         },
@@ -1978,7 +1978,7 @@
         "cnr_id": "comfy-core"
       },
       "widgets_values": [
-        "Inspect this exact photograph crop. Locate only clearly visible existing objects, surfaces or coherent details. Use tight boxes and short literal labels. Exclude guesses, props, hidden areas and duplicate boxes. Return a JSON array. Each item must have the keys bbox_2d and label. bbox_2d has four integers x1,y1,x2,y2 from 0 to 1000. Return [] when no distinct detail is visible.",
+        "Examine the supplied crop and identify only distinct details you can verify in the image. Use tight boxes and short literal labels that describe the visible contents. Keep partially visible features within their visible boundaries and omit duplicates, guesses and empty areas. Return only a JSON array with the keys bbox_2d and label in each item. The four bbox_2d coordinates x1,y1,x2,y2 are integers from 0 to 1000. Return [] if there are no distinct details.",
         460,
         "off",
         false,
@@ -1986,7 +1986,7 @@
         "off"
       ],
       "widgets_values_named": {
-        "prompt": "Inspect this exact photograph crop. Locate only clearly visible existing objects, surfaces or coherent details. Use tight boxes and short literal labels. Exclude guesses, props, hidden areas and duplicate boxes. Return a JSON array. Each item must have the keys bbox_2d and label. bbox_2d has four integers x1,y1,x2,y2 from 0 to 1000. Return [] when no distinct detail is visible.",
+        "prompt": "Examine the supplied crop and identify only distinct details you can verify in the image. Use tight boxes and short literal labels that describe the visible contents. Keep partially visible features within their visible boundaries and omit duplicates, guesses and empty areas. Return only a JSON array with the keys bbox_2d and label in each item. The four bbox_2d coordinates x1,y1,x2,y2 are integers from 0 to 1000. Return [] if there are no distinct details.",
         "max_length": 460,
         "sampling_mode": "off",
         "thinking": false,
@@ -2033,7 +2033,7 @@
           "name": "detail_crops",
           "type": "IMAGE",
           "links": [
-            4223
+            4200
           ],
           "shape": 6
         },
@@ -2041,7 +2041,7 @@
           "name": "caption_requests",
           "type": "STRING",
           "links": [
-            4220
+            4201
           ],
           "shape": 6
         },
@@ -2078,13 +2078,13 @@
       "mode": 0,
       "inputs": [
         {
-          "link": 4218,
+          "link": 4199,
           "type": "CLIP",
           "name": "clip"
         },
         {
           "shape": 7,
-          "link": 4223,
+          "link": 4200,
           "type": "IMAGE",
           "name": "image"
         },
@@ -2107,7 +2107,7 @@
           "name": "system_prompt"
         },
         {
-          "link": 4220,
+          "link": 4201,
           "widget": {
             "name": "prompt"
           },
@@ -2178,10 +2178,10 @@
         "Node name for S&R": "PrimitiveStringMultiline"
       },
       "widgets_values": [
-        "Restore this crop as the same image at higher optical definition. Match the reference framing, composition, proportions, perspective, lighting and colors. Clarify existing fine contours, features, textures and materials. Preserve the position, direction and count of visible parts, including shapes that cross the boundary. Keep indistinct writing as the original soft strokes. Leave the surrounding context and smooth surfaces faithful to the reference."
+        "Restore this crop as the same image at higher optical definition. Recover visible contours, fine textures and material detail where the source supports them. Retain the original framing, composition, proportions, perspective, scale, placement, lighting and colors. Treat the descriptions as local cues to the details already visible at those positions. Leave uncertain features soft and keep indistinct writing as the original soft strokes. Preserve the visible surroundings, partial objects and boundaries. Add no new visual elements."
       ],
       "widgets_values_named": {
-        "value": "Restore this crop as the same image at higher optical definition. Match the reference framing, composition, proportions, perspective, lighting and colors. Clarify existing fine contours, features, textures and materials. Preserve the position, direction and count of visible parts, including shapes that cross the boundary. Keep indistinct writing as the original soft strokes. Leave the surrounding context and smooth surfaces faithful to the reference."
+        "value": "Restore this crop as the same image at higher optical definition. Recover visible contours, fine textures and material detail where the source supports them. Retain the original framing, composition, proportions, perspective, scale, placement, lighting and colors. Treat the descriptions as local cues to the details already visible at those positions. Leave uncertain features soft and keep indistinct writing as the original soft strokes. Preserve the visible surroundings, partial objects and boundaries. Add no new visual elements."
       }
     },
     {
@@ -2477,8 +2477,7 @@
             4197,
             4202,
             4206,
-            4207,
-            4221
+            4207
           ],
           "shape": 6
         },
@@ -2486,7 +2485,7 @@
           "name": "analysis",
           "type": "IMAGE",
           "links": [
-            4222
+            4196
           ],
           "shape": 6
         },
@@ -2543,11 +2542,6 @@
           "name": "edited",
           "type": "IMAGE",
           "link": 4194
-        },
-        {
-          "name": "reference",
-          "type": "IMAGE",
-          "link": 4221
         }
       ],
       "outputs": [
@@ -2585,7 +2579,7 @@
       "inputs": [],
       "outputs": [],
       "widgets_values": [
-        "ENGLISH\nUse Mask or Boxes in RP Load Image Regions. Ming restores from the original crop at 12 steps. The first Generate Text sees the analysis crop and the second sees each detail crop. Paste uses that same reference to reduce major changes and blends inside the selection. With an empty selection only the tiled branch runs.\n\nITALIANO\nIn RP Load Image Regions scegli Mask o Boxes. Ming parte dal ritaglio originale e usa 12 step. Il primo Generate Text vede il ritaglio di analisi e il secondo vede ciascun ritaglio di dettaglio. Il reinserimento attenua le modifiche marcate rispetto al ritaglio e sfuma all’interno della selezione. Con la selezione vuota si usa solo il ramo tiled."
+        "ENGLISH\nIn RP Load Image Regions, pick Mask for the native Mask Editor or Boxes to draw a quadrilateral. Draw a rectangle, drag each corner to fit the subject and double-click inside to enter one optional subject description. Paste blends inward from the exact shape. An empty selection uses only the tiled branch.\n\nITALIANO\nIn RP Load Image Regions scegli Mask per il Mask Editor nativo o Boxes per tracciare un quadrilatero. Disegna un rettangolo, sposta gli angoli e fai doppio clic all’interno per aggiungere una sola descrizione facoltativa del soggetto. Il reinserimento sfuma verso l’interno della forma. Con una selezione vuota si usa solo il ramo tiled."
       ]
     },
     {
@@ -2962,6 +2956,22 @@
       "IMAGE"
     ],
     [
+      4195,
+      2450,
+      0,
+      2451,
+      0,
+      "CLIP"
+    ],
+    [
+      4196,
+      2458,
+      1,
+      2451,
+      1,
+      "IMAGE"
+    ],
+    [
       4197,
       2458,
       0,
@@ -2975,6 +2985,30 @@
       0,
       2452,
       1,
+      "STRING"
+    ],
+    [
+      4199,
+      2450,
+      0,
+      2453,
+      0,
+      "CLIP"
+    ],
+    [
+      4200,
+      2452,
+      0,
+      2453,
+      1,
+      "IMAGE"
+    ],
+    [
+      4201,
+      2452,
+      1,
+      2453,
+      5,
       "STRING"
     ],
     [
@@ -3088,54 +3122,6 @@
       2458,
       2,
       "RP_MANUAL_REGIONS"
-    ],
-    [
-      4216,
-      2450,
-      0,
-      2451,
-      0,
-      "CLIP"
-    ],
-    [
-      4218,
-      2450,
-      0,
-      2453,
-      0,
-      "CLIP"
-    ],
-    [
-      4220,
-      2452,
-      1,
-      2453,
-      5,
-      "STRING"
-    ],
-    [
-      4221,
-      2458,
-      0,
-      2459,
-      3,
-      "IMAGE"
-    ],
-    [
-      4222,
-      2458,
-      1,
-      2451,
-      1,
-      "IMAGE"
-    ],
-    [
-      4223,
-      2452,
-      0,
-      2453,
-      1,
-      "IMAGE"
     ]
   ],
   "groups": [
@@ -3225,7 +3211,7 @@
         "state": {
           "lastGroupId": 22,
           "lastNodeId": 377,
-          "lastLinkId": 21055,
+          "lastLinkId": 21053,
           "lastRerouteId": 0
         },
         "revision": 0,
@@ -3255,8 +3241,7 @@
             "name": "images.image_1",
             "type": "IMAGE",
             "linkIds": [
-              176,
-              21054
+              176
             ],
             "localized_name": "image_1",
             "shape": 7,
@@ -3587,8 +3572,7 @@
                 "type": "VAE",
                 "links": [
                   21,
-                  185,
-                  21055
+                  185
                 ]
               }
             ],
@@ -3971,12 +3955,12 @@
             "widgets_values": [
               "simple",
               12,
-              0.65
+              1
             ],
             "widgets_values_named": {
               "scheduler": "simple",
               "steps": 12,
-              "denoise": 0.65
+              "denoise": 1
             }
           },
           {
@@ -4030,7 +4014,7 @@
           },
           {
             "id": 41,
-            "type": "VAEEncode",
+            "type": "EmptyLatentImage",
             "pos": [
               -830,
               4740
@@ -4046,14 +4030,22 @@
             "mode": 0,
             "inputs": [
               {
-                "name": "pixels",
-                "type": "IMAGE",
-                "link": 21054
+                "localized_name": "width",
+                "name": "width",
+                "type": "INT",
+                "widget": {
+                  "name": "width"
+                },
+                "link": 172
               },
               {
-                "name": "vae",
-                "type": "VAE",
-                "link": 21055
+                "localized_name": "height",
+                "name": "height",
+                "type": "INT",
+                "widget": {
+                  "name": "height"
+                },
+                "link": 174
               }
             ],
             "outputs": [
@@ -4067,7 +4059,19 @@
               }
             ],
             "properties": {
-              "Node name for S&R": "VAEEncode"
+              "cnr_id": "comfy-core",
+              "ver": "0.46.0",
+              "Node name for S&R": "EmptyLatentImage"
+            },
+            "widgets_values": [
+              1024,
+              2048,
+              1
+            ],
+            "widgets_values_named": {
+              "width": 1024,
+              "height": 2048,
+              "batch_size": 1
             },
             "color": "#323",
             "bgcolor": "#535"
@@ -4188,6 +4192,7 @@
                 "name": "INT",
                 "type": "INT",
                 "links": [
+                  172,
                   173
                 ]
               }
@@ -4238,6 +4243,7 @@
                 "name": "INT",
                 "type": "INT",
                 "links": [
+                  174,
                   175
                 ]
               }
@@ -4445,6 +4451,22 @@
             "target_id": 21,
             "target_slot": 0,
             "type": "MODEL"
+          },
+          {
+            "id": 172,
+            "origin_id": 78,
+            "origin_slot": 0,
+            "target_id": 41,
+            "target_slot": 0,
+            "type": "INT"
+          },
+          {
+            "id": 174,
+            "origin_id": 79,
+            "origin_slot": 0,
+            "target_id": 41,
+            "target_slot": 1,
+            "type": "INT"
           },
           {
             "id": 163,
@@ -4701,22 +4723,6 @@
             "target_id": 57,
             "target_slot": 10,
             "type": "STRING"
-          },
-          {
-            "id": 21054,
-            "origin_id": -10,
-            "origin_slot": 0,
-            "target_id": 41,
-            "target_slot": 0,
-            "type": "IMAGE"
-          },
-          {
-            "id": 21055,
-            "origin_id": 14,
-            "origin_slot": 0,
-            "target_id": 41,
-            "target_slot": 1,
-            "type": "VAE"
           }
         ],
         "extra": {}

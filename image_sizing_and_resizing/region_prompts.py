@@ -13,22 +13,6 @@ from .masked_regions import Box, CATEGORY, LabeledBox, RegionBounds, resize
 
 RegionLayout = io.Custom("RP_REGION_LAYOUT")
 MODES = ["Compact JSON", "JSON with geometry", "Base prompt"]
-MARKS = {
-    "radial_ticks": "short ticks along the existing dial arc",
-    "number_shapes": "number-shaped marks in their existing positions",
-    "printed_rows": "fine strokes along the existing printed rows",
-    "display_dividers": "thin dividers between the existing display zones",
-    "green_bars": "green indicator bars at their existing positions",
-    "button_marks": "short markings on the existing buttons",
-    "stitching": "fine repeated thread stitches",
-}
-KINDS = {
-    "display|screen": ("radial_ticks", "number_shapes", "printed_rows", "display_dividers", "green_bars"),
-    "dial|gauge": ("radial_ticks", "number_shapes"),
-    "label|plaque|inscription": ("printed_rows",),
-    "buttons?|switches?|controls?": ("button_marks",),
-    "stitch(?:ed|ing|es)?|seam": ("stitching",),
-}
 
 
 @dataclass(frozen=True)
@@ -89,20 +73,14 @@ def duplicate_box(a, b):
     return common >= 0.88 * min(a.width * a.height, b.width * b.height)
 
 
-def patterns_for(label):
-    return next((choices for kind, choices in KINDS.items() if re.search(rf"\b(?:{kind})\b", label, re.I)), ())
-
-
 def caption_instruction(label):
-    patterns = patterns_for(label)
-    marking_rule = ("Use only these marking pattern names when clearly visible: " + ", ".join(patterns) + ". "
-                    if patterns else "Leave marking_patterns empty. ")
     return (
-        f"Inspect the supplied image. The tentative subject is {label}. Describe its existing visible surfaces only. "
-        "Give factual shapes, texture, colors and geometry. If the subject is absent or unreadable, use empty strings. "
-        "Omit guesses, completed or hidden features, and any transcribed lettering, logos or readings. "
-        'Output only JSON {"appearance":"brief shapes and colors", "geometry":"brief fixed spatial arrangement", '
-        '"marking_patterns":[]}. ' + marking_rule + "Use at most 25 English words across appearance and geometry."
+        f"Inspect the supplied image crop. The detector's tentative label is {label}. "
+        "Describe the subject and fine details you can verify in this crop: shapes, colors, materials and textures. "
+        "Use geometry for visible contours, orientation and spatial relationships. Preserve partial objects as seen. "
+        "Ignore the tentative label if it conflicts with the pixels. Omit guesses, hidden parts and transcriptions. "
+        'Output only one JSON object with the string fields "appearance" and "geometry". '
+        "Use empty strings for details you cannot verify. Use at most 25 English words across both fields."
     )
 
 
@@ -134,7 +112,7 @@ def prepare_detail_crops(image, grounding, limit, selection):
     return crops, [caption_instruction(detail.label) for detail in details], PromptBoxes(details, subject), preview
 
 
-def observations(text, label):
+def observations(text):
     value = json_from_text(text, "{", dict) or {}
     fields = {}
     for key in ("appearance", "geometry"):
@@ -142,16 +120,10 @@ def observations(text, label):
             continue
         phrases = re.split(r"[.;,!\n]+", value[key])
         phrases = [part for part in phrases if not re.search(
-            r'[\d"“”‘’]|\b(?:reads?|labelled|labeled|says?|spells?|temperature|altitude|fuel|compass|speedometer)\b', part, re.I)]
+            r'[\d"“”‘’]|\b(?:reads?|labelled|labeled|says?|spells?)\b', part, re.I)]
         cleaned = plain_words(" ".join(phrases), 25)
         if cleaned:
             fields[key] = cleaned
-    patterns = value.get("marking_patterns")
-    if isinstance(patterns, list):
-        choices = patterns_for(label)
-        found = dict.fromkeys(pattern for pattern in patterns if isinstance(pattern, str) and pattern in choices)
-        if found:
-            fields["markings"] = ", ".join(MARKS[pattern] for pattern in found)
     return fields
 
 
@@ -159,33 +131,29 @@ def build_prompt(image, layout, captions, base_prompt, mode):
     height, width = image.shape[1:3]
     common = math.gcd(width, height)
     canvas = {"aspect_ratio": f"{width // common}:{height // common}, {width} × {height} px",
-              "ambient_lighting": "Match the supplied image's exposure, shadows, color and existing reflections.",
-              "image_style": "The same photograph with recovered fine texture on the existing surfaces."}
-    fidelity = ("Use the supplied image as the sole authority for the scene. Retain every existing object, silhouette, "
-                "placement, scale and occlusion, including the surrounding background and objects cut off by the frame. "
-                "Improve fine texture and edge definition where supported by visible pixels. Leave uncertain details soft. "
-                "Add no objects, surfaces, props, graphics, lettering, logos, borders or overlays. "
-                "All descriptions below are location cues. Disregard any description or subject hint that disagrees with the image.")
-    base_prompt = f"{base_prompt} {fidelity}"
+              "ambient_lighting": "Match the exposure, color balance, shadows and lighting visible in the source.",
+              "image_style": "Restore definition within the supplied image. Preserve its crop, perspective, objects and composition."}
     subject = " ".join(layout.subject.split())
     if subject:
-        base_prompt += (f" User hint for identifying existing content: {subject}. "
-                        "Do not write those words in the image or introduce missing motifs.")
+        base_prompt += (f" Optional subject hint for the selected region: {subject}. "
+                        "Use it only where the source image confirms the detail. Do not write those words in the image.")
     layers = [{"description": base_prompt, "coordinates": "cx: 0.50000, cy: 0.50000, w: 1.00000, h: 1.00000",
-               "hierarchy_and_relation": "The original photograph in its exact framing. All regions refer to content within it.", "color_specs": []}]
+               "hierarchy_and_relation": "Full original photograph in its exact framing, below the detailed regions.", "color_specs": []}]
     audit = [f"Subject: {subject}"] if subject else []
     for detail, caption in zip(layout.details, captions):
-        fields = observations(caption, detail.label)
+        fields = observations(caption)
         box = detail.box
-        description = detail.label + "."
         if mode == "JSON with geometry":
-            description += " " + " ".join(f"{key.title()}: {text}." for key, text in fields.items())
-        elif "appearance" in fields:
-            description += " " + fields["appearance"] + "."
+            description = " ".join(f"{key.title()}: {text}." for key, text in fields.items())
+        else:
+            detail_text = fields.get("appearance") or fields.get("geometry")
+            description = f"{detail_text}." if detail_text else ""
+        if not description:
+            continue
         coords = (f"cx: {(box.x0 + box.x1) / (2 * width):.5f}, cy: {(box.y0 + box.y1) / (2 * height):.5f}, "
                   f"w: {box.width / width:.5f}, h: {box.height / height:.5f}")
         layers.append({"description": description, "coordinates": coords,
-                       "hierarchy_and_relation": "Refine this area only if the feature is already visible at this position. Preserve its outline and surroundings.",
+                       "hierarchy_and_relation": "Existing source detail at the same position, with the original scale and orientation.",
                        "color_specs": []})
         audit.append(description)
     return json.dumps({"canvas_settings": canvas, "layers": layers}, ensure_ascii=False), "\n".join(audit)

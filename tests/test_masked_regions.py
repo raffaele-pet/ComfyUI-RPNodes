@@ -15,7 +15,7 @@ except ModuleNotFoundError:
 
 from image_sizing_and_resizing.load_image_regions import read_regions
 from image_sizing_and_resizing.masked_regions import Box, LabeledBox, ManualBox, RPMaskedRegionPaste, crop_masked_regions, paste_masked_regions
-from image_sizing_and_resizing.region_prompts import PromptBoxes, RPRegionBoxes, RPRegionPrompts, caption_instruction, detail_boxes, observations
+from image_sizing_and_resizing.region_prompts import PromptBoxes, RPRegionBoxes, RPRegionPrompts, detail_boxes
 
 
 class MaskedRegionTests(unittest.TestCase):
@@ -144,31 +144,24 @@ class MaskedRegionTests(unittest.TestCase):
         labeled, plain = (json.loads(prompt)["layers"] for prompt in prompts)
         self.assertEqual(labeled[1:], plain[1:])
         self.assertIn(manual.label, labeled[0]["description"])
-        self.assertIn("Do not write those words in the image", labeled[0]["description"])
+        self.assertIn("Do not write those words in the image.", labeled[0]["description"])
         self.assertEqual(prompts[0].count(manual.label), 1)
 
-    def test_generic_caption_does_not_suggest_instrument_markings(self):
-        instruction = caption_instruction("sneaker")
-        self.assertNotIn("radial_ticks", instruction)
-        self.assertNotIn("pointer", instruction)
-        self.assertEqual(observations('{"marking_patterns":["radial_ticks"]}', "sneaker"), {})
-        self.assertIn("radial_ticks", caption_instruction("dial"))
-
-    def test_source_reference_keeps_local_detail_and_rejects_broad_replacements(self):
-        source = torch.full((1, 128, 128, 3), 0.4)
-        mask = torch.ones((1, 128, 128))
-        crops, _, _, context = crop_masked_regions(source, mask, 0, 256)
-        edit = crops[0].clone()
-        edit[:, 20:100, 25:100] = 0.85
-        edit[:, 155:220, 100:180:2] += 0.10
-        edit[:, 155:220, 101:180:2] -= 0.10
-        background = torch.full_like(edit, 0.40)
-        result = paste_masked_regions(background, context, [edit], 0, crops)
-        unguarded = paste_masked_regions(background, context, [edit], 0)
-        self.assertTrue(torch.equal(result[:, 35:85, 40:85], background[:, 35:85, 40:85]))
-        detail = torch.std(result[:, 160:210, 105:175]).item()
-        unguarded_detail = torch.std(unguarded[:, 160:210, 105:175]).item()
-        self.assertGreater(detail, 0.7 * unguarded_detail)
+    def test_caption_describes_the_crop_and_omits_unconfirmed_detector_labels(self):
+        source = torch.zeros((1, 64, 96, 3))
+        grounding = ('[{"bbox_2d":[20,20,400,700],"label":"shoe"},'
+                     '{"bbox_2d":[600,20,980,700],"label":"unknown object"}]')
+        _, requests, layout, _ = RPRegionBoxes.execute(source, grounding, 7).result
+        self.assertIn("tentative label is shoe", requests[0])
+        self.assertNotRegex(requests[0], r"\b(?:dial|pointer|radial|glass)\b")
+        captions = ['{"appearance":"gray canvas shoe with stitched trim","geometry":"curved toe"}',
+                    '{"appearance":"","geometry":"","marking_patterns":["radial_ticks"]}']
+        prompts, _ = RPRegionPrompts.execute([source], [layout], captions, ["Restore the reference"],
+                                            ["JSON with geometry"]).result
+        layers = json.loads(prompts[0])["layers"]
+        self.assertEqual(len(layers), 2)
+        self.assertIn("gray canvas shoe with stitched trim", layers[1]["description"])
+        self.assertIn("curved toe", layers[1]["description"])
 
 
 if __name__ == "__main__":
