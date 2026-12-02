@@ -15,7 +15,7 @@ except ModuleNotFoundError:
 
 from image_sizing_and_resizing.load_image_regions import read_regions
 from image_sizing_and_resizing.masked_regions import Box, LabeledBox, ManualBox, RPMaskedRegionPaste, crop_masked_regions, paste_masked_regions
-from image_sizing_and_resizing.region_prompts import PromptBoxes, RPRegionBoxes, RPRegionPrompts, RPVisualText, caption_instruction, detail_boxes, observations
+from image_sizing_and_resizing.region_prompts import PromptBoxes, RPRegionBoxes, RPRegionPrompts, caption_instruction, detail_boxes, observations
 
 
 class MaskedRegionTests(unittest.TestCase):
@@ -153,8 +153,6 @@ class MaskedRegionTests(unittest.TestCase):
         self.assertNotIn("pointer", instruction)
         self.assertEqual(observations('{"marking_patterns":["radial_ticks"]}', "sneaker"), {})
         self.assertIn("radial_ticks", caption_instruction("dial"))
-        schema = RPVisualText.define_schema()
-        self.assertFalse(next(item for item in schema.inputs if item.id == "image").optional)
 
     def test_source_reference_keeps_local_detail_and_rejects_broad_replacements(self):
         source = torch.full((1, 128, 128, 3), 0.4)

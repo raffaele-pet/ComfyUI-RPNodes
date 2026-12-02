@@ -6,7 +6,6 @@ from dataclasses import dataclass
 import torch
 
 from comfy_api.latest import io
-from comfy_extras.nodes_textgen import TextGenerateV2
 
 from .dense_grid_align import cv2
 from .masked_regions import Box, CATEGORY, LabeledBox, RegionBounds, resize
@@ -192,24 +191,6 @@ def build_prompt(image, layout, captions, base_prompt, mode):
     return json.dumps({"canvas_settings": canvas, "layers": layers}, ensure_ascii=False), "\n".join(audit)
 
 
-class RPVisualText(TextGenerateV2):
-    @classmethod
-    def define_schema(cls):
-        return io.Schema(
-            node_id="RPVisualText", display_name="RP Visual Text", category=CATEGORY,
-            description="Generate visual observations with a required image input and a literal prompt.",
-            inputs=[io.Clip.Input("clip"), io.Image.Input("image"),
-                    io.String.Input("prompt", multiline=True, dynamic_prompts=False, default=""),
-                    io.Int.Input("max_length", default=460, min=1, max=32768)],
-            outputs=[io.String.Output(display_name="generated_text"), io.String.Output(display_name="thinking")],
-            hidden=[io.Hidden.unique_id],
-        )
-
-    @classmethod
-    def execute(cls, clip, image, prompt, max_length):
-        return super().execute(clip, prompt, max_length, {"sampling_mode": "off"}, images={"image1": image}, mtp="off")
-
-
 class RPRegionBoxes(io.ComfyNode):
     @classmethod
     def define_schema(cls):
@@ -265,5 +246,5 @@ class RPRegionPrompts(io.ComfyNode):
         return io.NodeOutput(prompts, "\n\n".join(audit))
 
 
-NODE_CLASS_MAPPINGS = {"RPVisualText": RPVisualText, "RPRegionBoxes": RPRegionBoxes, "RPRegionPrompts": RPRegionPrompts}
-NODE_DISPLAY_NAME_MAPPINGS = {"RPVisualText": "RP Visual Text", "RPRegionBoxes": "RP Region Boxes", "RPRegionPrompts": "RP Region Prompts"}
+NODE_CLASS_MAPPINGS = {"RPRegionBoxes": RPRegionBoxes, "RPRegionPrompts": RPRegionPrompts}
+NODE_DISPLAY_NAME_MAPPINGS = {"RPRegionBoxes": "RP Region Boxes", "RPRegionPrompts": "RP Region Prompts"}

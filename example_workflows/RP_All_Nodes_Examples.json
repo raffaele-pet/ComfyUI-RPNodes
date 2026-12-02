@@ -1,8 +1,8 @@
 {
   "id": "cddd54c8-2732-44eb-b74e-3490f5748d3e",
   "revision": 2,
-  "last_node_id": 631,
-  "last_link_id": 635,
+  "last_node_id": 630,
+  "last_link_id": 634,
   "nodes": [
     {
       "id": 446,
@@ -3651,9 +3651,7 @@
         {
           "name": "analysis",
           "type": "IMAGE",
-          "links": [
-            635
-          ],
+          "links": [],
           "shape": 6
         },
         {
@@ -4031,58 +4029,8 @@
       "inputs": [],
       "outputs": [],
       "widgets_values": [
-        "ENGLISH\nChoose Mask for painted areas or Boxes for labeled rectangles. The upper row shows crop and paste. The lower row uses sample Qwen data.\n\nITALIANO\nScegli Mask per le aree dipinte o Boxes per i riquadri etichettati. La riga superiore mostra ritaglio e reinserimento. Quella inferiore usa dati Qwen di esempio.\n\nRP Visual Text requires a vision CLIP. See the masked tiled workflow for a complete example."
+        "ENGLISH\nChoose Mask for painted areas or Boxes for labeled rectangles. The upper row shows crop and paste. The lower row uses sample Qwen data.\n\nITALIANO\nScegli Mask per le aree dipinte o Boxes per i riquadri etichettati. La riga superiore mostra ritaglio e reinserimento. Quella inferiore usa dati Qwen di esempio."
       ]
-    },
-    {
-      "id": 631,
-      "type": "RPVisualText",
-      "pos": [
-        7560,
-        9000
-      ],
-      "size": [
-        350,
-        190
-      ],
-      "flags": {},
-      "order": 90,
-      "mode": 2,
-      "properties": {
-        "Node name for S&R": "RPVisualText"
-      },
-      "inputs": [
-        {
-          "name": "clip",
-          "type": "CLIP",
-          "link": null
-        },
-        {
-          "name": "image",
-          "type": "IMAGE",
-          "link": 635
-        }
-      ],
-      "outputs": [
-        {
-          "name": "generated_text",
-          "type": "STRING",
-          "links": []
-        },
-        {
-          "name": "thinking",
-          "type": "STRING",
-          "links": []
-        }
-      ],
-      "widgets_values": [
-        "Inspect this exact photograph crop. Locate only clearly visible existing objects, surfaces or coherent details. Use tight boxes and short literal labels. Exclude guesses, props, hidden areas and duplicate boxes. Return a JSON array. Each item must have the keys bbox_2d and label. bbox_2d has four integers x1,y1,x2,y2 from 0 to 1000. Return [] when no distinct detail is visible.",
-        460
-      ],
-      "widgets_values_named": {
-        "prompt": "Inspect this exact photograph crop. Locate only clearly visible existing objects, surfaces or coherent details. Use tight boxes and short literal labels. Exclude guesses, props, hidden areas and duplicate boxes. Return a JSON array. Each item must have the keys bbox_2d and label. bbox_2d has four integers x1,y1,x2,y2 from 0 to 1000. Return [] when no distinct detail is visible.",
-        "max_length": 460
-      }
     }
   ],
   "links": [
@@ -4613,14 +4561,6 @@
       621,
       2,
       "RP_MANUAL_REGIONS"
-    ],
-    [
-      635,
-      621,
-      1,
-      631,
-      1,
-      "IMAGE"
     ]
   ],
   "groups": [

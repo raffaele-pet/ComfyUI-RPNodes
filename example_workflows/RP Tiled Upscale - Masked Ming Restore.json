@@ -2,7 +2,7 @@
   "id": "30a24773-ae52-4955-a3f1-e093efae5932",
   "revision": 1,
   "last_node_id": 2461,
-  "last_link_id": 4221,
+  "last_link_id": 4223,
   "nodes": [
     {
       "id": 1199,
@@ -1916,7 +1916,7 @@
     },
     {
       "id": 2451,
-      "type": "RPVisualText",
+      "type": "TextGenerate",
       "pos": [
         -100,
         4515
@@ -1930,14 +1930,33 @@
       "mode": 0,
       "inputs": [
         {
-          "name": "clip",
+          "link": 4216,
           "type": "CLIP",
-          "link": 4216
+          "name": "clip"
         },
         {
-          "name": "image",
+          "shape": 7,
+          "link": 4222,
           "type": "IMAGE",
-          "link": 4217
+          "name": "image"
+        },
+        {
+          "shape": 7,
+          "link": null,
+          "type": "IMAGE",
+          "name": "video"
+        },
+        {
+          "shape": 7,
+          "link": null,
+          "type": "AUDIO",
+          "name": "audio"
+        },
+        {
+          "shape": 7,
+          "link": null,
+          "type": "STRING",
+          "name": "system_prompt"
         }
       ],
       "outputs": [
@@ -1955,17 +1974,25 @@
         }
       ],
       "properties": {
-        "Node name for S&R": "RPVisualText"
+        "Node name for S&R": "TextGenerate",
+        "cnr_id": "comfy-core"
       },
       "widgets_values": [
         "Inspect this exact photograph crop. Locate only clearly visible existing objects, surfaces or coherent details. Use tight boxes and short literal labels. Exclude guesses, props, hidden areas and duplicate boxes. Return a JSON array. Each item must have the keys bbox_2d and label. bbox_2d has four integers x1,y1,x2,y2 from 0 to 1000. Return [] when no distinct detail is visible.",
-        460
+        460,
+        "off",
+        false,
+        true,
+        "off"
       ],
       "widgets_values_named": {
         "prompt": "Inspect this exact photograph crop. Locate only clearly visible existing objects, surfaces or coherent details. Use tight boxes and short literal labels. Exclude guesses, props, hidden areas and duplicate boxes. Return a JSON array. Each item must have the keys bbox_2d and label. bbox_2d has four integers x1,y1,x2,y2 from 0 to 1000. Return [] when no distinct detail is visible.",
-        "max_length": 460
-      },
-      "title": "Qwen · Grounding"
+        "max_length": 460,
+        "sampling_mode": "off",
+        "thinking": false,
+        "use_default_template": true,
+        "mtp": "off"
+      }
     },
     {
       "id": 2452,
@@ -2006,7 +2033,7 @@
           "name": "detail_crops",
           "type": "IMAGE",
           "links": [
-            4219
+            4223
           ],
           "shape": 6
         },
@@ -2037,7 +2064,7 @@
     },
     {
       "id": 2453,
-      "type": "RPVisualText",
+      "type": "TextGenerate",
       "pos": [
         300,
         4575
@@ -2051,22 +2078,41 @@
       "mode": 0,
       "inputs": [
         {
-          "name": "clip",
+          "link": 4218,
           "type": "CLIP",
-          "link": 4218
+          "name": "clip"
         },
         {
-          "name": "image",
+          "shape": 7,
+          "link": 4223,
           "type": "IMAGE",
-          "link": 4219
+          "name": "image"
         },
         {
-          "name": "prompt",
+          "shape": 7,
+          "link": null,
+          "type": "IMAGE",
+          "name": "video"
+        },
+        {
+          "shape": 7,
+          "link": null,
+          "type": "AUDIO",
+          "name": "audio"
+        },
+        {
+          "shape": 7,
+          "link": null,
           "type": "STRING",
+          "name": "system_prompt"
+        },
+        {
           "link": 4220,
           "widget": {
             "name": "prompt"
-          }
+          },
+          "type": "STRING",
+          "name": "prompt"
         }
       ],
       "outputs": [
@@ -2084,17 +2130,25 @@
         }
       ],
       "properties": {
-        "Node name for S&R": "RPVisualText"
+        "Node name for S&R": "TextGenerate",
+        "cnr_id": "comfy-core"
       },
       "widgets_values": [
         "",
-        135
+        135,
+        "off",
+        false,
+        true,
+        "off"
       ],
       "widgets_values_named": {
         "prompt": "",
-        "max_length": 135
-      },
-      "title": "Qwen · Detail captions"
+        "max_length": 135,
+        "sampling_mode": "off",
+        "thinking": false,
+        "use_default_template": true,
+        "mtp": "off"
+      }
     },
     {
       "id": 2454,
@@ -2432,7 +2486,7 @@
           "name": "analysis",
           "type": "IMAGE",
           "links": [
-            4217
+            4222
           ],
           "shape": 6
         },
@@ -2531,7 +2585,7 @@
       "inputs": [],
       "outputs": [],
       "widgets_values": [
-        "ENGLISH\nUse Mask or Boxes in RP Load Image Regions. Ming restores from the original crop at 12 steps. RP Visual Text uses the actual crop at both stages. Paste uses that same reference to reduce major changes and blends inside the selection. With an empty selection only the tiled branch runs.\n\nITALIANO\nIn RP Load Image Regions scegli Mask o Boxes. Ming parte dal ritaglio originale e usa 12 step. RP Visual Text vede il ritaglio in entrambe le analisi. Il reinserimento attenua le modifiche marcate rispetto al ritaglio e sfuma all’interno della selezione. Con la selezione vuota si usa solo il ramo tiled."
+        "ENGLISH\nUse Mask or Boxes in RP Load Image Regions. Ming restores from the original crop at 12 steps. The first Generate Text sees the analysis crop and the second sees each detail crop. Paste uses that same reference to reduce major changes and blends inside the selection. With an empty selection only the tiled branch runs.\n\nITALIANO\nIn RP Load Image Regions scegli Mask o Boxes. Ming parte dal ritaglio originale e usa 12 step. Il primo Generate Text vede il ritaglio di analisi e il secondo vede ciascun ritaglio di dettaglio. Il reinserimento attenua le modifiche marcate rispetto al ritaglio e sfuma all’interno della selezione. Con la selezione vuota si usa solo il ramo tiled."
       ]
     },
     {
@@ -3044,14 +3098,6 @@
       "CLIP"
     ],
     [
-      4217,
-      2458,
-      1,
-      2451,
-      1,
-      "IMAGE"
-    ],
-    [
       4218,
       2450,
       0,
@@ -3060,19 +3106,11 @@
       "CLIP"
     ],
     [
-      4219,
-      2452,
-      0,
-      2453,
-      1,
-      "IMAGE"
-    ],
-    [
       4220,
       2452,
       1,
       2453,
-      2,
+      5,
       "STRING"
     ],
     [
@@ -3081,6 +3119,22 @@
       0,
       2459,
       3,
+      "IMAGE"
+    ],
+    [
+      4222,
+      2458,
+      1,
+      2451,
+      1,
+      "IMAGE"
+    ],
+    [
+      4223,
+      2452,
+      0,
+      2453,
+      1,
       "IMAGE"
     ]
   ],

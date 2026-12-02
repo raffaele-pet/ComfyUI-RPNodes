@@ -49,7 +49,7 @@ In **RP Load Image Regions**, use **Mask** to paint or **Boxes** to draw a recta
 
 **RP Region Boxes** and **RP Region Prompts** use Qwen-VL grounding and captions to build Ming's JSON prompt. The optional description guides Ming's interpretation of the existing subject. [Masked tiled upscale](./example_workflows/RP%20Tiled%20Upscale%20-%20Masked%20Ming%20Restore.json) · [Ming guided restore](./example_workflows/RP%20Ming%20Guided%20Restore.json)
 
-**RP Visual Text** requires an image for Qwen-VL. In the masked tiled workflow, Ming starts from the original crop latent, and Paste uses `reference` to attenuate local changes that diverge strongly from the crop.
+In the masked tiled workflow, the native **Generate Text** nodes receive the source crop and the individual detail crops. Ming starts from the original crop latent, and Paste uses `reference` to attenuate large local changes.
 
 ## Workflow utilities
 

@@ -66,10 +66,10 @@ class ExampleWorkflowTests(unittest.TestCase):
         graph = json.loads(path.read_text(encoding="utf-8"))
         nodes = {node["id"]: node for node in graph["nodes"]}
         links = {link[0]: link for link in graph["links"]}
-        for node_id, input_name, source_type in (
-            (2451, "image", "RPMaskedRegionCrop"),
-            (2453, "image", "RPRegionBoxes"),
-            (2459, "reference", "RPMaskedRegionCrop"),
+        for node_id, input_name, source_type, output_name in (
+            (2451, "image", "RPMaskedRegionCrop", "analysis"),
+            (2453, "image", "RPRegionBoxes", "detail_crops"),
+            (2459, "reference", "RPMaskedRegionCrop", "crops"),
         ):
             with self.subTest(node=node_id):
                 node = nodes[node_id]
@@ -78,9 +78,14 @@ class ExampleWorkflowTests(unittest.TestCase):
                 link_id, origin, origin_slot, target, target_slot, dtype = links[port["link"]]
                 self.assertEqual((target, target_slot, dtype), (node_id, slot, "IMAGE"))
                 self.assertEqual(nodes[origin]["type"], source_type)
-                self.assertIn(link_id, nodes[origin]["outputs"][origin_slot]["links"])
+                output = nodes[origin]["outputs"][origin_slot]
+                self.assertEqual(output["name"], output_name)
+                self.assertIn(link_id, output["links"])
                 if input_name == "image":
-                    self.assertEqual(node["type"], "RPVisualText")
+                    self.assertEqual(node["type"], "TextGenerate")
+        grounding_prompt = nodes[2451]["widgets_values"][0]
+        self.assertIn("bbox_2d and label", grounding_prompt)
+        self.assertNotRegex(grounding_prompt, r"[{}]")
 
         ming = next(item for item in graph["definitions"]["subgraphs"] if item["id"] == nodes[2457]["type"])
         internal_nodes = {node["id"]: node for node in ming["nodes"]}
