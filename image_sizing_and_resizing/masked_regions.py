@@ -165,18 +165,35 @@ def painted_alpha(region, grid, x, y, feather):
     return alpha
 
 
-def paste_masked_regions(image, context, edited, feather):
+def source_confidence(reference, edited):
+    height, width = reference.shape[1:3]
+    ratio = min(1.0, 256 / max(height, width))
+    size = (max(1, round(height * ratio)), max(1, round(width * ratio)))
+    ref = F.adaptive_avg_pool2d(reference[..., :3].float().movedim(-1, 1), size)
+    candidate = F.adaptive_avg_pool2d(edited[..., :3].float().movedim(-1, 1), size)
+    # Allow fine detail and moderate tone differences. Large changes at this scale replace scene content.
+    error = (ref - candidate).abs().mean(dim=1, keepdim=True)
+    error = F.avg_pool2d(error, 3, stride=1, padding=1, count_include_pad=False)
+    return ((0.18 - error) / (0.18 - 0.075)).clamp_(0, 1)
+
+
+def paste_masked_regions(image, context, edited, feather, reference=None):
     if not context.regions:
         return image
     patches = [patch[index:index + 1] for patch in edited for index in range(patch.shape[0])]
     if len(patches) != len(context.regions) or image.shape[0] != context.batch_size:
         raise ValueError("RP Masked Region Paste requires one edited crop per region in crop order.")
 
+    references = (None,) * len(patches) if reference is None else [
+        ref[index:index + 1] for ref in reference for index in range(ref.shape[0])
+    ]
+    if len(references) != len(patches):
+        raise ValueError("RP Masked Region Paste requires one source reference per edited crop.")
     result = image.clone()
     out_height, out_width = image.shape[1:3]
     scale_x, scale_y = out_width / context.source_size[0], out_height / context.source_size[1]
     device = image.device
-    for region, patch in zip(context.regions, patches):
+    for region, patch, source in zip(context.regions, patches, references):
         cw, ch = region.content_size
         pw, ph = region.canvas_size
         if tuple(patch.shape[1:3]) != (ph, pw):
@@ -192,7 +209,13 @@ def paste_masked_regions(image, context, edited, feather):
         alpha = (polygon_alpha(x, y, region.corners, scale_x, scale_y, feather)
                  if region.corners else painted_alpha(region, grid, x, y, feather))
 
-        pixels = patch[:, :ch, :cw, :3].to(device=device, dtype=torch.float32).movedim(-1, 1)
+        patch = patch[:, :ch, :cw, :3].to(device=device, dtype=torch.float32)
+        if source is not None:
+            if tuple(source.shape[1:3]) != (ph, pw):
+                raise ValueError("RP Masked Region Paste requires the unedited crop at the same canvas size as the edited crop.")
+            confidence = source_confidence(source[:, :ch, :cw].to(device=device), patch)
+            alpha *= F.grid_sample(confidence, grid, padding_mode="border", align_corners=False)
+        pixels = patch.movedim(-1, 1)
         pixels = F.grid_sample(pixels, grid, mode="bicubic", padding_mode="border", align_corners=False).clamp(0, 1)
         destination = result[region.batch:region.batch + 1, y0:y1, x0:x1, :3]
         destination.copy_(torch.lerp(destination.float(), pixels.movedim(1, -1), alpha.movedim(1, -1)).to(image.dtype))
@@ -229,17 +252,19 @@ class RPMaskedRegionPaste(io.ComfyNode):
             is_input_list=True,
             inputs=[io.Image.Input("image"), RegionContext.Input("box_context"),
                     io.Image.Input("edited", lazy=True),
-                    io.Int.Input("feather", default=8, min=0, max=128, tooltip="Inner feather in output pixels.")],
+                    io.Int.Input("feather", default=8, min=0, max=128, tooltip="Inner feather in output pixels."),
+                    io.Image.Input("reference", optional=True,
+                                   tooltip="Original working crops. Rejects major local changes before blending the edits.")],
             outputs=[io.Image.Output(display_name="image")],
         )
 
     @classmethod
-    def check_lazy_status(cls, image, box_context, edited, feather):
+    def check_lazy_status(cls, image, box_context, edited, feather, reference=None):
         return ["edited"] if box_context[0].regions and (not edited or edited[0] is None) else []
 
     @classmethod
-    def execute(cls, image, box_context, edited, feather):
-        return io.NodeOutput(paste_masked_regions(image[0], box_context[0], edited, feather[0]))
+    def execute(cls, image, box_context, edited, feather, reference=None):
+        return io.NodeOutput(paste_masked_regions(image[0], box_context[0], edited, feather[0], reference))
 
 
 NODE_CLASS_MAPPINGS = {"RPMaskedRegionCrop": RPMaskedRegionCrop, "RPMaskedRegionPaste": RPMaskedRegionPaste}

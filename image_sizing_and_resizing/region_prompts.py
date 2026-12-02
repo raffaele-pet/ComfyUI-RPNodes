@@ -6,6 +6,7 @@ from dataclasses import dataclass
 import torch
 
 from comfy_api.latest import io
+from comfy_extras.nodes_textgen import TextGenerateV2
 
 from .dense_grid_align import cv2
 from .masked_regions import Box, CATEGORY, LabeledBox, RegionBounds, resize
@@ -90,17 +91,19 @@ def duplicate_box(a, b):
 
 
 def patterns_for(label):
-    return next((choices for kind, choices in KINDS.items() if re.search(rf"\b(?:{kind})\b", label, re.I)), tuple(MARKS))
+    return next((choices for kind, choices in KINDS.items() if re.search(rf"\b(?:{kind})\b", label, re.I)), ())
 
 
 def caption_instruction(label):
+    patterns = patterns_for(label)
+    marking_rule = ("Use only these marking pattern names when clearly visible: " + ", ".join(patterns) + ". "
+                    if patterns else "Leave marking_patterns empty. ")
     return (
-        f"Describe only the visible {label} in this crop. Give factual shapes, colors, materials and spatial relationships. "
-        "Describe the direction of a clearly visible pointer and any reflections. Preserve the visible parts of cropped objects. "
-        "Keep inscriptions as visual marks. Return no transcribed labels or readings. "
+        f"Inspect the supplied image. The tentative subject is {label}. Describe its existing visible surfaces only. "
+        "Give factual shapes, texture, colors and geometry. If the subject is absent or unreadable, use empty strings. "
+        "Omit guesses, completed or hidden features, and any transcribed lettering, logos or readings. "
         'Output only JSON {"appearance":"brief shapes and colors", "geometry":"brief fixed spatial arrangement", '
-        '"marking_patterns":[]}. Include only visible marking patterns from '
-        + ", ".join(patterns_for(label)) + ". Use at most 25 English words across appearance and geometry."
+        '"marking_patterns":[]}. ' + marking_rule + "Use at most 25 English words across appearance and geometry."
     )
 
 
@@ -157,15 +160,20 @@ def build_prompt(image, layout, captions, base_prompt, mode):
     height, width = image.shape[1:3]
     common = math.gcd(width, height)
     canvas = {"aspect_ratio": f"{width // common}:{height // common}, {width} × {height} px",
-              "ambient_lighting": "Copy the original exposure, color balance, dark areas and glass reflections across the entire frame.",
-              "image_style": "Photographic restoration at higher optical definition. The source is the exact spatial reference for crop, perspective, object silhouettes, and internal markings."}
+              "ambient_lighting": "Match the supplied image's exposure, shadows, color and existing reflections.",
+              "image_style": "The same photograph with recovered fine texture on the existing surfaces."}
+    fidelity = ("Use the supplied image as the sole authority for the scene. Retain every existing object, silhouette, "
+                "placement, scale and occlusion, including the surrounding background and objects cut off by the frame. "
+                "Improve fine texture and edge definition where supported by visible pixels. Leave uncertain details soft. "
+                "Add no objects, surfaces, props, graphics, lettering, logos, borders or overlays. "
+                "All descriptions below are location cues. Disregard any description or subject hint that disagrees with the image.")
+    base_prompt = f"{base_prompt} {fidelity}"
     subject = " ".join(layout.subject.split())
     if subject:
-        base_prompt += (f" The existing subject in the selected region is {subject}. "
-                        "That description is visual guidance only. Do not write those words in the image. "
-                        "Preserve the original markings and add no lettering, captions, labels or overlays.")
+        base_prompt += (f" User hint for identifying existing content: {subject}. "
+                        "Do not write those words in the image or introduce missing motifs.")
     layers = [{"description": base_prompt, "coordinates": "cx: 0.50000, cy: 0.50000, w: 1.00000, h: 1.00000",
-               "hierarchy_and_relation": "Full original photograph in its exact framing, below the detailed regions.", "color_specs": []}]
+               "hierarchy_and_relation": "The original photograph in its exact framing. All regions refer to content within it.", "color_specs": []}]
     audit = [f"Subject: {subject}"] if subject else []
     for detail, caption in zip(layout.details, captions):
         fields = observations(caption, detail.label)
@@ -178,10 +186,28 @@ def build_prompt(image, layout, captions, base_prompt, mode):
         coords = (f"cx: {(box.x0 + box.x1) / (2 * width):.5f}, cy: {(box.y0 + box.y1) / (2 * height):.5f}, "
                   f"w: {box.width / width:.5f}, h: {box.height / height:.5f}")
         layers.append({"description": description, "coordinates": coords,
-                       "hierarchy_and_relation": "Existing source detail at the same position, with the original scale and orientation.",
+                       "hierarchy_and_relation": "Refine this area only if the feature is already visible at this position. Preserve its outline and surroundings.",
                        "color_specs": []})
         audit.append(description)
     return json.dumps({"canvas_settings": canvas, "layers": layers}, ensure_ascii=False), "\n".join(audit)
+
+
+class RPVisualText(TextGenerateV2):
+    @classmethod
+    def define_schema(cls):
+        return io.Schema(
+            node_id="RPVisualText", display_name="RP Visual Text", category=CATEGORY,
+            description="Generate visual observations with a required image input and a literal prompt.",
+            inputs=[io.Clip.Input("clip"), io.Image.Input("image"),
+                    io.String.Input("prompt", multiline=True, dynamic_prompts=False, default=""),
+                    io.Int.Input("max_length", default=460, min=1, max=32768)],
+            outputs=[io.String.Output(display_name="generated_text"), io.String.Output(display_name="thinking")],
+            hidden=[io.Hidden.unique_id],
+        )
+
+    @classmethod
+    def execute(cls, clip, image, prompt, max_length):
+        return super().execute(clip, prompt, max_length, {"sampling_mode": "off"}, images={"image1": image}, mtp="off")
 
 
 class RPRegionBoxes(io.ComfyNode):
@@ -239,5 +265,5 @@ class RPRegionPrompts(io.ComfyNode):
         return io.NodeOutput(prompts, "\n\n".join(audit))
 
 
-NODE_CLASS_MAPPINGS = {"RPRegionBoxes": RPRegionBoxes, "RPRegionPrompts": RPRegionPrompts}
-NODE_DISPLAY_NAME_MAPPINGS = {"RPRegionBoxes": "RP Region Boxes", "RPRegionPrompts": "RP Region Prompts"}
+NODE_CLASS_MAPPINGS = {"RPVisualText": RPVisualText, "RPRegionBoxes": RPRegionBoxes, "RPRegionPrompts": RPRegionPrompts}
+NODE_DISPLAY_NAME_MAPPINGS = {"RPVisualText": "RP Visual Text", "RPRegionBoxes": "RP Region Boxes", "RPRegionPrompts": "RP Region Prompts"}
