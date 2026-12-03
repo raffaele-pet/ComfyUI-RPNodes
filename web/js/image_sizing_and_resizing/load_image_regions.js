@@ -1,14 +1,14 @@
 import { app } from "/scripts/app.js";
 import { api } from "/scripts/api.js";
 import {
-    bounds, clamp, containsPoint, imageLocation, loadPixels, migrateBoxPorts, moveCorner, moveRegion, readState, rectangle, saveRegions,
+    bounds, clamp, containsPoint, imageLocation, loadPixels, migrateRegionNodes, moveCorner, moveRegion, readState, rectangle, saveRegions,
 } from "./region_geometry.js";
 
 const labels = {
-    en: ["Box Editor", "New box", "Undo", "Redo", "Save", "Cancel", "Maximize window", "Restore window",
-        "Reset zoom", "Image canvas", "Edit label", "Delete box", "Label", "Loading image…", "Could not open the selected image."],
-    it: ["Editor riquadri", "Nuovo riquadro", "Annulla modifica", "Ripristina", "Salva", "Annulla", "Massimizza finestra",
-        "Ripristina finestra", "Reimposta zoom", "Canvas immagine", "Modifica etichetta", "Elimina riquadro", "Etichetta",
+    en: ["Region Editor", "New region", "Undo", "Redo", "Save", "Cancel", "Maximize window", "Restore window",
+        "Reset zoom", "Image canvas", "Edit label", "Delete region", "Label", "Loading image…", "Could not open the selected image."],
+    it: ["Editor regioni", "Nuova regione", "Annulla modifica", "Ripristina", "Salva", "Annulla", "Massimizza finestra",
+        "Ripristina finestra", "Reimposta zoom", "Canvas immagine", "Modifica etichetta", "Elimina regione", "Etichetta",
         "Caricamento immagine…", "Impossibile aprire l’immagine selezionata."],
 };
 
@@ -34,7 +34,7 @@ function control(label, icon, variant, action, text = "") {
 }
 
 function actionWarning(detail) {
-    app.extensionManager.toast.add({severity: "warn", summary: "RP Load Image Regions", detail});
+    app.extensionManager.toast.add({severity: "warn", summary: "RP Load Image & Detail Regions", detail});
 }
 
 function openMaskEditor(node) {
@@ -60,10 +60,10 @@ function ensureStyle() {
     document.head.append(style);
 }
 
-function openBoxEditor(location, entries, onApply) {
+function openRegionEditor(location, entries, onApply) {
     ensureStyle();
     const locale = app.extensionManager.setting?.get?.("Comfy.Locale") || document.documentElement.lang;
-    const [title, newBox, undo, redo, save, cancel, maximize, restore, resetZoom, canvas, editLabel, deleteBox,
+    const [title, newRegion, undo, redo, save, cancel, maximize, restore, resetZoom, canvas, editLabel, deleteRegion,
         labelText, loading, loadError] = labels[locale?.split("-")[0]] || labels.en;
 
     const modal = element("dialog", "rp-image-regions");
@@ -94,10 +94,10 @@ function openBoxEditor(location, entries, onApply) {
     info.append(zoomLabel, dimensions);
     viewport.append(image, overlays, pending, label, info, status);
 
-    const add = control(newBox, "icon-[lucide--plus]", "rp-box-add", () => {
+    const add = control(newRegion, "icon-[lucide--plus]", "rp-box-add", () => {
         if (!drag) setDrawing(!drawing);
         viewport.focus({preventScroll: true});
-    }, newBox);
+    }, newRegion);
     const back = control(undo, "icon-[lucide--undo-2]", "rp-box-arrow", () => restoreHistory(previous, next));
     const forward = control(redo, "icon-[lucide--redo-2]", "rp-box-arrow", () => restoreHistory(next, previous));
     const apply = control(save, "pi pi-check", "rp-box-save", () => {
@@ -233,7 +233,7 @@ function openBoxEditor(location, entries, onApply) {
                 const edit = control(editLabel, active ? "icon-[lucide--pencil]" : "", "rp-box-tag", () => beginLabel(index), text);
                 edit.title = text || editLabel;
                 actions.append(edit);
-                if (active) actions.append(control(deleteBox, "icon-[lucide--trash-2]", "rp-box-delete", () => remove(index)));
+                if (active) actions.append(control(deleteRegion, "icon-[lucide--trash-2]", "rp-box-delete", () => remove(index)));
                 actions.addEventListener("pointerdown", (event) => {
                     if (editing >= 0 && event.button === 0) event.preventDefault();
                 });
@@ -525,25 +525,24 @@ function openBoxEditor(location, entries, onApply) {
 app.registerExtension({
     name: "RPNodes.LoadImageRegions",
     beforeConfigureGraph(workflow) {
-        migrateBoxPorts(workflow);
+        migrateRegionNodes(workflow);
     },
     nodeCreated(node) {
-        const detail = node.comfyClass === "RPDetailRegionLoader";
-        if (!detail && node.comfyClass !== "RPLoadImageRegions") return;
+        if (node.comfyClass !== "RPDetailRegionLoader") return;
         const find = (name) => node.widgets?.find((widget) => widget.name === name);
-        const data = find(detail ? "detail_region_data" : "region_data");
+        const data = find("detail_region_data");
         if (data) {
             data.hidden = true;
             data.computeSize = () => [0, -4];
         }
         let editor;
-        node.addWidget("button", detail ? "Edit detail regions" : "Edit selection", null, () => {
+        node.addWidget("button", "Edit detail regions", null, () => {
             const location = imageLocation(find("image")?.value);
             if (!location) return actionWarning("Choose an image first.");
-            if (find(detail ? "region_tool" : "selection_mode")?.value !== "Boxes") return openMaskEditor(node);
+            if (find("region_tool")?.value === "Mask") return openMaskEditor(node);
             if (editor?.open || !data) return;
             const state = readState(data.value);
-            editor = openBoxEditor(location, state.images[location.key], (regions, width, height) => {
+            editor = openRegionEditor(location, state.images[location.key], (regions, width, height) => {
                 const value = JSON.stringify(saveRegions(readState(data.value), location.key, regions, width, height));
                 if (value === data.value) return;
                 node.graph?.beforeChange?.();

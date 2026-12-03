@@ -3550,7 +3550,7 @@
     },
     {
       "id": 620,
-      "type": "RPLoadImageRegions",
+      "type": "RPDetailRegionLoader",
       "pos": [
         5970,
         8610
@@ -3565,7 +3565,7 @@
       "inputs": [],
       "outputs": [
         {
-          "name": "IMAGE",
+          "name": "source_image",
           "type": "IMAGE",
           "links": [
             621,
@@ -3575,14 +3575,14 @@
           ]
         },
         {
-          "name": "MASK",
+          "name": "painted_mask",
           "type": "MASK",
           "links": [
             622
           ]
         },
         {
-          "name": "manual_boxes",
+          "name": "detail_regions",
           "type": "RP_MANUAL_REGIONS",
           "links": [
             634
@@ -3590,7 +3590,7 @@
         }
       ],
       "properties": {
-        "Node name for S&R": "RPLoadImageRegions"
+        "Node name for S&R": "RPDetailRegionLoader"
       },
       "widgets_values": [
         "quadro.jpg",
@@ -3600,14 +3600,14 @@
       ],
       "widgets_values_named": {
         "image": "quadro.jpg",
-        "selection_mode": "Mask",
-        "region_data": "{\"version\":1,\"images\":{}}",
+        "region_tool": "Mask",
+        "detail_region_data": "{\"version\":1,\"images\":{}}",
         "upload": "image"
       }
     },
     {
       "id": 621,
-      "type": "RPMaskedRegionCrop",
+      "type": "RPDetailRegionCrop",
       "pos": [
         6350,
         8610
@@ -3620,28 +3620,28 @@
       "order": 80,
       "mode": 2,
       "properties": {
-        "Node name for S&R": "RPMaskedRegionCrop"
+        "Node name for S&R": "RPDetailRegionCrop"
       },
       "inputs": [
         {
-          "name": "image",
+          "name": "source_image",
           "type": "IMAGE",
           "link": 621
         },
         {
-          "name": "mask",
+          "name": "painted_mask",
           "type": "MASK",
           "link": 622
         },
         {
-          "name": "manual_boxes",
+          "name": "detail_regions",
           "type": "RP_MANUAL_REGIONS",
           "link": 634
         }
       ],
       "outputs": [
         {
-          "name": "crops",
+          "name": "detail_crops",
           "type": "IMAGE",
           "links": [
             625
@@ -3649,33 +3649,45 @@
           "shape": 6
         },
         {
-          "name": "analysis",
+          "name": "subject_hints",
+          "type": "STRING",
+          "shape": 6,
+          "links": []
+        },
+        {
+          "name": "detail_placement",
+          "type": "RP_MASKED_REGION_CONTEXT",
+          "links": [
+            624
+          ]
+        },
+        {
+          "name": "analysis_images",
           "type": "IMAGE",
           "links": [],
           "shape": 6
         },
         {
-          "name": "selection_boxes",
+          "name": "selection_bounds",
           "type": "RP_REGION_BOUNDS",
           "links": [],
           "shape": 6
-        },
-        {
-          "name": "box_context",
-          "type": "RP_MASKED_REGION_CONTEXT",
-          "links": [
-            624
-          ]
         }
       ],
       "widgets_values": [
+        "Context",
         0.25,
         1024
-      ]
+      ],
+      "widgets_values_named": {
+        "crop_style": "Context",
+        "context_padding": 0.25,
+        "working_side": 1024
+      }
     },
     {
       "id": 622,
-      "type": "RPMaskedRegionPaste",
+      "type": "RPDetailRegionComposite",
       "pos": [
         6750,
         8610
@@ -3688,28 +3700,28 @@
       "order": 81,
       "mode": 2,
       "properties": {
-        "Node name for S&R": "RPMaskedRegionPaste"
+        "Node name for S&R": "RPDetailRegionComposite"
       },
       "inputs": [
         {
-          "name": "image",
+          "name": "merged_image",
           "type": "IMAGE",
           "link": 623
         },
         {
-          "name": "box_context",
+          "name": "detail_placement",
           "type": "RP_MASKED_REGION_CONTEXT",
           "link": 624
         },
         {
-          "name": "edited",
+          "name": "restored_details",
           "type": "IMAGE",
           "link": 625
         }
       ],
       "outputs": [
         {
-          "name": "image",
+          "name": "refined_image",
           "type": "IMAGE",
           "links": [
             626
@@ -3718,7 +3730,10 @@
       ],
       "widgets_values": [
         8
-      ]
+      ],
+      "widgets_values_named": {
+        "edge_feather": 8
+      }
     },
     {
       "id": 623,
@@ -3788,7 +3803,7 @@
     },
     {
       "id": 625,
-      "type": "RPRegionBoxes",
+      "type": "RPRegionDetails",
       "pos": [
         6350,
         9100
@@ -3801,7 +3816,7 @@
       "order": 84,
       "mode": 2,
       "properties": {
-        "Node name for S&R": "RPRegionBoxes"
+        "Node name for S&R": "RPRegionDetails"
       },
       "inputs": [
         {
@@ -3815,7 +3830,7 @@
           "link": 628
         },
         {
-          "name": "selection_boxes",
+          "name": "selection_bounds",
           "type": "RP_REGION_BOUNDS",
           "link": null
         }
@@ -3834,7 +3849,7 @@
           "shape": 6
         },
         {
-          "name": "boxes",
+          "name": "region_layout",
           "type": "RP_REGION_LAYOUT",
           "links": [
             630
@@ -3848,7 +3863,10 @@
       ],
       "widgets_values": [
         7
-      ]
+      ],
+      "widgets_values_named": {
+        "max_regions": 7
+      }
     },
     {
       "id": 626,
@@ -3874,7 +3892,7 @@
           "link": 629
         },
         {
-          "name": "boxes",
+          "name": "region_layout",
           "type": "RP_REGION_LAYOUT",
           "link": 630
         },
@@ -4029,7 +4047,7 @@
       "inputs": [],
       "outputs": [],
       "widgets_values": [
-        "ENGLISH\nChoose Mask for painted areas or Boxes for labeled rectangles. The upper row shows crop and paste. The lower row uses sample Qwen data.\n\nITALIANO\nScegli Mask per le aree dipinte o Boxes per i riquadri etichettati. La riga superiore mostra ritaglio e reinserimento. Quella inferiore usa dati Qwen di esempio."
+        "ENGLISH\nChoose Mask for painted areas or Regions for labeled shapes. The upper row shows crop and paste. The lower row uses sample Qwen data.\n\nITALIANO\nScegli Mask per le aree dipinte o Regions per le forme etichettate. La riga superiore mostra ritaglio e reinserimento. Quella inferiore usa dati Qwen di esempio."
       ]
     }
   ],
@@ -4477,7 +4495,7 @@
     [
       624,
       621,
-      3,
+      2,
       622,
       1,
       "RP_MASKED_REGION_CONTEXT"
@@ -4758,7 +4776,7 @@
     },
     {
       "id": 22,
-      "title": "RP Masked Region Crop & Paste",
+      "title": "RP Detail Regions",
       "bounding": [
         5910,
         8510,

@@ -22,7 +22,7 @@ class Detail:
 
 
 @dataclass(frozen=True)
-class PromptBoxes:
+class RegionDetails:
     details: tuple[Detail, ...]
     subject: str = ""
 
@@ -43,7 +43,7 @@ def plain_words(text, limit):
     return " ".join(re.findall(r"\b[A-Za-z][A-Za-z'\-]*\b", text)[:limit]).strip(" .")
 
 
-def detail_boxes(width, height, grounding, limit, selection):
+def detect_details(width, height, grounding, limit, selection):
     frame = Box(0, 0, width, height)
     area = frame.intersect(selection) if selection is not None else frame
     details = []
@@ -86,12 +86,12 @@ def caption_instruction(label):
 
 def prepare_detail_crops(image, grounding, limit, selection):
     if image.shape[0] != 1:
-        raise ValueError("RP Region Boxes requires one image per grounding result.")
+        raise ValueError("RP Region Details requires one image per grounding result.")
     height, width = image.shape[1:3]
     subject = ""
     if isinstance(selection, LabeledBox):
         subject, selection = selection.label, selection.box
-    details = detail_boxes(width, height, grounding, limit, selection)
+    details = detect_details(width, height, grounding, limit, selection)
     crops = []
     for detail in details:
         box = detail.box
@@ -109,7 +109,7 @@ def prepare_detail_crops(image, grounding, limit, selection):
             corner = round(box.x0 * factor), round(box.y0 * factor)
             cv2.rectangle(pixels, corner, (round(box.x1 * factor) - 1, round(box.y1 * factor) - 1), (0.25, 1, 0.62), 1)
             cv2.putText(pixels, str(index), (corner[0] + 3, corner[1] + 13), cv2.FONT_HERSHEY_SIMPLEX, 0.4, (0.25, 1, 0.62), 1)
-    return crops, [caption_instruction(detail.label) for detail in details], PromptBoxes(details, subject), preview
+    return crops, [caption_instruction(detail.label) for detail in details], RegionDetails(details, subject), preview
 
 
 def observations(text):
@@ -159,23 +159,23 @@ def build_prompt(image, layout, captions, base_prompt, mode):
     return json.dumps({"canvas_settings": canvas, "layers": layers}, ensure_ascii=False), "\n".join(audit)
 
 
-class RPRegionBoxes(io.ComfyNode):
+class RPRegionDetails(io.ComfyNode):
     @classmethod
     def define_schema(cls):
         return io.Schema(
-            node_id="RPRegionBoxes", display_name="RP Region Boxes", category=CATEGORY,
+            node_id="RPRegionDetails", display_name="RP Region Details", category=CATEGORY,
             description="Turn Qwen-VL grounding into detail crops and caption instructions. Optional bounds restrict observations to a selection.",
             inputs=[io.Image.Input("image"), io.String.Input("grounding", force_input=True),
-                    io.Int.Input("max_boxes", default=7, min=1, max=12),
-                    RegionBounds.Input("selection_boxes", optional=True)],
+                    io.Int.Input("max_regions", default=7, min=1, max=12),
+                    RegionBounds.Input("selection_bounds", optional=True)],
             outputs=[io.Image.Output(display_name="detail_crops", is_output_list=True),
                      io.String.Output(display_name="caption_requests", is_output_list=True),
-                     RegionLayout.Output(display_name="boxes"), io.Image.Output(display_name="preview")],
+                     RegionLayout.Output(display_name="region_layout"), io.Image.Output(display_name="preview")],
         )
 
     @classmethod
-    def execute(cls, image, grounding, max_boxes, selection_boxes=None):
-        return io.NodeOutput(*prepare_detail_crops(image, grounding, max_boxes, selection_boxes))
+    def execute(cls, image, grounding, max_regions, selection_bounds=None):
+        return io.NodeOutput(*prepare_detail_crops(image, grounding, max_regions, selection_bounds))
 
 
 class RPRegionPrompts(io.ComfyNode):
@@ -185,27 +185,28 @@ class RPRegionPrompts(io.ComfyNode):
             node_id="RPRegionPrompts", display_name="RP Region Prompts", category=CATEGORY,
             description="Combine each region's observations and optional subject descriptions with a fixed Ming Image JSON prompt, in crop order.",
             is_input_list=True,
-            inputs=[io.Image.Input("images"), RegionLayout.Input("boxes", lazy=True),
+            inputs=[io.Image.Input("images"), RegionLayout.Input("region_layout", lazy=True),
                     io.String.Input("captions", force_input=True, lazy=True), io.String.Input("base_prompt", force_input=True),
                     io.Combo.Input("mode", options=MODES, default=MODES[0])],
             outputs=[io.String.Output(display_name="prompts", is_output_list=True), io.String.Output(display_name="observations")],
         )
 
     @classmethod
-    def check_lazy_status(cls, images, boxes, captions, base_prompt, mode):
+    def check_lazy_status(cls, images, region_layout, captions, base_prompt, mode):
         if mode[0] == "Base prompt":
             return []
-        return [key for key, values in (("boxes", boxes), ("captions", captions)) if not values or values[0] is None]
+        return [key for key, values in (("region_layout", region_layout), ("captions", captions))
+                if not values or values[0] is None]
 
     @classmethod
-    def execute(cls, images, boxes, captions, base_prompt, mode):
+    def execute(cls, images, region_layout, captions, base_prompt, mode):
         if mode[0] == "Base prompt":
             return io.NodeOutput([base_prompt[0]] * len(images), "Base prompt")
-        if len(images) != len(boxes) or sum(len(layout.details) for layout in boxes) != len(captions):
+        if len(images) != len(region_layout) or sum(len(layout.details) for layout in region_layout) != len(captions):
             raise ValueError("RP Region Prompts requires one layout per image and one caption per detail, in crop order.")
         prompts, audit = [], []
         start = 0
-        for index, (image, layout) in enumerate(zip(images, boxes), 1):
+        for index, (image, layout) in enumerate(zip(images, region_layout), 1):
             end = start + len(layout.details)
             prompt, notes = build_prompt(image, layout, captions[start:end], base_prompt[0], mode[0])
             prompts.append(prompt)
@@ -214,5 +215,5 @@ class RPRegionPrompts(io.ComfyNode):
         return io.NodeOutput(prompts, "\n\n".join(audit))
 
 
-NODE_CLASS_MAPPINGS = {"RPRegionBoxes": RPRegionBoxes, "RPRegionPrompts": RPRegionPrompts}
-NODE_DISPLAY_NAME_MAPPINGS = {"RPRegionBoxes": "RP Region Boxes", "RPRegionPrompts": "RP Region Prompts"}
+NODE_CLASS_MAPPINGS = {"RPRegionDetails": RPRegionDetails, "RPRegionPrompts": RPRegionPrompts}
+NODE_DISPLAY_NAME_MAPPINGS = {"RPRegionDetails": "RP Region Details", "RPRegionPrompts": "RP Region Prompts"}

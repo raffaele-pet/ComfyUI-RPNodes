@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { bounds, containsPoint, imageLocation, loadPixels, migrateBoxPorts, moveCorner, moveRegion, readState, rectangle, saveRegions } from "../web/js/image_sizing_and_resizing/region_geometry.js";
+import { bounds, containsPoint, imageLocation, loadPixels, migrateRegionNodes, moveCorner, moveRegion, readState, rectangle, saveRegions } from "../web/js/image_sizing_and_resizing/region_geometry.js";
 
 test("labeled boxes round-trip in pixels and remain attached to their own image", () => {
     const first = imageLocation("instruments\\cockpit.png");
@@ -38,38 +38,40 @@ test("legacy rectangles and single annotations migrate without guessing a label 
     assert.equal(ambiguous.label, "");
 });
 
-test("box port names migrate without changing links, slots or saved labels", () => {
+test("region terminology migrates without changing links, slots or saved labels", () => {
     const savedLabels = '{"version":1,"images":{"input/photo.png":[{"box":[0,0,1,1],"label":"number 45"}]}}';
     const root = {
         links: [[7, 1, 2, 2, 0, "RP_MANUAL_REGIONS"]],
         nodes: [
-            {id: 1, type: "RPLoadImageRegions", outputs: [{name: "IMAGE"}, {name: "MASK"}, {name: "manual_regions", links: [7]}],
-                widgets_values: ["photo.png", "Boxes", savedLabels]},
-            {id: 2, type: "RPMaskedRegionCrop", inputs: [{name: "manual_regions", link: 7}],
-                outputs: [{name: "selection_bounds", localized_name: "selection_bounds"}, {name: "region_context", links: [8]}]},
-            {id: 3, type: "RPMaskedRegionPaste", inputs: [{name: "region_context", link: 8}]},
+            {id: 1, type: "RPDetailRegionLoader",
+                widgets_values: ["photo.png", "Boxes", savedLabels],
+                widgets_values_named: {image: "photo.png", region_tool: "Boxes", detail_region_data: savedLabels}},
         ],
         definitions: {subgraphs: [{nodes: [
-            {type: "RPRegionBoxes", inputs: [{name: "selection_bounds"}], outputs: [{name: "layout", links: [9]}]},
+            {type: "RPRegionBoxes", title: "RP Region Boxes", properties: {"Node name for S&R": "RPRegionBoxes"},
+                inputs: [{name: "selection_boxes"}, {name: "max_boxes", widget: {name: "max_boxes"}}],
+                outputs: [{name: "boxes", localized_name: "boxes", links: [9]}],
+                widgets_values: [7], widgets_values_named: {max_boxes: 7}},
             {type: "RPRegionPrompts", inputs: [{name: "layouts", link: 9}]},
             {type: "RPTileSplit", outputs: [{name: "layout"}]},
         ]}]},
     };
     const migrated = structuredClone(root);
-    migrateBoxPorts(migrated);
-    const [loader, crop, paste] = migrated.nodes;
-    const [boxes, prompts, tileSplit] = migrated.definitions.subgraphs[0].nodes;
-    assert.deepEqual(loader.outputs[2], {name: "manual_boxes", links: [7]});
-    assert.deepEqual(loader.widgets_values, root.nodes[0].widgets_values);
-    assert.deepEqual(crop.inputs[0], {name: "manual_boxes", link: 7});
-    assert.deepEqual(crop.outputs, [{name: "selection_boxes", localized_name: "selection_boxes"}, {name: "box_context", links: [8]}]);
-    assert.deepEqual(paste.inputs[0], {name: "box_context", link: 8});
-    assert.deepEqual(boxes.inputs[0], {name: "selection_boxes"});
-    assert.deepEqual(boxes.outputs[0], {name: "boxes", links: [9]});
-    assert.deepEqual(prompts.inputs[0], {name: "boxes", link: 9});
+    migrateRegionNodes(migrated);
+    const [loader] = migrated.nodes;
+    const [details, prompts, tileSplit] = migrated.definitions.subgraphs[0].nodes;
+    assert.deepEqual(loader.widgets_values, ["photo.png", "Regions", savedLabels]);
+    assert.deepEqual(loader.widgets_values_named, {image: "photo.png", region_tool: "Regions", detail_region_data: savedLabels});
+    assert.equal(details.type, "RPRegionDetails");
+    assert.equal(details.title, "RP Region Details");
+    assert.deepEqual(details.properties, {"Node name for S&R": "RPRegionDetails"});
+    assert.deepEqual(details.inputs, [{name: "selection_bounds"}, {name: "max_regions", widget: {name: "max_regions"}}]);
+    assert.deepEqual(details.outputs[0], {name: "region_layout", localized_name: "region_layout", links: [9]});
+    assert.deepEqual(details.widgets_values_named, {max_regions: 7});
+    assert.deepEqual(prompts.inputs[0], {name: "region_layout", link: 9});
     assert.deepEqual(tileSplit.outputs[0], {name: "layout"});
     assert.deepEqual(migrated.links, root.links);
     const once = structuredClone(migrated);
-    migrateBoxPorts(migrated);
+    migrateRegionNodes(migrated);
     assert.deepEqual(migrated, once);
 });

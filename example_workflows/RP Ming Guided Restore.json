@@ -648,7 +648,7 @@
     },
     {
       "id": 382,
-      "type": "RPRegionBoxes",
+      "type": "RPRegionDetails",
       "pos": [
         750,
         75
@@ -661,7 +661,7 @@
       "order": 12,
       "mode": 0,
       "properties": {
-        "Node name for S&R": "RPRegionBoxes"
+        "Node name for S&R": "RPRegionDetails"
       },
       "inputs": [
         {
@@ -675,7 +675,7 @@
           "link": 21059
         },
         {
-          "name": "selection_boxes",
+          "name": "selection_bounds",
           "type": "RP_REGION_BOUNDS",
           "link": null
         }
@@ -698,7 +698,7 @@
           "shape": 6
         },
         {
-          "name": "boxes",
+          "name": "region_layout",
           "type": "RP_REGION_LAYOUT",
           "links": [
             21064
@@ -714,7 +714,10 @@
       ],
       "widgets_values": [
         7
-      ]
+      ],
+      "widgets_values_named": {
+        "max_regions": 7
+      }
     },
     {
       "id": 384,
@@ -740,7 +743,7 @@
           "link": 21063
         },
         {
-          "name": "boxes",
+          "name": "region_layout",
           "type": "RP_REGION_LAYOUT",
           "link": 21064
         },

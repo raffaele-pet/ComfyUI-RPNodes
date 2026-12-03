@@ -44,20 +44,20 @@
           ]
         }
       ],
-      "title": "Immagine e selezioni di dettaglio",
+      "title": "Immagine e selezioni di dettaglio (RP Load Image & Detail Regions)",
       "properties": {
         "Node name for S&R": "RPDetailRegionLoader",
         "aux_id": "raffaele-pet/ComfyUI-RPNodes"
       },
       "widgets_values": [
         "",
-        "Boxes",
+        "Regions",
         "{\"version\":1,\"images\":{}}",
         "image"
       ],
       "widgets_values_named": {
         "image": "",
-        "region_tool": "Boxes",
+        "region_tool": "Regions",
         "detail_region_data": "{\"version\":1,\"images\":{}}",
         "upload": "image"
       },
@@ -121,7 +121,7 @@
           ]
         }
       ],
-      "title": "Qwen 3.5 - analisi visiva e prompt",
+      "title": "Qwen 3.5 - analisi visiva e prompt (Load CLIP)",
       "properties": {
         "cnr_id": "comfy-core",
         "ver": "0.41.0",
@@ -182,7 +182,7 @@
           ]
         }
       ],
-      "title": "Richiesta di restauro e contesto globale",
+      "title": "Richiesta di restauro e contesto globale (Text (Multiline))",
       "properties": {
         "cnr_id": "comfy-core",
         "ver": "0.42.0",
@@ -232,7 +232,7 @@
           ]
         }
       ],
-      "title": "Regole per la descrizione del tile",
+      "title": "Regole per la descrizione del tile (Text (Multiline))",
       "properties": {
         "cnr_id": "comfy-core",
         "ver": "0.41.0",
@@ -263,16 +263,16 @@
       "mode": 0,
       "inputs": [],
       "outputs": [],
-      "title": "Impostazioni dell'upscale",
+      "title": "Impostazioni dell'upscale (Note)",
       "properties": {
         "Node name for S&R": "Note",
         "cnr_id": "comfy-core"
       },
       "widgets_values": [
-        "Carica l'immagine e fai clic su Edit detail regions. In Boxes traccia una sezione, sposta i quattro angoli e fai doppio clic all'interno per scrivere il soggetto. Ripeti per ogni dettaglio e premi Salva. Il workflow esegue sempre il restauro a tile. Con selezioni salvate, applica anche il restauro locale a 16 MP dopo il merge. Il comparatore include il riferimento Lanczos."
+        "Carica l'immagine e fai clic su Edit detail regions. In Regions traccia una sezione, sposta i quattro angoli e fai doppio clic all'interno per scrivere il soggetto. Ripeti per ogni dettaglio e premi Salva. Il workflow esegue sempre il restauro a tile. Con selezioni salvate, applica anche il restauro locale a 16 MP dopo il merge. Il comparatore include il riferimento Lanczos."
       ],
       "widgets_values_named": {
-        "text": "Carica l'immagine e fai clic su Edit detail regions. In Boxes traccia una sezione, sposta i quattro angoli e fai doppio clic all'interno per scrivere il soggetto. Ripeti per ogni dettaglio e premi Salva. Il workflow esegue sempre il restauro a tile. Con selezioni salvate, applica anche il restauro locale a 16 MP dopo il merge. Il comparatore include il riferimento Lanczos."
+        "text": "Carica l'immagine e fai clic su Edit detail regions. In Regions traccia una sezione, sposta i quattro angoli e fai doppio clic all'interno per scrivere il soggetto. Ripeti per ogni dettaglio e premi Salva. Il workflow esegue sempre il restauro a tile. Con selezioni salvate, applica anche il restauro locale a 16 MP dopo il merge. Il comparatore include il riferimento Lanczos."
       },
       "color": "#223",
       "bgcolor": "#335"
@@ -304,7 +304,8 @@
         "sort": "position"
       },
       "color": "#322",
-      "bgcolor": "#533"
+      "bgcolor": "#533",
+      "title": "Attiva o disattiva i gruppi (RP Groups Muter)"
     },
     {
       "id": 2418,
@@ -377,7 +378,8 @@
         "group_import": true
       },
       "color": "#223",
-      "bgcolor": "#335"
+      "bgcolor": "#335",
+      "title": "Importa un workflow (RP Import Workflow)"
     },
     {
       "id": 2435,
@@ -395,7 +397,7 @@
       "mode": 0,
       "inputs": [],
       "outputs": [],
-      "title": "Contesto e prompt",
+      "title": "Contesto e prompt (Note)",
       "properties": {
         "cnr_id": "comfy-core",
         "Node name for S&R": "Note"
@@ -454,7 +456,7 @@
           ]
         }
       ],
-      "title": "H3 Image model",
+      "title": "H3 Image model (Load Diffusion Model)",
       "properties": {
         "cnr_id": "comfy-core",
         "ver": "0.46.0",
@@ -531,7 +533,7 @@
           ]
         }
       ],
-      "title": "H3 text encoder",
+      "title": "H3 text encoder (Load CLIP)",
       "properties": {
         "cnr_id": "comfy-core",
         "ver": "0.46.0",
@@ -593,7 +595,7 @@
           ]
         }
       ],
-      "title": "H3 VAE",
+      "title": "H3 VAE (Load VAE)",
       "properties": {
         "cnr_id": "comfy-core",
         "ver": "0.46.0",
@@ -708,7 +710,8 @@
         "upscale_method": "lanczos"
       },
       "color": "#223",
-      "bgcolor": "#335"
+      "bgcolor": "#335",
+      "title": "Dividi l’immagine in tile (RP Tile Split)"
     },
     {
       "id": 2458,
@@ -797,7 +800,8 @@
         "megapixels": 16,
         "divisible_by": 32,
         "interpolation_mode": "bicubic"
-      }
+      },
+      "title": "Dimensioni di generazione a 16 MP (Image Resize to Megapixels)"
     },
     {
       "id": 2431,
@@ -989,7 +993,7 @@
           "links": []
         }
       ],
-      "title": "Descrizione dell'immagine intera",
+      "title": "Descrizione dell'immagine intera (Generate Text (DEPRECATED))",
       "properties": {
         "cnr_id": "comfy-core",
         "ver": "0.41.0",
@@ -1058,7 +1062,7 @@
           "links": []
         }
       ],
-      "title": "Griglia, padding e risoluzione finale",
+      "title": "Griglia, padding e risoluzione finale (Preview as Text)",
       "properties": {
         "cnr_id": "comfy-core",
         "ver": "0.42.0",
@@ -1099,7 +1103,7 @@
           "links": []
         }
       ],
-      "title": "Tile originali da 1024 × 1024",
+      "title": "Tile originali da 1024 × 1024 (Preview Image)",
       "properties": {
         "cnr_id": "comfy-core",
         "ver": "0.42.0",
@@ -1140,7 +1144,7 @@
           "links": []
         }
       ],
-      "title": "Immagine ridimensionata da RP Tile Split",
+      "title": "Immagine ridimensionata da RP Tile Split (Preview Image)",
       "properties": {
         "cnr_id": "comfy-core",
         "ver": "0.42.0",
@@ -1204,7 +1208,7 @@
           ]
         }
       ],
-      "title": "Richiesta + descrizione globale",
+      "title": "Richiesta + descrizione globale (Concatenate Text)",
       "properties": {
         "cnr_id": "comfy-core",
         "ver": "0.44.0",
@@ -1253,7 +1257,7 @@
           "links": []
         }
       ],
-      "title": "Anteprima della descrizione globale",
+      "title": "Anteprima della descrizione globale (Preview as Text)",
       "properties": {
         "cnr_id": "comfy-core",
         "ver": "0.44.0",
@@ -1317,7 +1321,7 @@
           ]
         }
       ],
-      "title": "Istruzione finale per il tile",
+      "title": "Istruzione finale per il tile (Concatenate Text)",
       "properties": {
         "cnr_id": "comfy-core",
         "ver": "0.44.0",
@@ -1389,7 +1393,7 @@
           ]
         }
       ],
-      "title": "Istruzione del tile + geometria RP",
+      "title": "Istruzione del tile + geometria RP (Concatenate Text)",
       "properties": {
         "cnr_id": "comfy-core",
         "ver": "0.47.0",
@@ -1594,7 +1598,7 @@
           "links": []
         }
       ],
-      "title": "Descrizione e istruzioni per il singolo tile",
+      "title": "Descrizione e istruzioni per il singolo tile (Generate Text (DEPRECATED))",
       "properties": {
         "cnr_id": "comfy-core",
         "ver": "0.41.0",
@@ -1687,7 +1691,7 @@
           ]
         }
       ],
-      "title": "Prompt H3 - istruzioni e descrizione del tile",
+      "title": "Prompt H3 - istruzioni e descrizione del tile (Concatenate Text)",
       "properties": {
         "cnr_id": "comfy-core",
         "ver": "0.47.0",
@@ -1734,7 +1738,7 @@
           "links": []
         }
       ],
-      "title": "Anteprima dei prompt inviati a H3",
+      "title": "Anteprima dei prompt inviati a H3 (Preview as Text)",
       "properties": {
         "cnr_id": "comfy-core",
         "ver": "0.41.0",
@@ -1840,7 +1844,7 @@
           ]
         }
       ],
-      "title": "MiniMax H3 - edit e riferimento dello stesso tile",
+      "title": "MiniMax H3 - edit e riferimento dello stesso tile (MiniMax H3 Image Conditioning)",
       "properties": {
         "cnr_id": "comfy-core",
         "ver": "0.46.0",
@@ -1975,7 +1979,7 @@
           ]
         }
       ],
-      "title": "H3 Realism KSampler - Spectral 6",
+      "title": "H3 Realism KSampler - Spectral 6 (H3 Realism KSampler)",
       "properties": {
         "aux_id": "igorls/comfyui-h3-sampler",
         "ver": "b50253713a8ae0936f88083c59cb3cdaadf752b4",
@@ -2043,7 +2047,7 @@
           ]
         }
       ],
-      "title": "Decodifica tile H3",
+      "title": "Decodifica tile H3 (VAE Decode)",
       "properties": {
         "cnr_id": "comfy-core",
         "ver": "0.8.2",
@@ -2129,7 +2133,7 @@
           ]
         }
       ],
-      "title": "Tile a 1024 × 1024 per RP Merge",
+      "title": "Tile a 1024 × 1024 per RP Merge (Upscale Image)",
       "properties": {
         "cnr_id": "comfy-core",
         "ver": "0.47.0",
@@ -2348,7 +2352,8 @@
         "minimum_match": 0.55
       },
       "color": "#223",
-      "bgcolor": "#335"
+      "bgcolor": "#335",
+      "title": "Riallinea e ricomponi i tile (RP Tile Merge)"
     },
     {
       "id": 2409,
@@ -2380,7 +2385,7 @@
           "links": []
         }
       ],
-      "title": "Tile H3 a 1024 × 1024 prima dell'allineamento",
+      "title": "Tile H3 a 1024 × 1024 prima dell'allineamento (Preview Image)",
       "properties": {
         "cnr_id": "comfy-core",
         "ver": "0.44.0",
@@ -2394,14 +2399,14 @@
     {
       "id": 2462,
       "type": "RPDetailRegionCrop",
-      "title": "Ritagli quadrati delle sezioni",
+      "title": "Ritagli quadrati delle sezioni (RP Detail Region Crop)",
       "pos": [
         0,
         2040
       ],
       "size": [
         385,
-        145
+        195
       ],
       "flags": {},
       "mode": 0,
@@ -2448,6 +2453,18 @@
           "links": [
             4253
           ]
+        },
+        {
+          "name": "analysis_images",
+          "type": "IMAGE",
+          "shape": 6,
+          "links": []
+        },
+        {
+          "name": "selection_bounds",
+          "type": "RP_REGION_BOUNDS",
+          "shape": 6,
+          "links": []
         }
       ],
       "properties": {
@@ -2456,8 +2473,16 @@
       },
       "color": "#223",
       "bgcolor": "#335",
-      "widgets_values_named": {},
-      "widgets_values": [],
+      "widgets_values_named": {
+        "crop_style": "Square",
+        "context_padding": 0.25,
+        "working_side": 1024
+      },
+      "widgets_values": [
+        "Square",
+        0.25,
+        1024
+      ],
       "order": 30
     },
     {
@@ -2513,7 +2538,7 @@
           ]
         }
       ],
-      "title": "Contesto globale + etichetta della sezione",
+      "title": "Contesto globale + etichetta della sezione (Concatenate Text)",
       "properties": {
         "cnr_id": "comfy-core",
         "ver": "0.44.0",
@@ -2567,7 +2592,7 @@
           ]
         }
       ],
-      "title": "Regole per il restauro del dettaglio",
+      "title": "Regole per il restauro del dettaglio (Text (Multiline))",
       "properties": {
         "cnr_id": "comfy-core",
         "ver": "0.41.0",
@@ -2770,7 +2795,7 @@
           "links": []
         }
       ],
-      "title": "Prompt visivo per il ritaglio",
+      "title": "Prompt visivo per il ritaglio (Generate Text (DEPRECATED))",
       "properties": {
         "cnr_id": "comfy-core",
         "ver": "0.41.0",
@@ -2862,7 +2887,7 @@
           ]
         }
       ],
-      "title": "Prompt H3 + riferimenti della sezione",
+      "title": "Prompt H3 + riferimenti della sezione (Concatenate Text)",
       "properties": {
         "cnr_id": "comfy-core",
         "ver": "0.47.0",
@@ -2967,7 +2992,7 @@
         "divisible_by": 32,
         "interpolation_mode": "bicubic"
       },
-      "title": "Image Resize to Megapixels - dettaglio a 16 MP"
+      "title": "Image Resize to Megapixels - dettaglio a 16 MP (Image Resize to Megapixels)"
     },
     {
       "id": 2468,
@@ -3064,7 +3089,7 @@
           ]
         }
       ],
-      "title": "H3 - dettaglio e doppio riferimento",
+      "title": "H3 - dettaglio e doppio riferimento (MiniMax H3 Image Conditioning)",
       "properties": {
         "cnr_id": "comfy-core",
         "ver": "0.46.0",
@@ -3199,7 +3224,7 @@
           ]
         }
       ],
-      "title": "H3 Realism KSampler - dettaglio",
+      "title": "H3 Realism KSampler - dettaglio (H3 Realism KSampler)",
       "properties": {
         "aux_id": "igorls/comfyui-h3-sampler",
         "ver": "b50253713a8ae0936f88083c59cb3cdaadf752b4",
@@ -3267,7 +3292,7 @@
           ]
         }
       ],
-      "title": "Decodifica del dettaglio a 16 MP",
+      "title": "Decodifica del dettaglio a 16 MP (VAE Decode)",
       "properties": {
         "cnr_id": "comfy-core",
         "ver": "0.8.2",
@@ -3287,7 +3312,7 @@
     {
       "id": 2471,
       "type": "RPDetailRegionComposite",
-      "title": "Inserisci le sezioni dopo RP Tile Merge",
+      "title": "Inserisci le sezioni dopo RP Tile Merge (RP Detail Region Composite)",
       "pos": [
         3260,
         100
@@ -3419,7 +3444,8 @@
         "file": "notify.mp3"
       },
       "color": "#2a363b",
-      "bgcolor": "#3f5159"
+      "bgcolor": "#3f5159",
+      "title": "Avviso al termine (PlaySound 🐍)"
     },
     {
       "id": 2279,
@@ -3477,7 +3503,7 @@
           "links": []
         }
       ],
-      "title": "Risultato finale / riferimento Lanczos",
+      "title": "Risultato finale / riferimento Lanczos (RP Image Comparer)",
       "properties": {
         "aux_id": "raffaele-pet/ComfyUI-RPNodes",
         "ver": "2ab4ef885d0f0021c15928d6a37cb40748a5f81b",
@@ -3533,7 +3559,7 @@
           "links": []
         }
       ],
-      "title": "Aligned Tiles Before Merge",
+      "title": "Aligned Tiles Before Merge (Preview Image)",
       "properties": {
         "cnr_id": "comfy-core",
         "ver": "0.44.0",
@@ -3574,7 +3600,7 @@
           "links": []
         }
       ],
-      "title": "Per-tile Deformation Grids",
+      "title": "Per-tile Deformation Grids (Preview Image)",
       "properties": {
         "cnr_id": "comfy-core",
         "ver": "0.44.0",
@@ -3615,7 +3641,7 @@
           "links": []
         }
       ],
-      "title": "Tile Corrections",
+      "title": "Tile Corrections (Preview Mask)",
       "properties": {
         "cnr_id": "comfy-core",
         "ver": "0.44.0",
@@ -3656,7 +3682,7 @@
           "links": []
         }
       ],
-      "title": "Selected Seams",
+      "title": "Selected Seams (Preview Mask)",
       "properties": {
         "cnr_id": "comfy-core",
         "ver": "0.44.0",
@@ -3697,7 +3723,7 @@
           "links": []
         }
       ],
-      "title": "RP Tile Merge Report",
+      "title": "RP Tile Merge Report (Preview as Text)",
       "properties": {
         "cnr_id": "comfy-core",
         "ver": "0.44.0",

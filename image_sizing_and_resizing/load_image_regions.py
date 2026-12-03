@@ -44,31 +44,31 @@ def read_regions(data, image, width, height):
     try:
         state = json.loads(data)
     except json.JSONDecodeError as error:
-        raise ValueError("Invalid RP Load Image Regions data.") from error
+        raise ValueError("Invalid detail region data.") from error
     if not isinstance(state, dict) or state.get("version") != 1 or not isinstance(state.get("images"), dict):
-        raise ValueError("Invalid RP Load Image Regions data.")
+        raise ValueError("Invalid detail region data.")
     regions = state["images"].get(image_key(image), [])
     if not isinstance(regions, list):
-        raise ValueError("Invalid bounding box list for the selected image.")
+        raise ValueError("Invalid region list for the selected image.")
     output = []
     for entry in regions:
         if not isinstance(entry, dict):
-            raise ValueError("Invalid bounding box entry.")
+            raise ValueError("Invalid region entry.")
         points = entry.get("points")
         if points is None:
             coords = entry.get("box")
             if not isinstance(coords, list) or len(coords) != 4 or not all(map(is_unit_coordinate, coords)):
-                raise ValueError("A box needs four normalized pairs of coordinates.")
+                raise ValueError("A region needs four normalized pairs of coordinates.")
             x0, y0, x1, y1 = coords
             if x1 <= x0 or y1 <= y0:
-                raise ValueError("A box is empty at the selected image's resolution.")
+                raise ValueError("A region is empty at the selected image's resolution.")
             points = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]
         if (not isinstance(points, list) or len(points) != 4 or
                 not all(isinstance(point, list) and len(point) == 2 and all(map(is_unit_coordinate, point)) for point in points)):
-            raise ValueError("A box needs four normalized pairs of coordinates.")
+            raise ValueError("A region needs four normalized pairs of coordinates.")
         corners = tuple((round(x * width, 9), round(y * height, 9)) for x, y in points)
         if not valid_quad(corners):
-            raise ValueError("A box needs four distinct corners and edges that do not cross.")
+            raise ValueError("A region needs four distinct corners and edges that do not cross.")
         output.append(ManualBox(corners, read_label(entry)))
     return tuple(output)
 
@@ -81,32 +81,6 @@ def load_selected_regions(image, selection_mode, region_data):
     return io.NodeOutput(pixels, torch.zeros_like(mask), read_regions(region_data, image, width, height))
 
 
-class RPLoadImageRegions(io.ComfyNode):
-    @classmethod
-    def define_schema(cls):
-        return io.Schema(
-            node_id="RPLoadImageRegions", display_name="RP Load Image Regions", category=CATEGORY,
-            description="Load an image and use the native Mask Editor or draw quadrilaterals with an optional subject description.",
-            inputs=[io.Combo.Input("image", options=LoadImage.INPUT_TYPES()["required"]["image"][0], upload=io.UploadType.image),
-                    io.Combo.Input("selection_mode", options=["Mask", "Boxes"], default="Mask"),
-                    io.String.Input("region_data", default='{"version":1,"images":{}}', dynamic_prompts=False,
-                                    socketless=True, advanced=True)],
-            outputs=[io.Image.Output(), io.Mask.Output(), ManualRegions.Output(display_name="manual_boxes")],
-        )
-
-    @classmethod
-    def validate_inputs(cls, image):
-        return LoadImage.VALIDATE_INPUTS(image)
-
-    @classmethod
-    def fingerprint_inputs(cls, image):
-        return LoadImage.IS_CHANGED(image)
-
-    @classmethod
-    def execute(cls, image, selection_mode, region_data):
-        return load_selected_regions(image, selection_mode, region_data)
-
-
 class RPDetailRegionLoader(io.ComfyNode):
     @classmethod
     def define_schema(cls):
@@ -115,7 +89,7 @@ class RPDetailRegionLoader(io.ComfyNode):
             description="Load the source and draw labeled detail regions to restore after tiled upscaling.",
             inputs=[io.Combo.Input("image", display_name="source_image",
                                    options=LoadImage.INPUT_TYPES()["required"]["image"][0], upload=io.UploadType.image),
-                    io.Combo.Input("region_tool", options=["Boxes", "Mask"], default="Boxes"),
+                    io.Combo.Input("region_tool", options=["Regions", "Mask"], default="Regions"),
                     io.String.Input("detail_region_data", default='{"version":1,"images":{}}',
                                     dynamic_prompts=False, socketless=True, advanced=True)],
             outputs=[io.Image.Output(display_name="source_image"), io.Mask.Output(display_name="painted_mask"),
@@ -135,9 +109,5 @@ class RPDetailRegionLoader(io.ComfyNode):
         return load_selected_regions(image, region_tool, detail_region_data)
 
 
-NODE_CLASS_MAPPINGS = {
-    "RPLoadImageRegions": RPLoadImageRegions, "RPDetailRegionLoader": RPDetailRegionLoader,
-}
-NODE_DISPLAY_NAME_MAPPINGS = {
-    "RPLoadImageRegions": "RP Load Image Regions", "RPDetailRegionLoader": "RP Load Image & Detail Regions",
-}
+NODE_CLASS_MAPPINGS = {"RPDetailRegionLoader": RPDetailRegionLoader}
+NODE_DISPLAY_NAME_MAPPINGS = {"RPDetailRegionLoader": "RP Load Image & Detail Regions"}

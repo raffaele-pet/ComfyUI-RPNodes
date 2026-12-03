@@ -14,8 +14,11 @@ except ModuleNotFoundError:
     raise unittest.SkipTest("Masked region tests require the ComfyUI Python environment")
 
 from image_sizing_and_resizing.load_image_regions import read_regions
-from image_sizing_and_resizing.masked_regions import Box, LabeledBox, ManualBox, RPMaskedRegionPaste, crop_masked_regions, paste_masked_regions
-from image_sizing_and_resizing.region_prompts import PromptBoxes, RPRegionBoxes, RPRegionPrompts, detail_boxes
+from image_sizing_and_resizing.masked_regions import (
+    Box, LabeledBox, ManualBox, RPDetailRegionComposite, RPDetailRegionCrop,
+    crop_masked_regions, paste_masked_regions,
+)
+from image_sizing_and_resizing.region_prompts import RegionDetails, RPRegionDetails, RPRegionPrompts, detect_details
 
 
 class MaskedRegionTests(unittest.TestCase):
@@ -58,7 +61,7 @@ class MaskedRegionTests(unittest.TestCase):
         source = torch.rand((1, 11, 18, 3))
         crops, analysis, bounds, context = crop_masked_regions(source, torch.zeros((1, 64, 64)), 0.25, 256)
         self.assertEqual((crops, analysis, bounds), ([], [], []))
-        self.assertEqual(RPMaskedRegionPaste.check_lazy_status([source], [context], [None], [8]), [])
+        self.assertEqual(RPDetailRegionComposite.check_lazy_status([source], [context], [None], [8]), [])
         self.assertIs(paste_masked_regions(source, context, [None], 8), source)
 
     def test_regions_keep_batch_indices(self):
@@ -76,13 +79,13 @@ class MaskedRegionTests(unittest.TestCase):
     def test_prompt_groups_and_bounds(self):
         selection = Box(24, 16, 72, 48)
         grounding = '[{"bbox_2d":[100,150,510,550],"label":"dial"},{"bbox_2d":[420,250,890,790],"label":"lever"}]'
-        first = detail_boxes(96, 64, grounding, 7, selection)
+        first = detect_details(96, 64, grounding, 7, selection)
         self.assertEqual(first[0].box, Box(24, 16, 49, 35))
         self.assertEqual(first[1].box, Box(40, 16, 72, 48))
-        second = detail_boxes(112, 90, '[]', 7, Box(9, 10, 19, 20))
+        second = detect_details(112, 90, '[]', 7, Box(9, 10, 19, 20))
         images = [torch.zeros((1, 64, 96, 3)), torch.zeros((1, 90, 112, 3))]
         captions = [json.dumps({"appearance": text}) for text in ["brass dial", "black lever", "blue seam"]]
-        prompts, audit = RPRegionPrompts.execute(images, [PromptBoxes(first), PromptBoxes(second)], captions,
+        prompts, audit = RPRegionPrompts.execute(images, [RegionDetails(first), RegionDetails(second)], captions,
                                                 ["Restore the reference"], ["Compact JSON"]).result
         self.assertIn("brass dial", prompts[0])
         self.assertIn("black lever", prompts[0])
@@ -133,8 +136,8 @@ class MaskedRegionTests(unittest.TestCase):
         grounding = '[{"bbox_2d":[260,300,480,500],"label":"dial"},{"bbox_2d":[500,400,700,600],"label":"lever"}]'
         selection = Box(24, 16, 72, 48)
         manual = LabeledBox(selection, 'pannello «é»')
-        crops, requests, layout, _ = RPRegionBoxes.execute(source, grounding, 7, manual).result
-        _, plain_requests, plain_layout, _ = RPRegionBoxes.execute(source, grounding, 7, selection).result
+        crops, requests, layout, _ = RPRegionDetails.execute(source, grounding, 7, manual).result
+        _, plain_requests, plain_layout, _ = RPRegionDetails.execute(source, grounding, 7, selection).result
         self.assertEqual(len(crops), 2)
         self.assertEqual(requests, plain_requests)
         self.assertEqual(layout.details, plain_layout.details)
@@ -151,7 +154,7 @@ class MaskedRegionTests(unittest.TestCase):
         source = torch.zeros((1, 64, 96, 3))
         grounding = ('[{"bbox_2d":[20,20,400,700],"label":"shoe"},'
                      '{"bbox_2d":[600,20,980,700],"label":"unknown object"}]')
-        _, requests, layout, _ = RPRegionBoxes.execute(source, grounding, 7).result
+        _, requests, layout, _ = RPRegionDetails.execute(source, grounding, 7).result
         self.assertIn("tentative label is shoe", requests[0])
         self.assertNotRegex(requests[0], r"\b(?:dial|pointer|radial|glass)\b")
         captions = ['{"appearance":"gray canvas shoe with stitched trim","geometry":"curved toe"}',
@@ -162,6 +165,30 @@ class MaskedRegionTests(unittest.TestCase):
         self.assertEqual(len(layers), 2)
         self.assertIn("gray canvas shoe with stitched trim", layers[1]["description"])
         self.assertIn("curved toe", layers[1]["description"])
+
+    def test_detail_crop_supports_square_and_context_workflows(self):
+        source = torch.rand((1, 16, 32, 3))
+        mask = torch.zeros((1, 16, 32))
+        selected = ManualBox(((3, 5), (21, 4), (19, 10), (4, 10)), "shoe")
+
+        crops, labels, placement, analysis, bounds = RPDetailRegionCrop.execute(source, mask, (selected,)).result
+        self.assertEqual(crops[0].shape, (1, 1024, 1024, 3))
+        self.assertIs(analysis[0], crops[0])
+        self.assertEqual(labels, ["shoe"])
+        self.assertEqual(bounds[0].label, selected.label)
+        self.assertEqual(RPDetailRegionComposite.check_lazy_status([source], [placement], [None], [8]),
+                         ["restored_details"])
+
+        crops, labels, placement, analysis, bounds = RPDetailRegionCrop.execute(
+            source, mask, (selected,), crop_style="Context", working_side=256,
+        ).result
+        expected_crops, expected_analysis, expected_bounds, _ = crop_masked_regions(
+            source, mask, 0.25, 256, (selected,),
+        )
+        torch.testing.assert_close(crops[0], expected_crops[0])
+        torch.testing.assert_close(analysis[0], expected_analysis[0])
+        self.assertEqual(bounds, expected_bounds)
+        self.assertEqual(labels, ["shoe"])
 
 
 if __name__ == "__main__":

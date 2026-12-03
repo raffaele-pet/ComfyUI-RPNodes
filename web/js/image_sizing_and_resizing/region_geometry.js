@@ -92,15 +92,27 @@ export function moveCorner(region, corner, point) {
 }
 
 const portNames = {
-    RPLoadImageRegions: {outputs: {manual_regions: "manual_boxes"}},
-    RPMaskedRegionCrop: {inputs: {manual_regions: "manual_boxes"}, outputs: {selection_bounds: "selection_boxes", region_context: "box_context"}},
-    RPMaskedRegionPaste: {inputs: {region_context: "box_context"}},
-    RPRegionBoxes: {inputs: {selection_bounds: "selection_boxes"}, outputs: {layout: "boxes"}},
-    RPRegionPrompts: {inputs: {layouts: "boxes"}},
+    RPRegionDetails: {
+        inputs: {max_boxes: "max_regions", selection_boxes: "selection_bounds"},
+        outputs: {layout: "region_layout", boxes: "region_layout"},
+    },
+    RPRegionPrompts: {inputs: {layouts: "region_layout", boxes: "region_layout"}},
 };
 
-export function migrateBoxPorts(workflow) {
+export function migrateRegionNodes(workflow) {
     for (const node of workflow.nodes ?? []) {
+        const values = node.widgets_values_named;
+        if (node.type === "RPDetailRegionLoader") {
+            if (node.widgets_values?.[1] === "Boxes") node.widgets_values[1] = "Regions";
+            if (values?.region_tool === "Boxes") values.region_tool = "Regions";
+        }
+        if (node.type === "RPRegionBoxes") {
+            node.type = "RPRegionDetails";
+            if (node.properties?.["Node name for S&R"] === "RPRegionBoxes") {
+                node.properties["Node name for S&R"] = node.type;
+            }
+            if (node.title === "RP Region Boxes") node.title = "RP Region Details";
+        }
         const sides = portNames[node.type];
         if (!sides) continue;
         for (const [side, names] of Object.entries(sides)) {
@@ -109,9 +121,14 @@ export function migrateBoxPorts(workflow) {
                 const name = names[port.name];
                 if (port.localized_name === port.name) port.localized_name = name;
                 if (port.label === port.name) port.label = name;
+                if (port.widget?.name === port.name) port.widget.name = name;
                 port.name = name;
             }
         }
+        if (node.type === "RPRegionDetails" && values && Object.hasOwn(values, "max_boxes")) {
+            values.max_regions ??= values.max_boxes;
+            delete values.max_boxes;
+        }
     }
-    for (const graph of workflow.definitions?.subgraphs ?? []) migrateBoxPorts(graph);
+    for (const graph of workflow.definitions?.subgraphs ?? []) migrateRegionNodes(graph);
 }

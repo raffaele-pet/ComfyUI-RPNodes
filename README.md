@@ -45,17 +45,7 @@ Split fits the image to an overlapping grid of 1024 × 1024 tiles. Send `tiles` 
 
 ### RP Detail Regions
 
-In **RP Load Image & Detail Regions**, choose **Boxes** and click **Edit detail regions**. Draw a rectangle, move its four corners, and double-click inside it to add an optional subject hint. Save one or more selections. **Mask** also supports painted selections.
-
-**RP Detail Region Crop** outputs one tight square per region and sends the subject hint on a separate text socket. The H3 example uses the square in both picture slots and generates each edit at 16 MP. **RP Detail Region Composite** blends each edit inward from the original selection on top of the merged tiles. Later selections take precedence where they overlap. With an empty selection, the example runs the base tiled workflow.
-
-[H3 tiled upscale with detail regions](./example_workflows/RP%20Tiled%20Upscale%20-%20H3%20Image%20Realism%20%2B%20Detail%20Regions.json)
-
-### RP Masked Region Crop & Paste
-
-In **RP Load Image Regions**, use **Mask** to paint or **Boxes** to draw a rectangle and move its four corners independently. Double-click inside a shape to give it one optional subject description. Crop produces one image per selection, and Paste blends the edit inward from the exact shape. An empty selection runs the regular tiled workflow.
-
-**RP Region Boxes** and **RP Region Prompts** use Qwen-VL grounding and captions to build Ming's JSON prompt. The optional description guides Ming's interpretation of the existing subject. [Masked tiled upscale](./example_workflows/RP%20Tiled%20Upscale%20-%20Masked%20Ming%20Restore.json) · [Ming guided restore](./example_workflows/RP%20Ming%20Guided%20Restore.json)
+**RP Load Image & Detail Regions**, **RP Detail Region Crop**, **RP Detail Region Composite**, **RP Region Details**, and **RP Region Prompts** were built for detail-region restoration. They cover labeled selections, cropping, feathered compositing, and regional prompting. [H3 detail-region workflow](./example_workflows/RP%20Tiled%20Upscale%20-%20H3%20Image%20Realism%20%2B%20Detail%20Regions.json) · [Ming detail-region workflow](./example_workflows/RP%20Tiled%20Upscale%20-%20Masked%20Ming%20Restore.json)
 
 ## Workflow utilities
 

@@ -81,9 +81,9 @@ def painted_regions(mask, batch, width, height):
     if not torch.any(mask > 0):
         return
     if cv2 is None:
-        raise RuntimeError("RP Masked Region Crop requires OpenCV.")
+        raise RuntimeError("RP Detail Region Crop requires OpenCV for painted regions.")
     if mask.ndim != 3 or mask.shape[0] not in (1, batch):
-        raise ValueError("RP Masked Region Crop requires one mask or one mask per image.")
+        raise ValueError("RP Detail Region Crop requires one mask or one mask per image.")
     if tuple(mask.shape[1:]) != (height, width):
         mask = F.interpolate(mask[:, None].float(), size=(height, width), mode="nearest-exact")[:, 0]
     mask = mask.detach().to(device="cpu", dtype=torch.float32).clamp(0, 1).numpy()
@@ -105,6 +105,14 @@ def region_selections(mask, batch, width, height, manual_boxes):
     return painted_regions(mask, batch, width, height)
 
 
+def bounds_in_crop(box, crop, content_size):
+    cw, ch = content_size
+    return Box(math.floor((box.x0 - crop.x0) * cw / crop.width),
+               math.floor((box.y0 - crop.y0) * ch / crop.height),
+               math.ceil((box.x1 - crop.x0) * cw / crop.width),
+               math.ceil((box.y1 - crop.y0) * ch / crop.height))
+
+
 def crop_masked_regions(image, mask, context_padding, working_side, manual_boxes=()):
     batch, height, width, _ = image.shape
     selections = region_selections(mask, batch, width, height, manual_boxes)
@@ -121,9 +129,7 @@ def crop_masked_regions(image, mask, context_padding, working_side, manual_boxes
         analysis_scale = min(1, 512 / max(pw, ph))
         thumbnail = resize(reference, max(1, round(pw * analysis_scale)), max(1, round(ph * analysis_scale)), "area")
         region_alpha = None if manual else F.pad(alpha, (box.x0 - crop.x0, crop.x1 - box.x1, box.y0 - crop.y0, crop.y1 - box.y1))
-        frame = ((box.x0 - crop.x0) * cw / crop.width, (box.y0 - crop.y0) * ch / crop.height,
-                 (box.x1 - crop.x0) * cw / crop.width, (box.y1 - crop.y0) * ch / crop.height)
-        target = Box(math.floor(frame[0]), math.floor(frame[1]), math.ceil(frame[2]), math.ceil(frame[3]))
+        target = bounds_in_crop(box, crop, (cw, ch))
         references.append(reference)
         analysis.append(thumbnail)
         bounds.append(LabeledBox(target, manual.label) if manual and manual.label.strip() else target)
@@ -257,65 +263,43 @@ def paste_masked_regions(image, context, edited, feather, *, allow_resized=False
     return result
 
 
-class RPMaskedRegionCrop(io.ComfyNode):
-    @classmethod
-    def define_schema(cls):
-        return io.Schema(
-            node_id="RPMaskedRegionCrop", display_name="RP Masked Region Crop", category=CATEGORY,
-            description="Extract one crop per connected painted area or per manual quadrilateral, with context for editing.",
-            inputs=[io.Image.Input("image"), io.Mask.Input("mask"),
-                    io.Float.Input("context_padding", default=0.25, min=0, max=2, step=0.05),
-                    io.Int.Input("working_side", default=1024, min=256, max=2048, step=32),
-                    ManualRegions.Input("manual_boxes", optional=True)],
-            outputs=[io.Image.Output(display_name="crops", is_output_list=True),
-                     io.Image.Output(display_name="analysis", is_output_list=True),
-                     RegionBounds.Output(display_name="selection_boxes", is_output_list=True),
-                     RegionContext.Output(display_name="box_context")],
-        )
-
-    @classmethod
-    def execute(cls, image, mask, context_padding, working_side, manual_boxes=None):
-        return io.NodeOutput(*crop_masked_regions(image, mask, context_padding, working_side, manual_boxes or ()))
-
-
-class RPMaskedRegionPaste(io.ComfyNode):
-    @classmethod
-    def define_schema(cls):
-        return io.Schema(
-            node_id="RPMaskedRegionPaste", display_name="RP Masked Region Paste", category=CATEGORY,
-            description="Place edited crops on the final image at their original coordinates, scaled to the output size.",
-            is_input_list=True,
-            inputs=[io.Image.Input("image"), RegionContext.Input("box_context"),
-                    io.Image.Input("edited", lazy=True),
-                    io.Int.Input("feather", default=8, min=0, max=128, tooltip="Inner feather in output pixels.")],
-            outputs=[io.Image.Output(display_name="image")],
-        )
-
-    @classmethod
-    def check_lazy_status(cls, image, box_context, edited, feather):
-        return ["edited"] if box_context[0].regions and (not edited or edited[0] is None) else []
-
-    @classmethod
-    def execute(cls, image, box_context, edited, feather):
-        return io.NodeOutput(paste_masked_regions(image[0], box_context[0], edited, feather[0]))
-
-
 class RPDetailRegionCrop(io.ComfyNode):
     @classmethod
     def define_schema(cls):
         return io.Schema(
             node_id="RPDetailRegionCrop", display_name="RP Detail Region Crop", category=CATEGORY,
-            description="Prepare a tight square per selected detail and keep its subject label separate from the pixels.",
+            description="Prepare a crop per selected detail and keep its subject label separate from the pixels.",
             inputs=[io.Image.Input("source_image"), io.Mask.Input("painted_mask"),
+                    io.Combo.Input("crop_style", options=["Square", "Context"], default="Square", optional=True),
+                    io.Float.Input("context_padding", default=0.25, min=0, max=2, step=0.05, optional=True, advanced=True,
+                                   tooltip="Context mode only. Margin relative to the selection's longer side."),
+                    io.Int.Input("working_side", default=1024, min=256, max=2048, step=32, optional=True, advanced=True,
+                                 tooltip="Context mode only. Working resolution of the crop's longer side."),
                     ManualRegions.Input("detail_regions", optional=True)],
             outputs=[io.Image.Output(display_name="detail_crops", is_output_list=True),
                      io.String.Output(display_name="subject_hints", is_output_list=True),
-                     RegionContext.Output(display_name="detail_placement")],
+                     RegionContext.Output(display_name="detail_placement"),
+                     io.Image.Output(display_name="analysis_images", is_output_list=True),
+                     RegionBounds.Output(display_name="selection_bounds", is_output_list=True)],
         )
 
     @classmethod
-    def execute(cls, source_image, painted_mask, detail_regions=None):
-        return io.NodeOutput(*crop_detail_regions(source_image, painted_mask, detail_regions or ()))
+    def execute(cls, source_image, painted_mask, detail_regions=None, crop_style="Square",
+                context_padding=0.25, working_side=1024):
+        manual_regions = detail_regions or ()
+        if crop_style == "Context":
+            crops, analysis, bounds, placement = crop_masked_regions(
+                source_image, painted_mask, context_padding, working_side, manual_regions,
+            )
+            labels = [bound.label if isinstance(bound, LabeledBox) else "" for bound in bounds]
+        else:
+            crops, labels, placement = crop_detail_regions(source_image, painted_mask, manual_regions)
+            analysis = crops
+            bounds = []
+            for region, label in zip(placement.regions, labels):
+                bound = bounds_in_crop(region.mask_box, region.crop, region.content_size)
+                bounds.append(LabeledBox(bound, label) if label else bound)
+        return io.NodeOutput(crops, labels, placement, analysis, bounds)
 
 
 class RPDetailRegionComposite(io.ComfyNode):
@@ -346,10 +330,8 @@ class RPDetailRegionComposite(io.ComfyNode):
 
 
 NODE_CLASS_MAPPINGS = {
-    "RPMaskedRegionCrop": RPMaskedRegionCrop, "RPMaskedRegionPaste": RPMaskedRegionPaste,
     "RPDetailRegionCrop": RPDetailRegionCrop, "RPDetailRegionComposite": RPDetailRegionComposite,
 }
 NODE_DISPLAY_NAME_MAPPINGS = {
-    "RPMaskedRegionCrop": "RP Masked Region Crop", "RPMaskedRegionPaste": "RP Masked Region Paste",
     "RPDetailRegionCrop": "RP Detail Region Crop", "RPDetailRegionComposite": "RP Detail Region Composite",
 }
