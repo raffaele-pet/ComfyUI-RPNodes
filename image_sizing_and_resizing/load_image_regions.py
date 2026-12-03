@@ -73,6 +73,14 @@ def read_regions(data, image, width, height):
     return tuple(output)
 
 
+def load_selected_regions(image, selection_mode, region_data):
+    pixels, mask = LoadImage().load_image(image)
+    if selection_mode == "Mask":
+        return io.NodeOutput(pixels, mask, ())
+    height, width = pixels.shape[1:3]
+    return io.NodeOutput(pixels, torch.zeros_like(mask), read_regions(region_data, image, width, height))
+
+
 class RPLoadImageRegions(io.ComfyNode):
     @classmethod
     def define_schema(cls):
@@ -96,12 +104,40 @@ class RPLoadImageRegions(io.ComfyNode):
 
     @classmethod
     def execute(cls, image, selection_mode, region_data):
-        pixels, mask = LoadImage().load_image(image)
-        if selection_mode == "Mask":
-            return io.NodeOutput(pixels, mask, ())
-        height, width = pixels.shape[1:3]
-        return io.NodeOutput(pixels, torch.zeros_like(mask), read_regions(region_data, image, width, height))
+        return load_selected_regions(image, selection_mode, region_data)
 
 
-NODE_CLASS_MAPPINGS = {"RPLoadImageRegions": RPLoadImageRegions}
-NODE_DISPLAY_NAME_MAPPINGS = {"RPLoadImageRegions": "RP Load Image Regions"}
+class RPDetailRegionLoader(io.ComfyNode):
+    @classmethod
+    def define_schema(cls):
+        return io.Schema(
+            node_id="RPDetailRegionLoader", display_name="RP Load Image & Detail Regions", category=CATEGORY,
+            description="Load the source and draw labeled detail regions to restore after tiled upscaling.",
+            inputs=[io.Combo.Input("image", display_name="source_image",
+                                   options=LoadImage.INPUT_TYPES()["required"]["image"][0], upload=io.UploadType.image),
+                    io.Combo.Input("region_tool", options=["Boxes", "Mask"], default="Boxes"),
+                    io.String.Input("detail_region_data", default='{"version":1,"images":{}}',
+                                    dynamic_prompts=False, socketless=True, advanced=True)],
+            outputs=[io.Image.Output(display_name="source_image"), io.Mask.Output(display_name="painted_mask"),
+                     ManualRegions.Output(display_name="detail_regions")],
+        )
+
+    @classmethod
+    def validate_inputs(cls, image):
+        return LoadImage.VALIDATE_INPUTS(image)
+
+    @classmethod
+    def fingerprint_inputs(cls, image):
+        return LoadImage.IS_CHANGED(image)
+
+    @classmethod
+    def execute(cls, image, region_tool, detail_region_data):
+        return load_selected_regions(image, region_tool, detail_region_data)
+
+
+NODE_CLASS_MAPPINGS = {
+    "RPLoadImageRegions": RPLoadImageRegions, "RPDetailRegionLoader": RPDetailRegionLoader,
+}
+NODE_DISPLAY_NAME_MAPPINGS = {
+    "RPLoadImageRegions": "RP Load Image Regions", "RPDetailRegionLoader": "RP Load Image & Detail Regions",
+}

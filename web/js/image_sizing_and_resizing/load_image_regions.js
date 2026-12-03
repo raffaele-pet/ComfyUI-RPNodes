@@ -528,18 +528,19 @@ app.registerExtension({
         migrateBoxPorts(workflow);
     },
     nodeCreated(node) {
-        if (node.comfyClass !== "RPLoadImageRegions") return;
+        const detail = node.comfyClass === "RPDetailRegionLoader";
+        if (!detail && node.comfyClass !== "RPLoadImageRegions") return;
         const find = (name) => node.widgets?.find((widget) => widget.name === name);
-        const data = find("region_data");
+        const data = find(detail ? "detail_region_data" : "region_data");
         if (data) {
             data.hidden = true;
             data.computeSize = () => [0, -4];
         }
         let editor;
-        node.addWidget("button", "Edit selection", null, () => {
+        node.addWidget("button", detail ? "Edit detail regions" : "Edit selection", null, () => {
             const location = imageLocation(find("image")?.value);
             if (!location) return actionWarning("Choose an image first.");
-            if (find("selection_mode")?.value !== "Boxes") return openMaskEditor(node);
+            if (find(detail ? "region_tool" : "selection_mode")?.value !== "Boxes") return openMaskEditor(node);
             if (editor?.open || !data) return;
             const state = readState(data.value);
             editor = openBoxEditor(location, state.images[location.key], (regions, width, height) => {

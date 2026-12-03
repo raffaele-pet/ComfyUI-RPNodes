@@ -8,6 +8,7 @@ import torch.nn.functional as F
 from comfy_api.latest import io
 
 from .dense_grid_align import cv2
+from .tiled_image import TILE_SIZE
 
 
 CATEGORY = "RP/image_sizing_and_resizing"
@@ -61,6 +62,7 @@ class Region:
     canvas_size: tuple[int, int]
     alpha: torch.Tensor | None
     corners: tuple[tuple[float, float], ...] = ()
+    mask_box: Box | None = None
 
 
 @dataclass(frozen=True)
@@ -97,13 +99,15 @@ def painted_regions(mask, batch, width, height):
             yield batch_index, Box(x, y, x + w, y + h), None, torch.from_numpy(np.where(labels[tight] == label, alpha[tight], 0))
 
 
+def region_selections(mask, batch, width, height, manual_boxes):
+    if manual_boxes:
+        return ((index, item.bounds, item, None) for index in range(batch) for item in manual_boxes)
+    return painted_regions(mask, batch, width, height)
+
+
 def crop_masked_regions(image, mask, context_padding, working_side, manual_boxes=()):
     batch, height, width, _ = image.shape
-    if manual_boxes:
-        selections = ((index, item.bounds, item, None)
-                      for index in range(batch) for item in manual_boxes)
-    else:
-        selections = painted_regions(mask, batch, width, height)
+    selections = region_selections(mask, batch, width, height, manual_boxes)
     references, analysis, bounds, regions = [], [], [], []
     for batch_index, box, manual, alpha in selections:
         margin = max(16, round(max(box.width, box.height) * context_padding)) if context_padding else 0
@@ -127,6 +131,53 @@ def crop_masked_regions(image, mask, context_padding, working_side, manual_boxes
     return references, analysis, bounds, MaskedRegionContext((width, height), batch, tuple(regions))
 
 
+def covering_square(box, width, height):
+    side = max(box.width, box.height)
+
+    def origin(start, stop, limit):
+        centered = (start + stop - side) // 2
+        # If the square exceeds an axis, keep the full image on that axis.
+        return max(min(0, limit - side), min(centered, max(0, limit - side)))
+
+    x = origin(box.x0, box.x1, width)
+    y = origin(box.y0, box.y1, height)
+    return Box(x, y, x + side, y + side)
+
+
+def sampling_grid(box, x, y):
+    gy, gx = torch.meshgrid(2 * (y - box.y0) / box.height - 1,
+                            2 * (x - box.x0) / box.width - 1, indexing="ij")
+    return torch.stack((gx, gy), dim=-1)[None]
+
+
+def detail_crop(image, box, image_bounds):
+    visible = box.intersect(image_bounds)
+    pixels = image[:, visible.y0:visible.y1, visible.x0:visible.x1, :3].float()
+    if visible == box:
+        method = "bicubic" if box.width <= TILE_SIZE else "area"
+        return resize(pixels, TILE_SIZE, TILE_SIZE, method).clamp_(0, 1)
+
+    offsets = (torch.arange(TILE_SIZE, device=pixels.device, dtype=torch.float32) + 0.5) * (box.width / TILE_SIZE)
+    grid = sampling_grid(visible, offsets + box.x0, offsets + box.y0)
+    sampled = F.grid_sample(pixels.movedim(-1, 1), grid, mode="bicubic",
+                            padding_mode="border", align_corners=False)
+    return sampled.movedim(1, -1).clamp_(0, 1)
+
+
+def crop_detail_regions(image, mask, manual_boxes=()):
+    batch, height, width, _ = image.shape
+    image_bounds = Box(0, 0, width, height)
+    size = (TILE_SIZE, TILE_SIZE)
+    crops, labels, regions = [], [], []
+    for batch_index, box, manual, alpha in region_selections(mask, batch, width, height, manual_boxes):
+        square = covering_square(box, width, height)
+        crops.append(detail_crop(image[batch_index:batch_index + 1], square, image_bounds))
+        labels.append(manual.label.strip() if manual else "")
+        regions.append(Region(batch_index, square, size, size, alpha,
+                              manual.corners if manual else (), mask_box=box))
+    return crops, labels, MaskedRegionContext((width, height), batch, tuple(regions))
+
+
 def polygon_alpha(x, y, corners, scale_x, scale_y, feather):
     # Test output pixel centers against the original edges, including when the canvas is enlarged.
     px, py = x[None, :] * scale_x, y[:, None] * scale_y
@@ -148,15 +199,15 @@ def polygon_alpha(x, y, corners, scale_x, scale_y, feather):
     return (distance / fade).clamp_(max=1)[None, None]
 
 
-def painted_alpha(region, grid, x, y, feather):
-    box = region.crop
+def painted_alpha(region, x, y, feather):
+    box = region.mask_box or region.crop
     mask = region.alpha.to(device=x.device)[None, None]
     # Keep soft strokes and confine interpolation and feathering to the painted footprint.
     sx, sy = (x - box.x0).floor().long(), (y - box.y0).floor().long()
     inside_x, inside_y = (sx >= 0) & (sx < box.width), (sy >= 0) & (sy < box.height)
     support = ((mask[:, :, sy.clamp(0, box.height - 1)[:, None], sx.clamp(0, box.width - 1)] > 0)
                & inside_y[:, None] & inside_x)
-    alpha = F.grid_sample(mask, grid, align_corners=False) * support
+    alpha = F.grid_sample(mask, sampling_grid(box, x, y), align_corners=False) * support
     if feather:
         edge = np.pad(support[0, 0].cpu().numpy().astype(np.uint8), 1)
         distance = cv2.distanceTransform(edge, cv2.DIST_L2, 5)[1:-1, 1:-1]
@@ -165,12 +216,12 @@ def painted_alpha(region, grid, x, y, feather):
     return alpha
 
 
-def paste_masked_regions(image, context, edited, feather):
+def paste_masked_regions(image, context, edited, feather, *, allow_resized=False):
     if not context.regions:
         return image
     patches = [patch[index:index + 1] for patch in edited for index in range(patch.shape[0])]
     if len(patches) != len(context.regions) or image.shape[0] != context.batch_size:
-        raise ValueError("RP Masked Region Paste requires one edited crop per region in crop order.")
+        raise ValueError("Region composite requires matching image batches and one edited crop per region in crop order.")
 
     result = image.clone()
     out_height, out_width = image.shape[1:3]
@@ -179,21 +230,28 @@ def paste_masked_regions(image, context, edited, feather):
     for region, patch in zip(context.regions, patches):
         cw, ch = region.content_size
         pw, ph = region.canvas_size
-        if tuple(patch.shape[1:3]) != (ph, pw):
-            raise ValueError(f"RP Masked Region Paste expected {pw} × {ph} for the edited crop, got {patch.shape[2]} × {patch.shape[1]}.")
+        height, width = patch.shape[1:3]
+        if (height, width) != (ph, pw):
+            if not allow_resized or width * ph != height * pw:
+                raise ValueError(f"Region composite expected an edited crop with aspect {pw}:{ph}, got {width} × {height}.")
+            cw, ch = max(1, round(cw * width / pw)), max(1, round(ch * height / ph))
         box = region.crop
-        x0, x1 = math.floor(box.x0 * scale_x), min(out_width, math.ceil(box.x1 * scale_x))
-        y0, y1 = math.floor(box.y0 * scale_y), min(out_height, math.ceil(box.y1 * scale_y))
+        x0, x1 = max(0, math.floor(box.x0 * scale_x)), min(out_width, math.ceil(box.x1 * scale_x))
+        y0, y1 = max(0, math.floor(box.y0 * scale_y)), min(out_height, math.ceil(box.y1 * scale_y))
         x = (torch.arange(x0, x1, dtype=torch.float32, device=device) + 0.5) / scale_x
         y = (torch.arange(y0, y1, dtype=torch.float32, device=device) + 0.5) / scale_y
-        gy, gx = torch.meshgrid(2 * (y - box.y0) / box.height - 1,
-                                2 * (x - box.x0) / box.width - 1, indexing="ij")
-        grid = torch.stack((gx, gy), dim=-1)[None]
         alpha = (polygon_alpha(x, y, region.corners, scale_x, scale_y, feather)
-                 if region.corners else painted_alpha(region, grid, x, y, feather))
+                 if region.corners else painted_alpha(region, x, y, feather))
 
         pixels = patch[:, :ch, :cw, :3].to(device=device, dtype=torch.float32).movedim(-1, 1)
-        pixels = F.grid_sample(pixels, grid, mode="bicubic", padding_mode="border", align_corners=False).clamp(0, 1)
+        if allow_resized:
+            target_height = min(ch, math.ceil(box.height * scale_y))
+            target_width = min(cw, math.ceil(box.width * scale_x))
+            if (target_height, target_width) != (ch, cw):
+                pixels = F.interpolate(pixels, size=(target_height, target_width), mode="bicubic",
+                                       align_corners=False, antialias=True)
+        pixels = F.grid_sample(pixels, sampling_grid(box, x, y), mode="bicubic",
+                               padding_mode="border", align_corners=False).clamp(0, 1)
         destination = result[region.batch:region.batch + 1, y0:y1, x0:x1, :3]
         destination.copy_(torch.lerp(destination.float(), pixels.movedim(1, -1), alpha.movedim(1, -1)).to(image.dtype))
     return result
@@ -242,5 +300,56 @@ class RPMaskedRegionPaste(io.ComfyNode):
         return io.NodeOutput(paste_masked_regions(image[0], box_context[0], edited, feather[0]))
 
 
-NODE_CLASS_MAPPINGS = {"RPMaskedRegionCrop": RPMaskedRegionCrop, "RPMaskedRegionPaste": RPMaskedRegionPaste}
-NODE_DISPLAY_NAME_MAPPINGS = {"RPMaskedRegionCrop": "RP Masked Region Crop", "RPMaskedRegionPaste": "RP Masked Region Paste"}
+class RPDetailRegionCrop(io.ComfyNode):
+    @classmethod
+    def define_schema(cls):
+        return io.Schema(
+            node_id="RPDetailRegionCrop", display_name="RP Detail Region Crop", category=CATEGORY,
+            description="Prepare a tight square per selected detail and keep its subject label separate from the pixels.",
+            inputs=[io.Image.Input("source_image"), io.Mask.Input("painted_mask"),
+                    ManualRegions.Input("detail_regions", optional=True)],
+            outputs=[io.Image.Output(display_name="detail_crops", is_output_list=True),
+                     io.String.Output(display_name="subject_hints", is_output_list=True),
+                     RegionContext.Output(display_name="detail_placement")],
+        )
+
+    @classmethod
+    def execute(cls, source_image, painted_mask, detail_regions=None):
+        return io.NodeOutput(*crop_detail_regions(source_image, painted_mask, detail_regions or ()))
+
+
+class RPDetailRegionComposite(io.ComfyNode):
+    @classmethod
+    def define_schema(cls):
+        return io.Schema(
+            node_id="RPDetailRegionComposite", display_name="RP Detail Region Composite", category=CATEGORY,
+            description="Blend high-resolution detail crops inside their exact outlines after RP Tile Merge.",
+            is_input_list=True,
+            inputs=[io.Image.Input("merged_image"), RegionContext.Input("detail_placement"),
+                    io.Image.Input("restored_details", lazy=True),
+                    io.Int.Input("edge_feather", default=8, min=0, max=128,
+                                 tooltip="Feather inward, in output pixels. Later selections are composited on top.")],
+            outputs=[io.Image.Output(display_name="refined_image")],
+        )
+
+    @classmethod
+    def check_lazy_status(cls, merged_image, detail_placement, restored_details, edge_feather):
+        if detail_placement[0].regions and (not restored_details or restored_details[0] is None):
+            return ["restored_details"]
+        return []
+
+    @classmethod
+    def execute(cls, merged_image, detail_placement, restored_details, edge_feather):
+        return io.NodeOutput(paste_masked_regions(
+            merged_image[0], detail_placement[0], restored_details, edge_feather[0], allow_resized=True,
+        ))
+
+
+NODE_CLASS_MAPPINGS = {
+    "RPMaskedRegionCrop": RPMaskedRegionCrop, "RPMaskedRegionPaste": RPMaskedRegionPaste,
+    "RPDetailRegionCrop": RPDetailRegionCrop, "RPDetailRegionComposite": RPDetailRegionComposite,
+}
+NODE_DISPLAY_NAME_MAPPINGS = {
+    "RPMaskedRegionCrop": "RP Masked Region Crop", "RPMaskedRegionPaste": "RP Masked Region Paste",
+    "RPDetailRegionCrop": "RP Detail Region Crop", "RPDetailRegionComposite": "RP Detail Region Composite",
+}

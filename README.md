@@ -43,6 +43,14 @@ Scales the longer side to at least 1024 px while preserving proportions.
 
 Split fits the image to an overlapping grid of 1024 × 1024 tiles. Send `tiles` through the editor in order, then connect the decoded tiles and the original `tile_context` to Merge. Merge aligns tiles to the source, blends seams, removes padding and can match colors. [Tile wiring and sizing](./docs/tile-editing.md) · [Merge controls](./docs/tile-merge-advanced.md) · [Tiled upscale workflow](./example_workflows/RP%20Tiled%20Upscale.json)
 
+### RP Detail Regions
+
+In **RP Load Image & Detail Regions**, choose **Boxes** and click **Edit detail regions**. Draw a rectangle, move its four corners, and double-click inside it to add an optional subject hint. Save one or more selections. **Mask** also supports painted selections.
+
+**RP Detail Region Crop** outputs one tight square per region and sends the subject hint on a separate text socket. The H3 example uses the square in both picture slots and generates each edit at 16 MP. **RP Detail Region Composite** blends each edit inward from the original selection on top of the merged tiles. Later selections take precedence where they overlap. With an empty selection, the example runs the base tiled workflow.
+
+[H3 tiled upscale with detail regions](./example_workflows/RP%20Tiled%20Upscale%20-%20H3%20Image%20Realism%20%2B%20Detail%20Regions.json)
+
 ### RP Masked Region Crop & Paste
 
 In **RP Load Image Regions**, use **Mask** to paint or **Boxes** to draw a rectangle and move its four corners independently. Double-click inside a shape to give it one optional subject description. Crop produces one image per selection, and Paste blends the edit inward from the exact shape. An empty selection runs the regular tiled workflow.
