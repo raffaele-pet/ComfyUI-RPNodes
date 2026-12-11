@@ -11,7 +11,7 @@ try:
 except ModuleNotFoundError:
     raise unittest.SkipTest("Resize integration tests require the ComfyUI Python environment")
 
-from comfy_extras.nodes_post_processing import scale_to_multiple_stretch
+from comfy_extras.nodes_post_processing import scale_to_multiple_cover, scale_to_multiple_stretch
 
 from image_sizing_and_resizing.resize_image import RPResizeImage
 
@@ -37,7 +37,21 @@ class ResizeImageTests(unittest.TestCase):
 
     def test_scale_by_factor_still_rounds_to_nearest_multiple(self):
         result = RPResizeImage.execute(
-            torch.zeros((1, 60, 53, 3)), {"resize_type": "scale by factor", "multiplier": 1.0},
+            torch.zeros((1, 60, 53, 3)), {"resize_type": "scale by factor", "factor": 1.0},
             "nearest-exact", "32", "cpu"
         ).result
         self.assertEqual(result[1:3], (64, 64))
+
+    def test_scale_to_multiple_matches_native_center_crop(self):
+        for width, height in ((100, 70), (70, 100), (20, 77)):
+            with self.subTest(width=width, height=height):
+                mask = torch.linspace(0, 1, width * height).reshape(1, height, width)
+                image = mask.unsqueeze(-1).expand(-1, -1, -1, 3)
+                resized, out_width, out_height, out_mask = RPResizeImage.execute(
+                    image, {"resize_type": "scale to multiple"}, "nearest-exact", "32", "cpu", mask
+                ).result
+
+                expected_image = scale_to_multiple_cover(image, 32, "nearest-exact")
+                self.assertEqual((out_width, out_height), (expected_image.shape[2], expected_image.shape[1]))
+                torch.testing.assert_close(resized, expected_image)
+                torch.testing.assert_close(out_mask, scale_to_multiple_cover(mask, 32, "nearest-exact"))

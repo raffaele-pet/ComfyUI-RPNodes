@@ -2,16 +2,59 @@ import { app } from "/scripts/app.js";
 
 const NODE = "RPResizeImage";
 const SIZE_NODE = "RPImageSize";
-const FACTOR = "scale by factor";
-const OLD_FACTOR = "scale by multiplier";
+const OLD_MODES = {
+    "scale by multiplier": "scale by factor",
+    "scale total pixels": "scale to total pixels",
+    "scale aspect ratio": "scale to aspect ratio",
+    "scale longer dimension": "scale by longer side",
+    "scale shorter dimension": "scale by shorter side",
+};
+const OLD_FACTOR_INPUT = "resize_type.multiplier";
+const FACTOR_INPUT = "resize_type.factor";
 let optionStyles;
+
+
+function moveMaskUnderImage(inputs = []) {
+    const imageIndex = inputs.findIndex((input) => input.name === "image");
+    const maskIndex = inputs.findIndex((input) => input.name === "mask");
+    if (imageIndex < 0 || maskIndex < 0 || maskIndex === imageIndex + 1) return;
+
+    const previous = [...inputs];
+    const image = inputs[imageIndex];
+    const [mask] = inputs.splice(maskIndex, 1);
+    inputs.splice(inputs.indexOf(image) + 1, 0, mask);
+    return previous.map((input) => inputs.indexOf(input));
+}
 
 
 function migrateModes(graph) {
     for (const node of graph.nodes ?? []) {
         if (node.type !== NODE) continue;
-        if (node.widgets_values?.[0] === OLD_FACTOR) node.widgets_values[0] = FACTOR;
-        if (node.widgets_values_named?.resize_type === OLD_FACTOR) node.widgets_values_named.resize_type = FACTOR;
+        const values = node.widgets_values;
+        if (Object.hasOwn(OLD_MODES, values?.[0])) values[0] = OLD_MODES[values[0]];
+        const named = node.widgets_values_named;
+        if (named) {
+            if (Object.hasOwn(OLD_MODES, named.resize_type)) named.resize_type = OLD_MODES[named.resize_type];
+            if (Object.hasOwn(named, OLD_FACTOR_INPUT)) {
+                named[FACTOR_INPUT] ??= named[OLD_FACTOR_INPUT];
+                delete named[OLD_FACTOR_INPUT];
+            }
+        }
+        for (const input of node.inputs ?? []) {
+            if (input.name !== OLD_FACTOR_INPUT) continue;
+            input.name = FACTOR_INPUT;
+            if (input.widget?.name === OLD_FACTOR_INPUT) input.widget.name = FACTOR_INPUT;
+            if (input.localized_name === "multiplier") input.localized_name = "factor";
+        }
+        const newSlots = moveMaskUnderImage(node.inputs);
+        if (!newSlots) continue;
+        for (const link of graph.links ?? []) {
+            if (Array.isArray(link)) {
+                if (link[3] === node.id) link[4] = newSlots[link[4]] ?? link[4];
+            } else if (link.target_id === node.id) {
+                link.target_slot = newSlots[link.target_slot] ?? link.target_slot;
+            }
+        }
     }
     for (const subgraph of graph.definitions?.subgraphs ?? []) migrateModes(subgraph);
 }
@@ -82,6 +125,7 @@ app.registerExtension({
         const onNodeCreated = nodeType.prototype.onNodeCreated;
         nodeType.prototype.onNodeCreated = function (...args) {
             const result = onNodeCreated?.apply(this, args);
+            if (nodeData.name === NODE) moveMaskUnderImage(this.inputs);
             configureMultiple(this, hints);
             return result;
         };

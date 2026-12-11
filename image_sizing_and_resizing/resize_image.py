@@ -28,6 +28,7 @@ from .resize_geometry import (
 
 
 _LEGACY_MULTIPLES = {"4", "64", "128", "256", "512"}
+_SCALE_TO_MULTIPLE = "scale to multiple"
 _STRETCH_TO_MULTIPLE = "stretch to multiple"
 _VSR = "nvidia_rtx_vsr"
 
@@ -49,17 +50,17 @@ def _target_size(resize_type, width, height):
         scale = (resize_type["width"] or width) / width
     elif mode == "scale height":
         scale = (resize_type["height"] or height) / height
-    elif mode == "scale longer dimension":
+    elif mode == "scale by longer side":
         side = max(width, height)
         scale = (resize_type["longer_size"] or side) / side
-    elif mode == "scale shorter dimension":
+    elif mode == "scale by shorter side":
         side = min(width, height)
         scale = (resize_type["shorter_size"] or side) / side
     elif mode == "scale by factor":
-        scale = resize_type["multiplier"]
-    elif mode == "scale total pixels":
+        scale = resize_type["factor"]
+    elif mode == "scale to total pixels":
         return area_dimensions(width, height, resize_type["megapixels"])
-    elif mode == "scale aspect ratio":
+    elif mode == "scale to aspect ratio":
         return area_dimensions(*IMAGE_RATIOS[resize_type["aspect_ratio"]], resize_type["megapixels"])
     else:
         raise ValueError(f"Unsupported resize type: {mode}")
@@ -101,9 +102,9 @@ class RPResizeImage(io.ComfyNode):
             return io.Int.Input(name, default=512, min=0, max=MAX_RESOLUTION,
                                 tooltip="Use 0 for automatic sizing.")
 
-        def geometry_options(modes):
+        def geometry_options(modes, default="stretch"):
             return [
-                io.Combo.Input("keep_proportion", modes, default="stretch"),
+                io.Combo.Input("keep_proportion", modes, default=default),
                 io.Combo.Input("crop_position", CROP_POSITIONS, default="center",
                                tooltip="Anchor used for cropping or padding."),
                 io.String.Input("pad_color", default="0, 0, 0", tooltip="RGB values for solid padding."),
@@ -123,19 +124,20 @@ class RPResizeImage(io.ComfyNode):
                 io.DynamicCombo.Input("resize_type", options=[
                     option("scale dimensions", [dimension("width"), dimension("height"),
                                                 *geometry_options(RESIZE_MODES)]),
-                    option("scale aspect ratio", [
+                    option("scale by factor", [
+                        io.Float.Input("factor", default=1.0, min=0.01, max=8.0, step=0.01),
+                    ]),
+                    option("scale to total pixels", [megapixels]),
+                    option("scale to aspect ratio", [
                         aspect_ratio_input(),
                         megapixels,
-                        *geometry_options(canvas_modes),
+                        *geometry_options(canvas_modes, default="crop"),
                     ]),
-                    option("scale by factor", [
-                        io.Float.Input("multiplier", display_name="factor", default=1.0, min=0.01, max=8.0, step=0.01),
-                    ]),
-                    option("scale longer dimension", [dimension("longer_size")]),
-                    option("scale shorter dimension", [dimension("shorter_size")]),
+                    option("scale by longer side", [dimension("longer_size")]),
+                    option("scale by shorter side", [dimension("shorter_size")]),
                     option("scale width", [dimension("width")]),
                     option("scale height", [dimension("height")]),
-                    option("scale total pixels", [megapixels]),
+                    option(_SCALE_TO_MULTIPLE, []),
                     option(_STRETCH_TO_MULTIPLE, []),
                     option("match size", [
                         io.MultiType.Input("match", [io.Image, io.Mask],
@@ -144,7 +146,7 @@ class RPResizeImage(io.ComfyNode):
                     ]),
                 ]),
                 io.Combo.Input("upscale_method", [*UPSCALE_METHODS, _VSR], default="lanczos"),
-                multiple_input("Round each side to the nearest multiple. 'stretch to multiple' rounds down from the input size."),
+                multiple_input("Round to the nearest multiple. 'scale to multiple' and 'stretch to multiple' round down."),
                 io.Combo.Input("device", ["cpu", "gpu"], default="cpu",
                                tooltip="Lanczos runs on CPU. RTX VSR uses an NVIDIA GPU."),
             ],
@@ -164,12 +166,17 @@ class RPResizeImage(io.ComfyNode):
     @classmethod
     def execute(cls, image, resize_type, upscale_method, multiple, device, mask=None):
         batch, source_height, source_width, _ = image.shape
+        mode = resize_type["resize_type"]
         keep = resize_type.get("keep_proportion", "stretch")
         position = resize_type.get("crop_position", "center")
-        if resize_type["resize_type"] == _STRETCH_TO_MULTIPLE:
+        if mode in (_SCALE_TO_MULTIPLE, _STRETCH_TO_MULTIPLE):
             multiple = int(multiple)
-            width = max(multiple, source_width // multiple * multiple)
-            height = max(multiple, source_height // multiple * multiple)
+            width = source_width // multiple * multiple
+            height = source_height // multiple * multiple
+            if mode == _STRETCH_TO_MULTIPLE:
+                width, height = max(multiple, width), max(multiple, height)
+            elif not width or not height:
+                width, height = source_width, source_height
         else:
             width, height = _target_size(resize_type, source_width, source_height)
             if keep == "resize":
@@ -193,7 +200,15 @@ class RPResizeImage(io.ComfyNode):
                 mask = _resize_nchw(mask.unsqueeze(1), source_width, source_height, "bilinear").squeeze(1)
 
         use_padding = keep.startswith("pad") or keep == "pillarbox_blur"
-        if use_padding:
+        if mode == _SCALE_TO_MULTIPLE:
+            scale_width, scale_height = width / source_width, height / source_height
+            if scale_width >= scale_height:
+                resized_width = width
+                resized_height = max(height, math.ceil(source_height * scale_width))
+            else:
+                resized_width = max(width, math.ceil(source_width * scale_height))
+                resized_height = height
+        elif use_padding:
             scale = min(width / source_width, height / source_height)
             resized_width = max(1, round(source_width * scale))
             resized_height = max(1, round(source_height * scale))
@@ -225,7 +240,12 @@ class RPResizeImage(io.ComfyNode):
                 mask = _resize_nchw(mask.unsqueeze(1), resized_width, resized_height, method).squeeze(1)
                 mask = mask.clamp(0, 1)
 
-        if use_padding and (resized_width, resized_height) != (width, height):
+        if mode == _SCALE_TO_MULTIPLE and (resized_width, resized_height) != (width, height):
+            left = (resized_width - width) // 2
+            top = (resized_height - height) // 2
+            image = image[:, top:top + height, left:left + width, :]
+            mask = mask[:, top:top + height, left:left + width]
+        elif use_padding and (resized_width, resized_height) != (width, height):
             image, pads = _pad_image(image, width, height, position, keep, resize_type.get("pad_color", "0, 0, 0"))
             mask = _pad_mask(mask, width, height, pads)
 
