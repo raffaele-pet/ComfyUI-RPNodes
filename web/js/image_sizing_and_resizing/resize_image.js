@@ -1,8 +1,10 @@
 import { app } from "/scripts/app.js";
 
 const NODE = "RPResizeImage";
+const SIZE_NODE = "RPImageSize";
 const FACTOR = "scale by factor";
 const OLD_FACTOR = "scale by multiplier";
+let optionStyles;
 
 
 function migrateModes(graph) {
@@ -16,6 +18,7 @@ function migrateModes(graph) {
 
 
 function installOptionStyles(hints) {
+    if (optionStyles) return;
     const style = document.createElement("style");
     style.textContent = Object.entries(hints).map(([value, hint]) => {
         const label = JSON.stringify(`${value} · ${hint}`);
@@ -31,6 +34,7 @@ ${selected} { font-size: 0; }
 ${selected}::before { content: ${number}; font-size: .75rem; }`;
     }).join("\n");
     document.head.append(style);
+    optionStyles = style;
 }
 
 
@@ -71,7 +75,7 @@ app.registerExtension({
     name: "RPNodes.ResizeImage.Menus",
 
     beforeRegisterNodeDef(nodeType, nodeData) {
-        if (nodeData.name !== NODE) return;
+        if (nodeData.name !== NODE && nodeData.name !== SIZE_NODE) return;
         const hints = nodeData.input.required.multiple[1].rp_multiple_hints;
         installOptionStyles(hints);
 

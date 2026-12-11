@@ -187,14 +187,14 @@
     },
     {
       "id": 468,
-      "type": "SmartImageSize",
+      "type": "RPImageSize",
       "pos": [
         6500,
         3930
       ],
       "size": [
         300,
-        206
+        165
       ],
       "flags": {},
       "order": 1,
@@ -216,11 +216,6 @@
           ]
         },
         {
-          "name": "aspect_ratio_approx",
-          "type": "STRING",
-          "links": null
-        },
-        {
           "name": "aspect_ratio",
           "type": "STRING",
           "links": [
@@ -228,32 +223,26 @@
           ]
         },
         {
-          "name": "resolution",
-          "type": "INT",
+          "name": "megapixels",
+          "type": "FLOAT",
           "links": [
             500
           ]
-        },
-        {
-          "name": "megapixels",
-          "type": "FLOAT",
-          "links": null
         }
       ],
       "properties": {
         "aux_id": "raffaele-pet/ComfyUI-RPNodes",
-        "ver": "5d6563d4b74396bda6e2c6b9c3bc7559a8c87cbb",
-        "Node name for S&R": "SmartImageSize"
+        "Node name for S&R": "RPImageSize"
       },
       "widgets_values": [
-        "FLUX.3 Klein",
-        "1 MP ~ 1K (1024 × 1024)",
-        "1:1 (Square) - 1024 x 1024"
+        "1:1 (Square)",
+        1.0,
+        "16"
       ],
       "widgets_values_named": {
-        "model": "FLUX.3 Klein",
-        "resolution": "1 MP ~ 1K (1024 × 1024)",
-        "dimensions": "1:1 (Square) - 1024 x 1024"
+        "aspect_ratio": "1:1 (Square)",
+        "megapixels": 1.0,
+        "multiple": "16"
       },
       "color": "#2a363b",
       "bgcolor": "#3f5159"
@@ -422,7 +411,7 @@
           "links": null
         }
       ],
-      "title": "Numeric resolution",
+      "title": "Target megapixels",
       "properties": {
         "cnr_id": "comfy-core",
         "ver": "0.39.0",
@@ -449,13 +438,13 @@
       "mode": 2,
       "inputs": [],
       "outputs": [],
-      "title": "RP Smart Image Size",
+      "title": "RP Image Size",
       "properties": {},
       "widgets_values": [
-        "ENGLISH\n\nProvides width, height and aspect ratio from a model's resolution presets. Use its outputs to set dimensions for image generation, latents or other processing nodes.\n\nITALIANO\n\nFornisce larghezza, altezza e proporzioni dai preset di risoluzione di un modello. Le uscite servono a impostare le dimensioni per generazione, latent o altri nodi di elaborazione."
+        "ENGLISH\n\nCalculates width and height from an aspect ratio, megapixels and alignment. The example also shows the actual aspect ratio and the target megapixel budget.\n\nITALIANO\n\nCalcola larghezza e altezza da rapporto d'aspetto, megapixel e multiplo. L'esempio mostra anche il rapporto effettivo e il budget in megapixel."
       ],
       "widgets_values_named": {
-        "text": "ENGLISH\n\nProvides width, height and aspect ratio from a model's resolution presets. Use its outputs to set dimensions for image generation, latents or other processing nodes.\n\nITALIANO\n\nFornisce larghezza, altezza e proporzioni dai preset di risoluzione di un modello. Le uscite servono a impostare le dimensioni per generazione, latent o altri nodi di elaborazione."
+        "text": "ENGLISH\n\nCalculates width and height from an aspect ratio, megapixels and alignment. The example also shows the actual aspect ratio and the target megapixel budget.\n\nITALIANO\n\nCalcola larghezza e altezza da rapporto d'aspetto, megapixel e multiplo. L'esempio mostra anche il rapporto effettivo e il budget in megapixel."
       },
       "color": "#432",
       "bgcolor": "#653"
@@ -509,14 +498,14 @@
     },
     {
       "id": 475,
-      "type": "SmartImageResize",
+      "type": "RPResizeImage",
       "pos": [
         9100,
         3930
       ],
       "size": [
         300,
-        434
+        285
       ],
       "flags": {},
       "order": 47,
@@ -524,21 +513,13 @@
       "inputs": [
         {
           "name": "image",
-          "shape": 7,
           "type": "IMAGE",
           "link": 501
         },
         {
           "name": "mask",
-          "shape": 7,
           "type": "MASK",
           "link": 502
-        },
-        {
-          "name": "resolution",
-          "shape": 7,
-          "type": "INT",
-          "link": null
         }
       ],
       "outputs": [
@@ -552,27 +533,12 @@
         {
           "name": "width",
           "type": "INT",
-          "links": null
+          "links": []
         },
         {
           "name": "height",
           "type": "INT",
-          "links": null
-        },
-        {
-          "name": "aspect_ratio_approx",
-          "type": "STRING",
-          "links": null
-        },
-        {
-          "name": "aspect_ratio",
-          "type": "STRING",
-          "links": null
-        },
-        {
-          "name": "resolution",
-          "type": "INT",
-          "links": null
+          "links": []
         },
         {
           "name": "mask",
@@ -580,46 +546,33 @@
           "links": [
             600
           ]
-        },
-        {
-          "name": "resized_image_no_pad",
-          "type": "IMAGE",
-          "links": null
-        },
-        {
-          "name": "megapixels",
-          "type": "FLOAT",
-          "links": null
         }
       ],
       "properties": {
         "aux_id": "raffaele-pet/ComfyUI-RPNodes",
-        "ver": "5d6563d4b74396bda6e2c6b9c3bc7559a8c87cbb",
-        "Node name for S&R": "SmartImageResize"
+        "Node name for S&R": "RPResizeImage"
       },
       "widgets_values": [
-        "FLUX.3 Klein",
-        "1 MP ~ 1K (1024 × 1024)",
-        "automatic",
-        "1:1 (Square) - 1024 x 1024",
+        "scale dimensions",
         1024,
         1024,
-        "lanczos",
         "pad_edge_pixel",
+        "center",
         "0, 0, 0",
-        "center"
+        "lanczos",
+        "1",
+        "cpu"
       ],
       "widgets_values_named": {
-        "model": "FLUX.3 Klein",
-        "resolution_preset": "1 MP ~ 1K (1024 × 1024)",
-        "selection_mode": "automatic",
-        "dimensions": "1:1 (Square) - 1024 x 1024",
-        "width": 1024,
-        "height": 1024,
+        "resize_type": "scale dimensions",
+        "resize_type.width": 1024,
+        "resize_type.height": 1024,
+        "resize_type.keep_proportion": "pad_edge_pixel",
+        "resize_type.crop_position": "center",
+        "resize_type.pad_color": "0, 0, 0",
         "upscale_method": "lanczos",
-        "keep_proportion": "pad_edge_pixel",
-        "pad_color": "0, 0, 0",
-        "crop_position": "center"
+        "multiple": "1",
+        "device": "cpu"
       },
       "color": "#2a363b",
       "bgcolor": "#3f5159"
@@ -676,13 +629,13 @@
       "mode": 2,
       "inputs": [],
       "outputs": [],
-      "title": "RP Smart Image Resize",
+      "title": "RP Resize Image",
       "properties": {},
       "widgets_values": [
-        "ENGLISH\n\nResizes an image, a mask or both to dimensions suited to a model, keeping them aligned. It can select a preset automatically or use manual dimensions, with proportional resizing, cropping or padding.\n\nITALIANO\n\nRidimensiona un'immagine, una maschera o entrambe alle dimensioni adatte a un modello, mantenendole allineate. Può scegliere un preset automaticamente o usare misure manuali, con ridimensionamento proporzionale, ritaglio o padding."
+        "ENGLISH\n\nResizes the image and mask to a square canvas with edge padding. Load a source image before queuing this group.\n\nITALIANO\n\nRidimensiona immagine e maschera su una tela quadrata con bordi replicati. Carica un'immagine prima di eseguire il gruppo."
       ],
       "widgets_values_named": {
-        "text": "ENGLISH\n\nResizes an image, a mask or both to dimensions suited to a model, keeping them aligned. It can select a preset automatically or use manual dimensions, with proportional resizing, cropping or padding.\n\nITALIANO\n\nRidimensiona un'immagine, una maschera o entrambe alle dimensioni adatte a un modello, mantenendole allineate. Può scegliere un preset automaticamente o usare misure manuali, con ridimensionamento proporzionale, ritaglio o padding."
+        "text": "ENGLISH\n\nResizes the image and mask to a square canvas with edge padding. Load a source image before queuing this group.\n\nITALIANO\n\nRidimensiona immagine e maschera su una tela quadrata con bordi replicati. Carica un'immagine prima di eseguire il gruppo."
       },
       "color": "#432",
       "bgcolor": "#653"
@@ -4420,7 +4373,7 @@
     [
       499,
       468,
-      3,
+      2,
       471,
       0,
       "STRING"
@@ -4428,10 +4381,10 @@
     [
       500,
       468,
-      4,
+      3,
       472,
       0,
-      "INT"
+      "FLOAT"
     ],
     [
       501,
@@ -4692,7 +4645,7 @@
     [
       600,
       475,
-      6,
+      3,
       571,
       0,
       "MASK"
@@ -4965,7 +4918,7 @@
   "groups": [
     {
       "id": 1,
-      "title": "RP Smart Image Size",
+      "title": "RP Image Size",
       "bounding": [
         6000,
         3800,
@@ -4977,7 +4930,7 @@
     },
     {
       "id": 2,
-      "title": "RP Smart Image Resize",
+      "title": "RP Resize Image",
       "bounding": [
         8200,
         3800,

@@ -4,10 +4,18 @@ import torch
 
 from comfy import model_management
 from comfy_api.latest import io
-from comfy_extras.nodes_resolution import ASPECT_RATIOS, AspectRatio
 from nodes import MAX_RESOLUTION
 
-from .smart_image_resize import (
+from .image_size import (
+    IMAGE_RATIOS,
+    MULTIPLE_HINTS,
+    align_dimensions,
+    area_dimensions,
+    aspect_ratio_input,
+    megapixels_input,
+    multiple_input,
+)
+from .resize_geometry import (
     CROP_POSITIONS,
     RESIZE_MODES,
     UPSCALE_METHODS,
@@ -19,13 +27,6 @@ from .smart_image_resize import (
 )
 
 
-_MULTIPLE_HINTS = {
-    "1": "Exact size",
-    "2": "Even dimensions / H.264",
-    "8": "U-Net Image Models (e.g. SDXL)",
-    "16": "Transformer Image Models (e.g. FLUX)",
-    "32": "Video Models (e.g. MiniMax H3)",
-}
 _LEGACY_MULTIPLES = {"4", "64", "128", "256", "512"}
 _VSR = "nvidia_rtx_vsr"
 
@@ -56,11 +57,9 @@ def _target_size(resize_type, width, height):
     elif mode == "scale by factor":
         scale = resize_type["multiplier"]
     elif mode == "scale total pixels":
-        scale = math.sqrt(resize_type["megapixels"] * 1024**2 / (width * height))
+        return area_dimensions(width, height, resize_type["megapixels"])
     elif mode == "scale aspect ratio":
-        ratio_width, ratio_height = ASPECT_RATIOS[resize_type["aspect_ratio"]]
-        scale = math.sqrt(resize_type["megapixels"] * 1024**2 / (ratio_width * ratio_height))
-        return ratio_width * scale, ratio_height * scale
+        return area_dimensions(*IMAGE_RATIOS[resize_type["aspect_ratio"]], resize_type["megapixels"])
     else:
         raise ValueError(f"Unsupported resize type: {mode}")
     return width * scale, height * scale
@@ -109,7 +108,7 @@ class RPResizeImage(io.ComfyNode):
                 io.String.Input("pad_color", default="0, 0, 0", tooltip="RGB values for solid padding."),
             ]
 
-        megapixels = io.Float.Input("megapixels", default=1.0, min=0.01, max=16.0, step=0.01)
+        megapixels = megapixels_input()
         canvas_modes = [mode for mode in RESIZE_MODES if mode not in {"resize", "total_pixels"}]
         option = io.DynamicCombo.Option
         return io.Schema(
@@ -124,8 +123,7 @@ class RPResizeImage(io.ComfyNode):
                     option("scale dimensions", [dimension("width"), dimension("height"),
                                                 *geometry_options(RESIZE_MODES)]),
                     option("scale aspect ratio", [
-                        io.Combo.Input("aspect_ratio", AspectRatio, default=AspectRatio.SQUARE,
-                                       tooltip="Target canvas ratio before alignment to the selected multiple."),
+                        aspect_ratio_input(),
                         megapixels,
                         *geometry_options(canvas_modes),
                     ]),
@@ -144,9 +142,7 @@ class RPResizeImage(io.ComfyNode):
                     ]),
                 ]),
                 io.Combo.Input("upscale_method", [*UPSCALE_METHODS, _VSR], default="lanczos"),
-                io.Combo.Input("multiple", list(_MULTIPLE_HINTS), default="2",
-                               tooltip="Round each side to the nearest selected multiple.",
-                               extra_dict={"rp_multiple_hints": _MULTIPLE_HINTS}),
+                multiple_input(),
                 io.Combo.Input("device", ["cpu", "gpu"], default="cpu",
                                tooltip="Lanczos runs on CPU. RTX VSR uses an NVIDIA GPU."),
             ],
@@ -161,7 +157,7 @@ class RPResizeImage(io.ComfyNode):
     @classmethod
     def validate_inputs(cls, multiple):
         # Older prompts can keep the grid they were saved with.
-        return multiple in _MULTIPLE_HINTS or multiple in _LEGACY_MULTIPLES
+        return multiple in MULTIPLE_HINTS or multiple in _LEGACY_MULTIPLES
 
     @classmethod
     def execute(cls, image, resize_type, upscale_method, multiple, device, mask=None):
@@ -177,9 +173,7 @@ class RPResizeImage(io.ComfyNode):
             area = width * height
             width, height = math.sqrt(area * source_ratio), math.sqrt(area / source_ratio)
 
-        multiple = int(multiple)
-        width = max(multiple, round(width / multiple) * multiple)
-        height = max(multiple, round(height / multiple) * multiple)
+        width, height = align_dimensions(width, height, multiple)
 
         compute_device = model_management.get_torch_device() if device == "gpu" and upscale_method != "lanczos" else "cpu"
         image = image.to(compute_device)

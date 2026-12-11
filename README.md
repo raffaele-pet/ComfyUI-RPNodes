@@ -25,15 +25,9 @@ Compares two images by wipe, click or side-by-side view. Download either image s
 
 ## Image sizing and resizing
 
-The smart image nodes share model presets and default to FLUX.3 Klein. [Preset catalog and sizing conventions](./docs/smart-image-presets.md)
+### RP Image Size
 
-### RP Smart Image Size
-
-Outputs preset dimensions, exact and nominal aspect ratios, and megapixels. For FLUX.3 Klein, `megapixels` passes the selected budget to reference sizing.
-
-### RP Smart Image Resize
-
-Resizes images and masks together. Use the closest model preset automatically or enter dimensions manually. Choose a fit, crop or padding mode for the main output. `resized_image_no_pad` gives a proportional resize before cropping or padding.
+Calculates width and height from an aspect ratio, megapixels and a pixel-grid multiple. Also returns the actual aspect ratio and the selected megapixel budget.
 
 ### RP Resize Image
 
