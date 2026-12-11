@@ -1,6 +1,9 @@
 import { app } from "/scripts/app.js";
 
-const NODE = "RPResizeImage";
+const NODE = "RPImageResize";
+const OLD_NODE = "RPResizeImage";
+const TITLE = "RP Image Resize";
+const OLD_TITLE = "RP Resize Image";
 const SIZE_NODE = "RPImageSize";
 const OLD_MODES = {
     "scale by multiplier": "scale by factor",
@@ -27,9 +30,14 @@ function moveMaskUnderImage(inputs = []) {
 }
 
 
-function migrateModes(graph) {
+function migrateResizeNodes(graph) {
     for (const node of graph.nodes ?? []) {
-        if (node.type !== NODE) continue;
+        if (node.type !== NODE && node.type !== OLD_NODE) continue;
+        node.type = NODE;
+        if (node.properties?.["Node name for S&R"] === OLD_NODE) node.properties["Node name for S&R"] = NODE;
+        if (node.title === OLD_TITLE || node.title?.startsWith(`${OLD_TITLE} (`)) {
+            node.title = TITLE + node.title.slice(OLD_TITLE.length);
+        }
         const values = node.widgets_values;
         if (Object.hasOwn(OLD_MODES, values?.[0])) values[0] = OLD_MODES[values[0]];
         const named = node.widgets_values_named;
@@ -56,7 +64,7 @@ function migrateModes(graph) {
             }
         }
     }
-    for (const subgraph of graph.definitions?.subgraphs ?? []) migrateModes(subgraph);
+    for (const subgraph of graph.definitions?.subgraphs ?? []) migrateResizeNodes(subgraph);
 }
 
 
@@ -132,6 +140,6 @@ app.registerExtension({
     },
 
     beforeConfigureGraph(graph) {
-        migrateModes(graph);
+        migrateResizeNodes(graph);
     },
 });

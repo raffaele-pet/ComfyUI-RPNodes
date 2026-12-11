@@ -13,7 +13,7 @@ except ModuleNotFoundError:
 
 from comfy_extras.nodes_post_processing import scale_to_multiple_cover, scale_to_multiple_stretch
 
-from image_sizing_and_resizing.resize_image import RPResizeImage
+from image_sizing_and_resizing.resize_image import RPImageResize
 
 
 class ResizeImageTests(unittest.TestCase):
@@ -27,7 +27,7 @@ class ResizeImageTests(unittest.TestCase):
             with self.subTest(width=width, height=height, multiple=multiple):
                 mask = torch.arange(width * height, dtype=torch.float32).reshape(1, height, width) % 2
                 image = mask.unsqueeze(-1).expand(-1, -1, -1, 3)
-                resized, out_width, out_height, out_mask = RPResizeImage.execute(
+                resized, out_width, out_height, out_mask = RPImageResize.execute(
                     image, {"resize_type": "stretch to multiple"}, "nearest-exact", str(multiple), "cpu", mask
                 ).result
 
@@ -36,7 +36,7 @@ class ResizeImageTests(unittest.TestCase):
                 torch.testing.assert_close(out_mask, scale_to_multiple_stretch(mask, multiple, "nearest-exact"))
 
     def test_scale_by_factor_still_rounds_to_nearest_multiple(self):
-        result = RPResizeImage.execute(
+        result = RPImageResize.execute(
             torch.zeros((1, 60, 53, 3)), {"resize_type": "scale by factor", "factor": 1.0},
             "nearest-exact", "32", "cpu"
         ).result
@@ -47,7 +47,7 @@ class ResizeImageTests(unittest.TestCase):
             with self.subTest(width=width, height=height):
                 mask = torch.linspace(0, 1, width * height).reshape(1, height, width)
                 image = mask.unsqueeze(-1).expand(-1, -1, -1, 3)
-                resized, out_width, out_height, out_mask = RPResizeImage.execute(
+                resized, out_width, out_height, out_mask = RPImageResize.execute(
                     image, {"resize_type": "scale to multiple"}, "nearest-exact", "32", "cpu", mask
                 ).result
 

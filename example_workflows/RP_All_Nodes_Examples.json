@@ -498,7 +498,7 @@
     },
     {
       "id": 475,
-      "type": "RPResizeImage",
+      "type": "RPImageResize",
       "pos": [
         9100,
         3930
@@ -550,7 +550,7 @@
       ],
       "properties": {
         "aux_id": "raffaele-pet/ComfyUI-RPNodes",
-        "Node name for S&R": "RPResizeImage"
+        "Node name for S&R": "RPImageResize"
       },
       "widgets_values": [
         "scale dimensions",
@@ -629,7 +629,7 @@
       "mode": 2,
       "inputs": [],
       "outputs": [],
-      "title": "RP Resize Image",
+      "title": "RP Image Resize",
       "properties": {},
       "widgets_values": [
         "ENGLISH\n\nResizes the image and mask to a square canvas with edge padding. Load a source image before queuing this group.\n\nITALIANO\n\nRidimensiona immagine e maschera su una tela quadrata con bordi replicati. Carica un'immagine prima di eseguire il gruppo."
@@ -4136,7 +4136,7 @@
     },
     {
       "id": 634,
-      "type": "RPResizeImage",
+      "type": "RPImageResize",
       "pos": [
         10770,
         3800
@@ -4187,7 +4187,7 @@
         }
       ],
       "properties": {
-        "Node name for S&R": "RPResizeImage"
+        "Node name for S&R": "RPImageResize"
       },
       "widgets_values": [
         "scale dimensions",
@@ -4211,7 +4211,7 @@
         "multiple": "1",
         "device": "cpu"
       },
-      "title": "RP Resize Image (Exact canvas · 513 × 385)"
+      "title": "RP Image Resize (Exact canvas · 513 × 385)"
     },
     {
       "id": 635,
@@ -4334,7 +4334,7 @@
       "widgets_values_named": {
         "text": "ENGLISH\nQueue this group to preview an exact 513 × 385 resize with image and mask padding.\n\nITALIANO\nEsegui questo gruppo per vedere un resize esatto a 513 × 385 con padding di immagine e maschera."
       },
-      "title": "RP Resize Image"
+      "title": "RP Image Resize"
     }
   ],
   "links": [
@@ -4930,7 +4930,7 @@
     },
     {
       "id": 2,
-      "title": "RP Resize Image",
+      "title": "RP Image Resize",
       "bounding": [
         8200,
         3800,
@@ -5122,7 +5122,7 @@
     },
     {
       "id": 23,
-      "title": "RP Resize Image",
+      "title": "RP Image Resize",
       "bounding": [
         10410,
         3725,

@@ -95,7 +95,7 @@ def _resize_with_vsr(image, width, height):
     return result
 
 
-class RPResizeImage(io.ComfyNode):
+class RPImageResize(io.ComfyNode):
     @classmethod
     def define_schema(cls):
         def dimension(name):
@@ -114,8 +114,8 @@ class RPResizeImage(io.ComfyNode):
         canvas_modes = [mode for mode in RESIZE_MODES if mode not in {"resize", "total_pixels"}]
         option = io.DynamicCombo.Option
         return io.Schema(
-            node_id="RPResizeImage",
-            display_name="RP Resize Image",
+            node_id="RPImageResize",
+            display_name="RP Image Resize",
             category="RP/Image sizing and resizing",
             description="Resize an image and its mask together, with optional pixel-grid alignment.",
             inputs=[
@@ -252,5 +252,5 @@ class RPResizeImage(io.ComfyNode):
         return io.NodeOutput(image.cpu(), image.shape[2], image.shape[1], mask.cpu())
 
 
-NODE_CLASS_MAPPINGS = {"RPResizeImage": RPResizeImage}
-NODE_DISPLAY_NAME_MAPPINGS = {"RPResizeImage": "RP Resize Image"}
+NODE_CLASS_MAPPINGS = {"RPImageResize": RPImageResize}
+NODE_DISPLAY_NAME_MAPPINGS = {"RPImageResize": "RP Image Resize"}

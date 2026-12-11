@@ -140,7 +140,7 @@
     },
     {
       "id": 4,
-      "type": "RPResizeImage",
+      "type": "RPImageResize",
       "pos": [
         370,
         100
@@ -191,7 +191,7 @@
         }
       ],
       "properties": {
-        "Node name for S&R": "RPResizeImage"
+        "Node name for S&R": "RPImageResize"
       },
       "widgets_values": [
         "scale dimensions",
@@ -215,7 +215,7 @@
         "multiple": "1",
         "device": "cpu"
       },
-      "title": "RP Resize Image (Exact canvas · 513 × 385)"
+      "title": "RP Image Resize (Exact canvas · 513 × 385)"
     },
     {
       "id": 5,
@@ -313,7 +313,7 @@
     },
     {
       "id": 8,
-      "type": "RPResizeImage",
+      "type": "RPImageResize",
       "pos": [
         370,
         445
@@ -362,7 +362,7 @@
         }
       ],
       "properties": {
-        "Node name for S&R": "RPResizeImage"
+        "Node name for S&R": "RPImageResize"
       },
       "widgets_values": [
         "scale by factor",
@@ -378,7 +378,7 @@
         "multiple": "32",
         "device": "cpu"
       },
-      "title": "RP Resize Image (Align original size · 992 × 672)"
+      "title": "RP Image Resize (Align original size · 992 × 672)"
     },
     {
       "id": 9,
@@ -452,7 +452,7 @@
     },
     {
       "id": 11,
-      "type": "RPResizeImage",
+      "type": "RPImageResize",
       "pos": [
         370,
         780
@@ -506,7 +506,7 @@
         }
       ],
       "properties": {
-        "Node name for S&R": "RPResizeImage"
+        "Node name for S&R": "RPImageResize"
       },
       "widgets_values": [
         "match size",
@@ -526,7 +526,7 @@
         "multiple": "1",
         "device": "cpu"
       },
-      "title": "RP Resize Image (Match reference · 641 × 385)"
+      "title": "RP Image Resize (Match reference · 641 × 385)"
     },
     {
       "id": 12,
@@ -584,11 +584,11 @@
       "widgets_values_named": {
         "text": "ENGLISH\nQueue this workflow with no files or models. The examples show exact dimensions with image and mask padding, alignment to 32, sizing from a reference mask, and a 9:16 canvas from a 1 MP target.\n\nITALIANO\nEsegui il workflow senza file o modelli. Gli esempi mostrano misure esatte con padding di immagine e maschera, allineamento a 32, misure ricavate da una maschera di riferimento e una tela 9:16 da 1 MP."
       },
-      "title": "RP Resize Image"
+      "title": "RP Image Resize"
     },
     {
       "id": 14,
-      "type": "RPResizeImage",
+      "type": "RPImageResize",
       "pos": [
         370,
         1115
@@ -637,7 +637,7 @@
         }
       ],
       "properties": {
-        "Node name for S&R": "RPResizeImage"
+        "Node name for S&R": "RPImageResize"
       },
       "widgets_values": [
         "scale to aspect ratio",
@@ -661,7 +661,7 @@
         "multiple": "32",
         "device": "cpu"
       },
-      "title": "RP Resize Image (9:16 · 768 × 1376)"
+      "title": "RP Image Resize (9:16 · 768 × 1376)"
     },
     {
       "id": 15,

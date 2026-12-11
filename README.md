@@ -29,7 +29,7 @@ Compares two images by wipe, click or side-by-side view. Download either image s
 
 Calculates width and height from an aspect ratio, megapixels and a pixel-grid multiple. Also returns the actual aspect ratio and the selected megapixel budget.
 
-### RP Resize Image
+### RP Image Resize
 
 Resizes an image and optional mask together. Set dimensions directly, choose an aspect ratio and megapixels, or size by factor, side length, pixel count or reference. Returns the image, final width and height, and mask. `multiple` rounds to the nearest grid size (`2` by default for even dimensions, `1` for exact sizes). [Example workflow](./example_workflows/RP%20Resize%20Image.json)
 
