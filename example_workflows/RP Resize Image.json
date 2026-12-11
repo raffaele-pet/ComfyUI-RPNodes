@@ -1,0 +1,691 @@
+{
+  "id": "e45236df-7d83-4fe2-9d6f-58790fd9e698",
+  "revision": 0,
+  "last_node_id": 13,
+  "last_link_id": 11,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "EmptyImage",
+      "pos": [
+        40,
+        100
+      ],
+      "size": [
+        250,
+        140
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            2,
+            7,
+            9
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "EmptyImage",
+        "cnr_id": "comfy-core",
+        "ver": "0.48.0"
+      },
+      "widgets_values": [
+        1000,
+        666,
+        1,
+        2256515
+      ],
+      "widgets_values_named": {
+        "width": 1000,
+        "height": 666,
+        "batch_size": 1,
+        "color": 2256515
+      },
+      "title": "Source image · 1000 × 666"
+    },
+    {
+      "id": 2,
+      "type": "SolidMask",
+      "pos": [
+        40,
+        300
+      ],
+      "size": [
+        250,
+        100
+      ],
+      "flags": {},
+      "order": 1,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "MASK",
+          "type": "MASK",
+          "links": [
+            1
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "SolidMask",
+        "cnr_id": "comfy-core",
+        "ver": "0.48.0"
+      },
+      "widgets_values": [
+        1.0,
+        1000,
+        666
+      ],
+      "widgets_values_named": {
+        "value": 1.0,
+        "width": 1000,
+        "height": 666
+      }
+    },
+    {
+      "id": 3,
+      "type": "FeatherMask",
+      "pos": [
+        40,
+        450
+      ],
+      "size": [
+        250,
+        150
+      ],
+      "flags": {},
+      "order": 2,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "mask",
+          "type": "MASK",
+          "link": 1
+        }
+      ],
+      "outputs": [
+        {
+          "name": "MASK",
+          "type": "MASK",
+          "links": [
+            3
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "FeatherMask",
+        "cnr_id": "comfy-core",
+        "ver": "0.48.0"
+      },
+      "widgets_values": [
+        160,
+        120,
+        70,
+        80
+      ],
+      "widgets_values_named": {
+        "left": 160,
+        "top": 120,
+        "right": 70,
+        "bottom": 80
+      }
+    },
+    {
+      "id": 4,
+      "type": "RPResizeImage",
+      "pos": [
+        370,
+        100
+      ],
+      "size": [
+        310,
+        285
+      ],
+      "flags": {},
+      "order": 3,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "link": 2
+        },
+        {
+          "name": "mask",
+          "type": "MASK",
+          "link": 3
+        }
+      ],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            4
+          ]
+        },
+        {
+          "name": "width",
+          "type": "INT",
+          "links": []
+        },
+        {
+          "name": "height",
+          "type": "INT",
+          "links": []
+        },
+        {
+          "name": "mask",
+          "type": "MASK",
+          "links": [
+            5
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "RPResizeImage"
+      },
+      "widgets_values": [
+        "scale dimensions",
+        513,
+        385,
+        "pad",
+        "center",
+        "20, 20, 25",
+        "lanczos",
+        "1",
+        "cpu"
+      ],
+      "widgets_values_named": {
+        "resize_type": "scale dimensions",
+        "resize_type.width": 513,
+        "resize_type.height": 385,
+        "resize_type.keep_proportion": "pad",
+        "resize_type.crop_position": "center",
+        "resize_type.pad_color": "20, 20, 25",
+        "upscale_method": "lanczos",
+        "multiple": "1",
+        "device": "cpu"
+      },
+      "title": "Exact canvas · 513 × 385"
+    },
+    {
+      "id": 5,
+      "type": "PreviewImage",
+      "pos": [
+        740,
+        100
+      ],
+      "size": [
+        270,
+        230
+      ],
+      "flags": {},
+      "order": 4,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "link": 4
+        }
+      ],
+      "outputs": [],
+      "properties": {
+        "Node name for S&R": "PreviewImage",
+        "cnr_id": "comfy-core",
+        "ver": "0.48.0"
+      },
+      "title": "Resized image"
+    },
+    {
+      "id": 6,
+      "type": "MaskToImage",
+      "pos": [
+        740,
+        380
+      ],
+      "size": [
+        270,
+        65
+      ],
+      "flags": {},
+      "order": 5,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "mask",
+          "type": "MASK",
+          "link": 5
+        }
+      ],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            6
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "MaskToImage",
+        "cnr_id": "comfy-core",
+        "ver": "0.48.0"
+      }
+    },
+    {
+      "id": 7,
+      "type": "PreviewImage",
+      "pos": [
+        1050,
+        100
+      ],
+      "size": [
+        270,
+        230
+      ],
+      "flags": {},
+      "order": 6,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "link": 6
+        }
+      ],
+      "outputs": [],
+      "properties": {
+        "Node name for S&R": "PreviewImage",
+        "cnr_id": "comfy-core",
+        "ver": "0.48.0"
+      },
+      "title": "Resized mask"
+    },
+    {
+      "id": 8,
+      "type": "RPResizeImage",
+      "pos": [
+        370,
+        445
+      ],
+      "size": [
+        310,
+        285
+      ],
+      "flags": {},
+      "order": 7,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "link": 7
+        },
+        {
+          "name": "mask",
+          "type": "MASK",
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            8
+          ]
+        },
+        {
+          "name": "width",
+          "type": "INT",
+          "links": []
+        },
+        {
+          "name": "height",
+          "type": "INT",
+          "links": []
+        },
+        {
+          "name": "mask",
+          "type": "MASK",
+          "links": []
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "RPResizeImage"
+      },
+      "widgets_values": [
+        "scale by multiplier",
+        1.0,
+        "lanczos",
+        "32",
+        "cpu"
+      ],
+      "widgets_values_named": {
+        "resize_type": "scale by multiplier",
+        "resize_type.multiplier": 1.0,
+        "upscale_method": "lanczos",
+        "multiple": "32",
+        "device": "cpu"
+      },
+      "title": "Align original size · 992 × 672"
+    },
+    {
+      "id": 9,
+      "type": "PreviewImage",
+      "pos": [
+        740,
+        505
+      ],
+      "size": [
+        270,
+        230
+      ],
+      "flags": {},
+      "order": 8,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "link": 8
+        }
+      ],
+      "outputs": [],
+      "properties": {
+        "Node name for S&R": "PreviewImage",
+        "cnr_id": "comfy-core",
+        "ver": "0.48.0"
+      },
+      "title": "Multiple of 32"
+    },
+    {
+      "id": 10,
+      "type": "SolidMask",
+      "pos": [
+        40,
+        780
+      ],
+      "size": [
+        250,
+        100
+      ],
+      "flags": {},
+      "order": 9,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "MASK",
+          "type": "MASK",
+          "links": [
+            10
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "SolidMask",
+        "cnr_id": "comfy-core",
+        "ver": "0.48.0"
+      },
+      "widgets_values": [
+        1.0,
+        641,
+        385
+      ],
+      "widgets_values_named": {
+        "value": 1.0,
+        "width": 641,
+        "height": 385
+      },
+      "title": "Reference mask · 641 × 385"
+    },
+    {
+      "id": 11,
+      "type": "RPResizeImage",
+      "pos": [
+        370,
+        780
+      ],
+      "size": [
+        310,
+        285
+      ],
+      "flags": {},
+      "order": 10,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "link": 9
+        },
+        {
+          "name": "resize_type.match",
+          "type": "IMAGE,MASK",
+          "link": 10
+        },
+        {
+          "name": "mask",
+          "type": "MASK",
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            11
+          ]
+        },
+        {
+          "name": "width",
+          "type": "INT",
+          "links": []
+        },
+        {
+          "name": "height",
+          "type": "INT",
+          "links": []
+        },
+        {
+          "name": "mask",
+          "type": "MASK",
+          "links": []
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "RPResizeImage"
+      },
+      "widgets_values": [
+        "match size",
+        "crop",
+        "center",
+        "0, 0, 0",
+        "lanczos",
+        "1",
+        "cpu"
+      ],
+      "widgets_values_named": {
+        "resize_type": "match size",
+        "resize_type.keep_proportion": "crop",
+        "resize_type.crop_position": "center",
+        "resize_type.pad_color": "0, 0, 0",
+        "upscale_method": "lanczos",
+        "multiple": "1",
+        "device": "cpu"
+      },
+      "title": "Match reference · 641 × 385"
+    },
+    {
+      "id": 12,
+      "type": "PreviewImage",
+      "pos": [
+        740,
+        780
+      ],
+      "size": [
+        270,
+        230
+      ],
+      "flags": {},
+      "order": 11,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "link": 11
+        }
+      ],
+      "outputs": [],
+      "properties": {
+        "Node name for S&R": "PreviewImage",
+        "cnr_id": "comfy-core",
+        "ver": "0.48.0"
+      },
+      "title": "Matched image"
+    },
+    {
+      "id": 13,
+      "type": "Note",
+      "pos": [
+        1050,
+        390
+      ],
+      "size": [
+        270,
+        205
+      ],
+      "flags": {},
+      "order": 12,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [],
+      "properties": {
+        "Node name for S&R": "Note",
+        "cnr_id": "comfy-core",
+        "ver": "0.48.0"
+      },
+      "widgets_values": [
+        "ENGLISH\nQueue this workflow with no files or models. The examples show exact dimensions with image and mask padding, alignment to 32, and sizing from a reference mask.\n\nITALIANO\nEsegui il workflow senza file o modelli. Gli esempi mostrano misure esatte con padding di immagine e maschera, allineamento a 32 e misure ricavate da una maschera di riferimento."
+      ],
+      "widgets_values_named": {
+        "text": "ENGLISH\nQueue this workflow with no files or models. The examples show exact dimensions with image and mask padding, alignment to 32, and sizing from a reference mask.\n\nITALIANO\nEsegui il workflow senza file o modelli. Gli esempi mostrano misure esatte con padding di immagine e maschera, allineamento a 32 e misure ricavate da una maschera di riferimento."
+      },
+      "title": "RP Resize Image"
+    }
+  ],
+  "links": [
+    [
+      1,
+      2,
+      0,
+      3,
+      0,
+      "MASK"
+    ],
+    [
+      2,
+      1,
+      0,
+      4,
+      0,
+      "IMAGE"
+    ],
+    [
+      3,
+      3,
+      0,
+      4,
+      1,
+      "MASK"
+    ],
+    [
+      4,
+      4,
+      0,
+      5,
+      0,
+      "IMAGE"
+    ],
+    [
+      5,
+      4,
+      3,
+      6,
+      0,
+      "MASK"
+    ],
+    [
+      6,
+      6,
+      0,
+      7,
+      0,
+      "IMAGE"
+    ],
+    [
+      7,
+      1,
+      0,
+      8,
+      0,
+      "IMAGE"
+    ],
+    [
+      8,
+      8,
+      0,
+      9,
+      0,
+      "IMAGE"
+    ],
+    [
+      9,
+      1,
+      0,
+      11,
+      0,
+      "IMAGE"
+    ],
+    [
+      10,
+      10,
+      0,
+      11,
+      1,
+      "MASK"
+    ],
+    [
+      11,
+      11,
+      0,
+      12,
+      0,
+      "IMAGE"
+    ]
+  ],
+  "groups": [],
+  "config": {},
+  "extra": {
+    "ds": {
+      "scale": 0.8,
+      "offset": [
+        35,
+        10
+      ]
+    }
+  },
+  "version": 0.4
+}

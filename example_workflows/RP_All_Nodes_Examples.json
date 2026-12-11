@@ -1,8 +1,8 @@
 {
   "id": "cddd54c8-2732-44eb-b74e-3490f5748d3e",
   "revision": 2,
-  "last_node_id": 630,
-  "last_link_id": 634,
+  "last_node_id": 643,
+  "last_link_id": 640,
   "nodes": [
     {
       "id": 446,
@@ -4049,6 +4049,339 @@
       "widgets_values": [
         "ENGLISH\nChoose Mask for painted areas or Regions for labeled shapes. The upper row shows crop and paste. The lower row uses sample Qwen data.\n\nITALIANO\nScegli Mask per le aree dipinte o Regions per le forme etichettate. La riga superiore mostra ritaglio e reinserimento. Quella inferiore usa dati Qwen di esempio."
       ]
+    },
+    {
+      "id": 631,
+      "type": "EmptyImage",
+      "pos": [
+        10440,
+        3800
+      ],
+      "size": [
+        250,
+        140
+      ],
+      "flags": {},
+      "order": 95,
+      "mode": 2,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            636
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "EmptyImage",
+        "cnr_id": "comfy-core",
+        "ver": "0.48.0"
+      },
+      "widgets_values": [
+        1000,
+        666,
+        1,
+        2256515
+      ],
+      "widgets_values_named": {
+        "width": 1000,
+        "height": 666,
+        "batch_size": 1,
+        "color": 2256515
+      },
+      "title": "Source image · 1000 × 666"
+    },
+    {
+      "id": 632,
+      "type": "SolidMask",
+      "pos": [
+        10440,
+        4000
+      ],
+      "size": [
+        250,
+        100
+      ],
+      "flags": {},
+      "order": 96,
+      "mode": 2,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "MASK",
+          "type": "MASK",
+          "links": [
+            635
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "SolidMask",
+        "cnr_id": "comfy-core",
+        "ver": "0.48.0"
+      },
+      "widgets_values": [
+        1.0,
+        1000,
+        666
+      ],
+      "widgets_values_named": {
+        "value": 1.0,
+        "width": 1000,
+        "height": 666
+      }
+    },
+    {
+      "id": 633,
+      "type": "FeatherMask",
+      "pos": [
+        10440,
+        4150
+      ],
+      "size": [
+        250,
+        150
+      ],
+      "flags": {},
+      "order": 97,
+      "mode": 2,
+      "inputs": [
+        {
+          "name": "mask",
+          "type": "MASK",
+          "link": 635
+        }
+      ],
+      "outputs": [
+        {
+          "name": "MASK",
+          "type": "MASK",
+          "links": [
+            637
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "FeatherMask",
+        "cnr_id": "comfy-core",
+        "ver": "0.48.0"
+      },
+      "widgets_values": [
+        160,
+        120,
+        70,
+        80
+      ],
+      "widgets_values_named": {
+        "left": 160,
+        "top": 120,
+        "right": 70,
+        "bottom": 80
+      }
+    },
+    {
+      "id": 634,
+      "type": "RPResizeImage",
+      "pos": [
+        10770,
+        3800
+      ],
+      "size": [
+        310,
+        285
+      ],
+      "flags": {},
+      "order": 98,
+      "mode": 2,
+      "inputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "link": 636
+        },
+        {
+          "name": "mask",
+          "type": "MASK",
+          "link": 637
+        }
+      ],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            638
+          ]
+        },
+        {
+          "name": "width",
+          "type": "INT",
+          "links": []
+        },
+        {
+          "name": "height",
+          "type": "INT",
+          "links": []
+        },
+        {
+          "name": "mask",
+          "type": "MASK",
+          "links": [
+            639
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "RPResizeImage"
+      },
+      "widgets_values": [
+        "scale dimensions",
+        513,
+        385,
+        "pad",
+        "center",
+        "20, 20, 25",
+        "lanczos",
+        "1",
+        "cpu"
+      ],
+      "widgets_values_named": {
+        "resize_type": "scale dimensions",
+        "resize_type.width": 513,
+        "resize_type.height": 385,
+        "resize_type.keep_proportion": "pad",
+        "resize_type.crop_position": "center",
+        "resize_type.pad_color": "20, 20, 25",
+        "upscale_method": "lanczos",
+        "multiple": "1",
+        "device": "cpu"
+      },
+      "title": "Exact canvas · 513 × 385"
+    },
+    {
+      "id": 635,
+      "type": "PreviewImage",
+      "pos": [
+        11140,
+        3800
+      ],
+      "size": [
+        270,
+        230
+      ],
+      "flags": {},
+      "order": 99,
+      "mode": 2,
+      "inputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "link": 638
+        }
+      ],
+      "outputs": [],
+      "properties": {
+        "Node name for S&R": "PreviewImage",
+        "cnr_id": "comfy-core",
+        "ver": "0.48.0"
+      },
+      "title": "Resized image"
+    },
+    {
+      "id": 636,
+      "type": "MaskToImage",
+      "pos": [
+        11140,
+        4080
+      ],
+      "size": [
+        270,
+        65
+      ],
+      "flags": {},
+      "order": 100,
+      "mode": 2,
+      "inputs": [
+        {
+          "name": "mask",
+          "type": "MASK",
+          "link": 639
+        }
+      ],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            640
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "MaskToImage",
+        "cnr_id": "comfy-core",
+        "ver": "0.48.0"
+      }
+    },
+    {
+      "id": 637,
+      "type": "PreviewImage",
+      "pos": [
+        11450,
+        3800
+      ],
+      "size": [
+        270,
+        230
+      ],
+      "flags": {},
+      "order": 101,
+      "mode": 2,
+      "inputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "link": 640
+        }
+      ],
+      "outputs": [],
+      "properties": {
+        "Node name for S&R": "PreviewImage",
+        "cnr_id": "comfy-core",
+        "ver": "0.48.0"
+      },
+      "title": "Resized mask"
+    },
+    {
+      "id": 643,
+      "type": "Note",
+      "pos": [
+        11450,
+        4090
+      ],
+      "size": [
+        270,
+        155
+      ],
+      "flags": {},
+      "order": 107,
+      "mode": 2,
+      "inputs": [],
+      "outputs": [],
+      "properties": {
+        "Node name for S&R": "Note",
+        "cnr_id": "comfy-core",
+        "ver": "0.48.0"
+      },
+      "widgets_values": [
+        "ENGLISH\nQueue this group to preview an exact 513 × 385 resize with image and mask padding.\n\nITALIANO\nEsegui questo gruppo per vedere un resize esatto a 513 × 385 con padding di immagine e maschera."
+      ],
+      "widgets_values_named": {
+        "text": "ENGLISH\nQueue this group to preview an exact 513 × 385 resize with image and mask padding.\n\nITALIANO\nEsegui questo gruppo per vedere un resize esatto a 513 × 385 con padding di immagine e maschera."
+      },
+      "title": "RP Resize Image"
     }
   ],
   "links": [
@@ -4579,6 +4912,54 @@
       621,
       2,
       "RP_MANUAL_REGIONS"
+    ],
+    [
+      635,
+      632,
+      0,
+      633,
+      0,
+      "MASK"
+    ],
+    [
+      636,
+      631,
+      0,
+      634,
+      0,
+      "IMAGE"
+    ],
+    [
+      637,
+      633,
+      0,
+      634,
+      1,
+      "MASK"
+    ],
+    [
+      638,
+      634,
+      0,
+      635,
+      0,
+      "IMAGE"
+    ],
+    [
+      639,
+      634,
+      3,
+      636,
+      0,
+      "MASK"
+    ],
+    [
+      640,
+      636,
+      0,
+      637,
+      0,
+      "IMAGE"
     ]
   ],
   "groups": [
@@ -4784,6 +5165,19 @@
         1045
       ],
       "color": "#3f789e",
+      "flags": {}
+    },
+    {
+      "id": 23,
+      "title": "RP Resize Image",
+      "bounding": [
+        10410,
+        3725,
+        1350,
+        665
+      ],
+      "color": "#3f789e",
+      "font_size": 24,
       "flags": {}
     }
   ],

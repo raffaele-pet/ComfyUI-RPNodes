@@ -35,6 +35,10 @@ Outputs preset dimensions, exact and nominal aspect ratios, and megapixels. For 
 
 Resizes images and masks together. Use the closest model preset automatically or enter dimensions manually. Choose a fit, crop or padding mode for the main output. `resized_image_no_pad` gives a proportional resize before cropping or padding.
 
+### RP Resize Image
+
+Resizes an image and optional mask together by dimensions, scale, side length, megapixels or reference size. Returns the image, final width and height, and mask. `multiple` rounds to the nearest grid size (`1` keeps the exact size, `32` suits MiniMax H3). [Example workflow](./example_workflows/RP%20Resize%20Image.json)
+
 ### RP Image Minimum 1K
 
 Scales the longer side to at least 1024 px while preserving proportions.
