@@ -99,7 +99,12 @@ Loads sampled video frames as an `IMAGE` batch, with frame rate and count. Set t
 
 ### RP Preview Video
 
-Previews an H.264 MP4. Enable `save_video` to keep it under `ComfyUI/output`.
+Previews an H.264 MP4 by default. To export transparency, connect an RGBA
+`IMAGE` to `images` and select **MOV (ProRes 4444 + Alpha)** in
+`output_format`. **Join Image with Alpha** can combine a frame and a mask
+into an RGBA image. The MOV retains the alpha channel and the node plays a
+checkerboard preview with a link to download the MOV. Enable `save_video`
+to keep the selected format under `ComfyUI/output`.
 
 #### Process a video one frame at a time
 

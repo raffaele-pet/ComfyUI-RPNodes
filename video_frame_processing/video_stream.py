@@ -19,6 +19,10 @@ MP4_OPTIONS = [
     "-movflags", "+frag_keyframe+delay_moov+default_base_moof+skip_trailer",
     "-flush_packets", "1", "-f", "mp4",
 ]
+MOV_OPTIONS = [
+    "-movflags", "+delay_moov+default_base_moof+skip_trailer",
+    "-frag_duration", "1000000", "-flush_packets", "1", "-f", "mov",
+]
 
 
 def input_video(value):
@@ -152,38 +156,45 @@ def audio_tempo(ratio):
 
 
 class VideoEncoder:
-    def __init__(self, path, fps, crf, audio_path=None, audio_start=0, tempo=1):
+    def __init__(self, path, fps, crf, audio_path=None, audio_start=0, tempo=1, with_alpha=False):
         self.path = Path(path)
         self.fps = fps
         self.crf = crf
         self.audio_path = audio_path
         self.audio_start = audio_start
         self.tempo = tempo
+        self.with_alpha = with_alpha
         self.size = None
         self.count = 0
 
     @contextmanager
     def open(self, images, check_interrupt):
-        if images.ndim != 4 or images.shape[-1] not in (1, 3, 4):
-            raise ValueError("Connect a ComfyUI IMAGE with 1, 3 or 4 channels.")
+        self.check_channels(images)
         height, width = images.shape[1:3]
         if min(height, width) < 1 or height * width > MAX_PIXELS:
             raise ValueError(f"Unsupported output frame size: {width} x {height}.")
         self.size = (height, width)
         arguments = [
-            "-y", "-f", "rawvideo", "-pixel_format", "rgb24",
+            "-y", "-f", "rawvideo", "-pixel_format", "rgba64le" if self.with_alpha else "rgb24",
             "-video_size", f"{width}x{height}", "-framerate", str(self.fps), "-i", "pipe:0",
-        ]
-        arguments.extend([
             "-map", "0:v:0",
-            "-vf", "pad=ceil(iw/2)*2:ceil(ih/2)*2,setsar=1",
-            "-c:v", "libx264", "-crf", str(self.crf), "-preset", "fast",
-            "-tune", "zerolatency", "-threads:v", "2", "-pix_fmt", "yuv420p",
-            "-g", str(max(1, round(self.fps * 2))),
-        ])
+        ]
+        if self.with_alpha:
+            arguments.extend([
+                "-vf", "setsar=1", "-c:v", "prores_ks", "-profile:v", "4444",
+                "-alpha_bits", "16", "-threads:v", "2", "-pix_fmt", "yuva444p10le",
+            ])
+        else:
+            arguments.extend([
+                "-vf", "pad=ceil(iw/2)*2:ceil(ih/2)*2,setsar=1",
+                "-c:v", "libx264", "-crf", str(self.crf), "-preset", "fast",
+                "-tune", "zerolatency", "-threads:v", "2", "-pix_fmt", "yuv420p",
+                "-g", str(max(1, round(self.fps * 2))),
+            ])
+        mux_options = MOV_OPTIONS if self.with_alpha else MP4_OPTIONS
         if self.audio_path is None:
             intermediate = self.path
-            arguments.extend(MP4_OPTIONS)
+            arguments.extend(mux_options)
         else:
             # Keep a compressed, index-free intermediate until the exact audio trim is known.
             intermediate = self.path.with_suffix(".nut")
@@ -201,27 +212,64 @@ class VideoEncoder:
                 "-ss", f"{float(self.audio_start):.12f}", "-vn", "-sn", "-dn",
                 "-i", str(self.audio_path), "-map", "0:v:0", "-map", "1:a:0?",
                 "-c:v", "copy", "-c:a", "aac", "-af", filters, "-t", duration,
-                *MP4_OPTIONS, str(self.path),
+                *mux_options, str(self.path),
             ]
             with intermediate.open("rb") as encoded:
                 with ffmpeg(arguments, "adding audio", check_interrupt, stdin=encoded):
                     pass
             intermediate.unlink()
 
+    def check_channels(self, images):
+        if self.with_alpha:
+            if images.ndim != 4 or images.shape[-1] != 4:
+                raise ValueError("ProRes 4444 + Alpha requires RGBA images. Use Join Image with Alpha to add a mask.")
+        elif images.ndim != 4 or images.shape[-1] not in (1, 3, 4):
+            raise ValueError("Connect a ComfyUI IMAGE with 1, 3 or 4 channels.")
+
     def write(self, pipe, images):
-        if images.ndim != 4 or tuple(images.shape[1:3]) != self.size or images.shape[-1] not in (1, 3, 4):
-            raise ValueError("All video frames must have the same width and height and 1, 3 or 4 channels.")
+        self.check_channels(images)
+        if tuple(images.shape[1:3]) != self.size:
+            raise ValueError("All video frames must have the same width and height.")
         for frame in images:
-            rgb = frame[..., :3].detach().to(device="cpu", dtype=torch.float32)
-            if rgb.shape[-1] == 1:
-                rgb = rgb.expand(-1, -1, 3)
-            pixels = rgb.mul(255).round_().clamp_(0, 255).to(torch.uint8).contiguous()
-            pipe.write(memoryview(pixels.numpy()).cast("B"))
+            if self.with_alpha:
+                pixels = frame.detach().to(device="cpu", dtype=torch.float32)
+                pixels = pixels.mul(65535).round_().clamp_(0, 65535).to(torch.uint16).contiguous()
+                buffer = pixels.numpy().astype("<u2", copy=False)
+            else:
+                rgb = frame[..., :3].detach().to(device="cpu", dtype=torch.float32)
+                if rgb.shape[-1] == 1:
+                    rgb = rgb.expand(-1, -1, 3)
+                buffer = rgb.mul(255).round_().clamp_(0, 255).to(torch.uint8).contiguous().numpy()
+            pipe.write(memoryview(buffer).cast("B"))
             self.count += 1
 
 
+def render_alpha_preview(source, destination, size, fps, check_interrupt):
+    height, width = size
+    scale = min(1, 640 / max(height, width))
+    width = max(2, round(width * scale / 2) * 2)
+    height = max(2, round(height * scale / 2) * 2)
+    # Generate one checkerboard and loop it for the duration of the foreground.
+    filters = (
+        f"[0:v]scale={width}:{height},format=yuva420p[foreground];"
+        f"color=s={width}x{height}:r={fps},trim=end_frame=1,"
+        "geq=lum='if(mod(floor(X/16)+floor(Y/16),2),144,96)':cb=128:cr=128,"
+        "loop=loop=-1:size=1:start=0[checker];"
+        "[checker][foreground]overlay=shortest=1:alpha=straight,setsar=1[preview]"
+    )
+    arguments = [
+        "-y", "-threads:v", "2", "-i", str(source), "-filter_complex_threads", "1",
+        "-filter_complex", filters, "-map", "[preview]", "-map", "0:a:0?",
+        "-c:v", "libx264", "-preset", "ultrafast", "-tune", "zerolatency",
+        "-threads:v", "2", "-pix_fmt", "yuv420p", "-g", str(max(1, round(fps * 2))),
+        "-c:a", "copy", *MP4_OPTIONS, str(destination),
+    ]
+    with ffmpeg(arguments, "rendering the alpha preview", check_interrupt):
+        pass
+
+
 @contextmanager
-def video_destination(folder_paths, save_video, filename_prefix, size):
+def video_destination(folder_paths, save_video, filename_prefix, size, suffix=".mp4"):
     if save_video:
         root = Path(folder_paths.get_output_directory()).resolve()
         directory, stem, counter, subfolder, _ = folder_paths.get_save_image_path(
@@ -236,11 +284,11 @@ def video_destination(folder_paths, save_video, filename_prefix, size):
     directory.mkdir(parents=True, exist_ok=True)
 
     with tempfile.TemporaryDirectory(prefix=".rp-video-", dir=directory) as staging:
-        temporary = Path(staging) / "video.mp4"
+        temporary = Path(staging) / f"video{suffix}"
         result = {}
         yield temporary, result
         while True:
-            path = directory / f"{stem}_{counter:05}.mp4"
+            path = directory / f"{stem}_{counter:05}{suffix}"
             try:
                 with path.open("xb"):
                     pass
@@ -254,5 +302,6 @@ def video_destination(folder_paths, save_video, filename_prefix, size):
             raise
         result.update(
             path=str(path), filename=path.name, subfolder=subfolder,
-            type="output" if save_video else "temp", format="video/mp4",
+            type="output" if save_video else "temp",
+            format="video/quicktime" if suffix == ".mov" else "video/mp4",
         )

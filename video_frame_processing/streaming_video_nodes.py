@@ -11,11 +11,13 @@ from uuid import uuid4
 import torch
 
 from .video_files import VIDEO_EXTENSIONS, _available_videos, _input_directory
-from .video_stream import VideoEncoder, VideoSource, input_video, video_destination, write_audio
+from .video_stream import VideoEncoder, VideoSource, input_video, render_alpha_preview, video_destination, write_audio
 
 
 CATEGORY = "video/RPNodes"
 STREAM_TYPE = "RP_VIDEO_STREAM"
+MP4 = "MP4 (H.264)"
+PRORES_ALPHA = "MOV (ProRes 4444 + Alpha)"
 _active_stream = ContextVar("rp_active_video_stream", default=None)
 
 
@@ -216,7 +218,7 @@ class FrameGraph:
 
 class RPPreviewVideo:
     CATEGORY = CATEGORY
-    DESCRIPTION = "Preview images as an MP4. Enable save_video to write it to ComfyUI/output."
+    DESCRIPTION = "Preview images as a video and optionally save an MP4 or a ProRes 4444 MOV with alpha."
     FUNCTION = "preview"
     OUTPUT_NODE = True
     RETURN_TYPES = ("STRING", "INT", "FLOAT")
@@ -231,10 +233,11 @@ class RPPreviewVideo:
                                   "tooltip": "0 uses the loader FPS when streaming, or 24 otherwise."}),
                 "save_video": ("BOOLEAN", {"default": False}),
                 "filename_prefix": ("STRING", {"default": "RP_Video"}),
-                "crf": ("INT", {"default": 19, "min": 0, "max": 51}),
+                "crf": ("INT", {"default": 19, "min": 0, "max": 51, "tooltip": "Quality for H.264 MP4."}),
                 "keep_source_audio": ("BOOLEAN", {"default": True}),
             },
             "optional": {
+                "output_format": ([MP4, PRORES_ALPHA], {"default": MP4}),
                 "video_stream": (STREAM_TYPE, {"rawLink": True, "lazy": True}),
                 "audio": ("AUDIO", {"lazy": True, "tooltip": "Optional audio for standalone use."}),
             },
@@ -261,7 +264,8 @@ class RPPreviewVideo:
 
     async def preview(self, images, fps, save_video, filename_prefix, crf, keep_source_audio,
                       video_stream=None, audio=None, dynprompt=None, unique_id=None, extra_pnginfo=None,
-                      auth_token_comfy_org=None, api_key_comfy_org=None, comfy_usage_source=None):
+                      auth_token_comfy_org=None, api_key_comfy_org=None, comfy_usage_source=None,
+                      output_format=MP4):
         import folder_paths
         from comfy.model_management import throw_exception_if_processing_interrupted as check_interrupt
         from comfy.utils import ProgressBar
@@ -269,6 +273,7 @@ class RPPreviewVideo:
         from comfy_execution.utils import get_executing_context
 
         rate = Fraction(fps).limit_denominator(100_000) if fps else None
+        with_alpha = output_format == PRORES_ALPHA
         with ExitStack() as stack:
             if video_stream is not None:
                 if not is_link(video_stream):
@@ -304,10 +309,11 @@ class RPPreviewVideo:
                     write_audio(audio, audio_path, check_interrupt)
                 audio_start, tempo, total = 0, 1, images.shape[0]
 
-            path, preview = stack.enter_context(
-                video_destination(folder_paths, save_video, filename_prefix, images.shape[1:3])
+            size = images.shape[1:3]
+            path, output = stack.enter_context(
+                video_destination(folder_paths, save_video, filename_prefix, size, ".mov" if with_alpha else ".mp4")
             )
-            encoder = VideoEncoder(path, rate, crf, audio_path, audio_start, tempo)
+            encoder = VideoEncoder(path, rate, crf, audio_path, audio_start, tempo, with_alpha=with_alpha)
             progress = ProgressBar(max(total, 1), node_id=unique_id)
             with encoder.open(images, check_interrupt) as pipe:
                 if video_stream is not None:
@@ -327,10 +333,19 @@ class RPPreviewVideo:
                         encoder.write(pipe, frame.unsqueeze(0))
                         progress.update(1)
             check_interrupt()
+            preview = output
+            if with_alpha:
+                preview_path, preview = stack.enter_context(video_destination(folder_paths, False, "", size))
+                render_alpha_preview(path, preview_path, size, rate, check_interrupt)
+                check_interrupt()
             progress.update_absolute(encoder.count, encoder.count)
 
-        path = preview.pop("path")
-        return {"ui": {"rp_video": [preview]}, "result": (path, encoder.count, float(rate))}
+        path = output.pop("path")
+        ui = {"rp_video": [preview]}
+        if with_alpha:
+            preview.pop("path")
+            ui["rp_video_export"] = [output]
+        return {"ui": ui, "result": (path, encoder.count, float(rate))}
 
 
 def register_upload():

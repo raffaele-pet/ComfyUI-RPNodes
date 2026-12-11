@@ -17,11 +17,14 @@ function chainCallback(object, property, callback) {
 function addVideoPreview(node) {
     const container = document.createElement("div");
     Object.assign(container.style, {
-        position: "relative",
+        display: "flex",
+        flexDirection: "column",
         width: "100%",
         height: "100%",
         overflow: "hidden",
     });
+    const viewport = document.createElement("div");
+    Object.assign(viewport.style, { position: "relative", flex: "1", minHeight: "0" });
 
     const video = document.createElement("video");
     video.controls = true;
@@ -36,7 +39,13 @@ function addVideoPreview(node) {
         objectFit: "contain",
         display: "block",
     });
-    container.appendChild(video);
+    viewport.appendChild(video);
+
+    const download = document.createElement("a");
+    download.textContent = "Download MOV with alpha";
+    download.style.cssText = "color: var(--input-text, #eaeaea); text-align: center; padding: 4px;";
+    download.hidden = true;
+    container.append(viewport, download);
 
     const widget = node.addDOMWidget("rp-video-preview", "preview", container, {
         serialize: false,
@@ -47,7 +56,7 @@ function addVideoPreview(node) {
     widget.serialize = false;
     widget.hidden = true;
 
-    node.rpShowOutputVideo = (params) => {
+    node.rpShowOutputVideo = (params, exported) => {
         if (params?.filename) {
             const query = new URLSearchParams({ ...params, timestamp: Date.now() });
             video.src = api.apiURL(`/view?${query}`);
@@ -55,6 +64,15 @@ function addVideoPreview(node) {
             video.removeAttribute("src");
         }
         video.load();
+
+        download.hidden = !exported?.filename;
+        if (download.hidden) {
+            download.removeAttribute("href");
+        } else {
+            const { filename, subfolder, type } = exported;
+            download.href = api.apiURL(`/view?${new URLSearchParams({ filename, subfolder, type })}`);
+            download.download = filename;
+        }
 
         const hidden = !params?.filename;
         if (widget.hidden !== hidden) {
@@ -136,7 +154,7 @@ app.registerExtension({
             });
             chainCallback(nodeType.prototype, "onExecuted", function (message) {
                 const preview = message?.rp_video?.[0];
-                if (preview) this.rpShowOutputVideo?.(preview);
+                if (preview) this.rpShowOutputVideo?.(preview, message?.rp_video_export?.[0]);
             });
         }
     },
