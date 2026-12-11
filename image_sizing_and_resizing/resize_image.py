@@ -28,6 +28,7 @@ from .resize_geometry import (
 
 
 _LEGACY_MULTIPLES = {"4", "64", "128", "256", "512"}
+_STRETCH_TO_MULTIPLE = "stretch to multiple"
 _VSR = "nvidia_rtx_vsr"
 
 
@@ -135,6 +136,7 @@ class RPResizeImage(io.ComfyNode):
                     option("scale width", [dimension("width")]),
                     option("scale height", [dimension("height")]),
                     option("scale total pixels", [megapixels]),
+                    option(_STRETCH_TO_MULTIPLE, []),
                     option("match size", [
                         io.MultiType.Input("match", [io.Image, io.Mask],
                                            tooltip="Reference size before alignment. Use multiple = 1 for an exact match."),
@@ -142,7 +144,7 @@ class RPResizeImage(io.ComfyNode):
                     ]),
                 ]),
                 io.Combo.Input("upscale_method", [*UPSCALE_METHODS, _VSR], default="lanczos"),
-                multiple_input(),
+                multiple_input("Round each side to the nearest multiple. 'stretch to multiple' rounds down from the input size."),
                 io.Combo.Input("device", ["cpu", "gpu"], default="cpu",
                                tooltip="Lanczos runs on CPU. RTX VSR uses an NVIDIA GPU."),
             ],
@@ -162,18 +164,22 @@ class RPResizeImage(io.ComfyNode):
     @classmethod
     def execute(cls, image, resize_type, upscale_method, multiple, device, mask=None):
         batch, source_height, source_width, _ = image.shape
-        width, height = _target_size(resize_type, source_width, source_height)
         keep = resize_type.get("keep_proportion", "stretch")
         position = resize_type.get("crop_position", "center")
-        source_ratio = source_width / source_height
-        if keep == "resize":
-            scale = min(width / source_width, height / source_height)
-            width, height = source_width * scale, source_height * scale
-        elif keep == "total_pixels":
-            area = width * height
-            width, height = math.sqrt(area * source_ratio), math.sqrt(area / source_ratio)
-
-        width, height = align_dimensions(width, height, multiple)
+        if resize_type["resize_type"] == _STRETCH_TO_MULTIPLE:
+            multiple = int(multiple)
+            width = max(multiple, source_width // multiple * multiple)
+            height = max(multiple, source_height // multiple * multiple)
+        else:
+            width, height = _target_size(resize_type, source_width, source_height)
+            if keep == "resize":
+                scale = min(width / source_width, height / source_height)
+                width, height = source_width * scale, source_height * scale
+            elif keep == "total_pixels":
+                area = width * height
+                source_ratio = source_width / source_height
+                width, height = math.sqrt(area * source_ratio), math.sqrt(area / source_ratio)
+            width, height = align_dimensions(width, height, multiple)
 
         compute_device = model_management.get_torch_device() if device == "gpu" and upscale_method != "lanczos" else "cpu"
         image = image.to(compute_device)

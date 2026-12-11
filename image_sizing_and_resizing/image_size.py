@@ -30,9 +30,8 @@ def megapixels_input():
                           tooltip="Target pixel count. 1 MP is 1024 × 1024 pixels.")
 
 
-def multiple_input():
-    return io.Combo.Input("multiple", list(MULTIPLE_HINTS), default="2",
-                          tooltip="Round each side to the nearest selected multiple.",
+def multiple_input(tooltip="Round each side to the nearest selected multiple."):
+    return io.Combo.Input("multiple", list(MULTIPLE_HINTS), default="2", tooltip=tooltip,
                           extra_dict={"rp_multiple_hints": MULTIPLE_HINTS})
 
 
