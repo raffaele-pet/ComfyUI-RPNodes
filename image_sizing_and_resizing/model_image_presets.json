@@ -1,0 +1,3162 @@
+{
+  "FLUX.3 Klein": {
+    "0.5625 MP ~ 0.75K (768 × 768)": [
+      {
+        "ratio": "1:1",
+        "label": "Square",
+        "width": 768,
+        "height": 768
+      },
+      {
+        "ratio": "3:7",
+        "label": "Portrait Ultrawide",
+        "width": 496,
+        "height": 1168
+      },
+      {
+        "ratio": "1:2",
+        "label": "Tall Portrait",
+        "width": 528,
+        "height": 1088
+      },
+      {
+        "ratio": "9:16",
+        "label": "Portrait Widescreen",
+        "width": 576,
+        "height": 1024
+      },
+      {
+        "ratio": "3:5",
+        "label": "Portrait Tall Photo",
+        "width": 592,
+        "height": 976
+      },
+      {
+        "ratio": "5:8",
+        "label": "Portrait Wide",
+        "width": 592,
+        "height": 976
+      },
+      {
+        "ratio": "2:3",
+        "label": "Portrait Photo",
+        "width": 624,
+        "height": 928
+      },
+      {
+        "ratio": "5:7",
+        "label": "Portrait Print",
+        "width": 640,
+        "height": 896
+      },
+      {
+        "ratio": "3:4",
+        "label": "Portrait Standard",
+        "width": 656,
+        "height": 880
+      },
+      {
+        "ratio": "7:9",
+        "label": "Portrait Classic",
+        "width": 672,
+        "height": 864
+      },
+      {
+        "ratio": "4:5",
+        "label": "Portrait Social",
+        "width": 672,
+        "height": 848
+      },
+      {
+        "ratio": "5:4",
+        "label": "Landscape Social",
+        "width": 848,
+        "height": 672
+      },
+      {
+        "ratio": "9:7",
+        "label": "Landscape Classic",
+        "width": 864,
+        "height": 672
+      },
+      {
+        "ratio": "4:3",
+        "label": "Standard",
+        "width": 880,
+        "height": 656
+      },
+      {
+        "ratio": "7:5",
+        "label": "Landscape Print",
+        "width": 896,
+        "height": 640
+      },
+      {
+        "ratio": "3:2",
+        "label": "Photo",
+        "width": 928,
+        "height": 624
+      },
+      {
+        "ratio": "8:5",
+        "label": "Widescreen Photo",
+        "width": 976,
+        "height": 592
+      },
+      {
+        "ratio": "5:3",
+        "label": "Wide Landscape",
+        "width": 976,
+        "height": 592
+      },
+      {
+        "ratio": "16:9",
+        "label": "Widescreen",
+        "width": 1024,
+        "height": 576
+      },
+      {
+        "ratio": "2:1",
+        "label": "Panoramic",
+        "width": 1088,
+        "height": 528
+      },
+      {
+        "ratio": "21:9",
+        "label": "Ultrawide",
+        "width": 1168,
+        "height": 496
+      }
+    ],
+    "1 MP ~ 1K (1024 × 1024)": [
+      {
+        "ratio": "1:1",
+        "label": "Square",
+        "width": 1024,
+        "height": 1024
+      },
+      {
+        "ratio": "3:7",
+        "label": "Portrait Ultrawide",
+        "width": 656,
+        "height": 1568
+      },
+      {
+        "ratio": "1:2",
+        "label": "Tall Portrait",
+        "width": 720,
+        "height": 1440
+      },
+      {
+        "ratio": "9:16",
+        "label": "Portrait Widescreen",
+        "width": 768,
+        "height": 1360
+      },
+      {
+        "ratio": "3:5",
+        "label": "Portrait Tall Photo",
+        "width": 784,
+        "height": 1312
+      },
+      {
+        "ratio": "5:8",
+        "label": "Portrait Wide",
+        "width": 800,
+        "height": 1280
+      },
+      {
+        "ratio": "2:3",
+        "label": "Portrait Photo",
+        "width": 832,
+        "height": 1248
+      },
+      {
+        "ratio": "5:7",
+        "label": "Portrait Print",
+        "width": 864,
+        "height": 1200
+      },
+      {
+        "ratio": "3:4",
+        "label": "Portrait Standard",
+        "width": 880,
+        "height": 1168
+      },
+      {
+        "ratio": "7:9",
+        "label": "Portrait Classic",
+        "width": 896,
+        "height": 1152
+      },
+      {
+        "ratio": "4:5",
+        "label": "Portrait Social",
+        "width": 912,
+        "height": 1136
+      },
+      {
+        "ratio": "5:4",
+        "label": "Landscape Social",
+        "width": 1136,
+        "height": 912
+      },
+      {
+        "ratio": "9:7",
+        "label": "Landscape Classic",
+        "width": 1152,
+        "height": 896
+      },
+      {
+        "ratio": "4:3",
+        "label": "Standard",
+        "width": 1168,
+        "height": 880
+      },
+      {
+        "ratio": "7:5",
+        "label": "Landscape Print",
+        "width": 1200,
+        "height": 864
+      },
+      {
+        "ratio": "3:2",
+        "label": "Photo",
+        "width": 1248,
+        "height": 832
+      },
+      {
+        "ratio": "8:5",
+        "label": "Widescreen Photo",
+        "width": 1280,
+        "height": 800
+      },
+      {
+        "ratio": "5:3",
+        "label": "Wide Landscape",
+        "width": 1312,
+        "height": 784
+      },
+      {
+        "ratio": "16:9",
+        "label": "Widescreen",
+        "width": 1360,
+        "height": 768
+      },
+      {
+        "ratio": "2:1",
+        "label": "Panoramic",
+        "width": 1440,
+        "height": 720
+      },
+      {
+        "ratio": "21:9",
+        "label": "Ultrawide",
+        "width": 1568,
+        "height": 656
+      }
+    ],
+    "2.25 MP ~ 1.5K (1536 × 1536)": [
+      {
+        "ratio": "1:1",
+        "label": "Square",
+        "width": 1536,
+        "height": 1536
+      },
+      {
+        "ratio": "3:7",
+        "label": "Portrait Ultrawide",
+        "width": 992,
+        "height": 2352
+      },
+      {
+        "ratio": "1:2",
+        "label": "Tall Portrait",
+        "width": 1072,
+        "height": 2176
+      },
+      {
+        "ratio": "9:16",
+        "label": "Portrait Widescreen",
+        "width": 1152,
+        "height": 2048
+      },
+      {
+        "ratio": "3:5",
+        "label": "Portrait Tall Photo",
+        "width": 1184,
+        "height": 1968
+      },
+      {
+        "ratio": "5:8",
+        "label": "Portrait Wide",
+        "width": 1200,
+        "height": 1936
+      },
+      {
+        "ratio": "2:3",
+        "label": "Portrait Photo",
+        "width": 1248,
+        "height": 1872
+      },
+      {
+        "ratio": "5:7",
+        "label": "Portrait Print",
+        "width": 1296,
+        "height": 1808
+      },
+      {
+        "ratio": "3:4",
+        "label": "Portrait Standard",
+        "width": 1328,
+        "height": 1760
+      },
+      {
+        "ratio": "7:9",
+        "label": "Portrait Classic",
+        "width": 1344,
+        "height": 1728
+      },
+      {
+        "ratio": "4:5",
+        "label": "Portrait Social",
+        "width": 1360,
+        "height": 1712
+      },
+      {
+        "ratio": "5:4",
+        "label": "Landscape Social",
+        "width": 1712,
+        "height": 1360
+      },
+      {
+        "ratio": "9:7",
+        "label": "Landscape Classic",
+        "width": 1728,
+        "height": 1344
+      },
+      {
+        "ratio": "4:3",
+        "label": "Standard",
+        "width": 1760,
+        "height": 1328
+      },
+      {
+        "ratio": "7:5",
+        "label": "Landscape Print",
+        "width": 1808,
+        "height": 1296
+      },
+      {
+        "ratio": "3:2",
+        "label": "Photo",
+        "width": 1872,
+        "height": 1248
+      },
+      {
+        "ratio": "8:5",
+        "label": "Widescreen Photo",
+        "width": 1936,
+        "height": 1200
+      },
+      {
+        "ratio": "5:3",
+        "label": "Wide Landscape",
+        "width": 1968,
+        "height": 1184
+      },
+      {
+        "ratio": "16:9",
+        "label": "Widescreen",
+        "width": 2048,
+        "height": 1152
+      },
+      {
+        "ratio": "2:1",
+        "label": "Panoramic",
+        "width": 2176,
+        "height": 1072
+      },
+      {
+        "ratio": "21:9",
+        "label": "Ultrawide",
+        "width": 2352,
+        "height": 992
+      }
+    ],
+    "4 MP ~ 2K (2048 × 2048)": [
+      {
+        "ratio": "1:1",
+        "label": "Square",
+        "width": 2048,
+        "height": 2048
+      },
+      {
+        "ratio": "3:7",
+        "label": "Portrait Ultrawide",
+        "width": 1328,
+        "height": 3136
+      },
+      {
+        "ratio": "1:2",
+        "label": "Tall Portrait",
+        "width": 1440,
+        "height": 2896
+      },
+      {
+        "ratio": "9:16",
+        "label": "Portrait Widescreen",
+        "width": 1536,
+        "height": 2720
+      },
+      {
+        "ratio": "3:5",
+        "label": "Portrait Tall Photo",
+        "width": 1584,
+        "height": 2640
+      },
+      {
+        "ratio": "5:8",
+        "label": "Portrait Wide",
+        "width": 1616,
+        "height": 2576
+      },
+      {
+        "ratio": "2:3",
+        "label": "Portrait Photo",
+        "width": 1664,
+        "height": 2496
+      },
+      {
+        "ratio": "5:7",
+        "label": "Portrait Print",
+        "width": 1728,
+        "height": 2416
+      },
+      {
+        "ratio": "3:4",
+        "label": "Portrait Standard",
+        "width": 1760,
+        "height": 2368
+      },
+      {
+        "ratio": "7:9",
+        "label": "Portrait Classic",
+        "width": 1792,
+        "height": 2320
+      },
+      {
+        "ratio": "4:5",
+        "label": "Portrait Social",
+        "width": 1824,
+        "height": 2288
+      },
+      {
+        "ratio": "5:4",
+        "label": "Landscape Social",
+        "width": 2288,
+        "height": 1824
+      },
+      {
+        "ratio": "9:7",
+        "label": "Landscape Classic",
+        "width": 2320,
+        "height": 1792
+      },
+      {
+        "ratio": "4:3",
+        "label": "Standard",
+        "width": 2368,
+        "height": 1760
+      },
+      {
+        "ratio": "7:5",
+        "label": "Landscape Print",
+        "width": 2416,
+        "height": 1728
+      },
+      {
+        "ratio": "3:2",
+        "label": "Photo",
+        "width": 2496,
+        "height": 1664
+      },
+      {
+        "ratio": "8:5",
+        "label": "Widescreen Photo",
+        "width": 2576,
+        "height": 1616
+      },
+      {
+        "ratio": "5:3",
+        "label": "Wide Landscape",
+        "width": 2640,
+        "height": 1584
+      },
+      {
+        "ratio": "16:9",
+        "label": "Widescreen",
+        "width": 2720,
+        "height": 1536
+      },
+      {
+        "ratio": "2:1",
+        "label": "Panoramic",
+        "width": 2896,
+        "height": 1440
+      },
+      {
+        "ratio": "21:9",
+        "label": "Ultrawide",
+        "width": 3136,
+        "height": 1328
+      }
+    ],
+    "16 MP ~ 4K (4096 × 4096)": [
+      {
+        "ratio": "1:1",
+        "label": "Square",
+        "width": 4096,
+        "height": 4096
+      },
+      {
+        "ratio": "3:7",
+        "label": "Portrait Ultrawide",
+        "width": 2672,
+        "height": 6256
+      },
+      {
+        "ratio": "1:2",
+        "label": "Tall Portrait",
+        "width": 2896,
+        "height": 5792
+      },
+      {
+        "ratio": "9:16",
+        "label": "Portrait Widescreen",
+        "width": 3072,
+        "height": 5456
+      },
+      {
+        "ratio": "3:5",
+        "label": "Portrait Tall Photo",
+        "width": 3168,
+        "height": 5280
+      },
+      {
+        "ratio": "5:8",
+        "label": "Portrait Wide",
+        "width": 3232,
+        "height": 5168
+      },
+      {
+        "ratio": "2:3",
+        "label": "Portrait Photo",
+        "width": 3344,
+        "height": 5008
+      },
+      {
+        "ratio": "5:7",
+        "label": "Portrait Print",
+        "width": 3456,
+        "height": 4832
+      },
+      {
+        "ratio": "3:4",
+        "label": "Portrait Standard",
+        "width": 3536,
+        "height": 4720
+      },
+      {
+        "ratio": "7:9",
+        "label": "Portrait Classic",
+        "width": 3600,
+        "height": 4640
+      },
+      {
+        "ratio": "4:5",
+        "label": "Portrait Social",
+        "width": 3664,
+        "height": 4576
+      },
+      {
+        "ratio": "5:4",
+        "label": "Landscape Social",
+        "width": 4576,
+        "height": 3664
+      },
+      {
+        "ratio": "9:7",
+        "label": "Landscape Classic",
+        "width": 4640,
+        "height": 3600
+      },
+      {
+        "ratio": "4:3",
+        "label": "Standard",
+        "width": 4720,
+        "height": 3536
+      },
+      {
+        "ratio": "7:5",
+        "label": "Landscape Print",
+        "width": 4832,
+        "height": 3456
+      },
+      {
+        "ratio": "3:2",
+        "label": "Photo",
+        "width": 5008,
+        "height": 3344
+      },
+      {
+        "ratio": "8:5",
+        "label": "Widescreen Photo",
+        "width": 5168,
+        "height": 3232
+      },
+      {
+        "ratio": "5:3",
+        "label": "Wide Landscape",
+        "width": 5280,
+        "height": 3168
+      },
+      {
+        "ratio": "16:9",
+        "label": "Widescreen",
+        "width": 5456,
+        "height": 3072
+      },
+      {
+        "ratio": "2:1",
+        "label": "Panoramic",
+        "width": 5792,
+        "height": 2896
+      },
+      {
+        "ratio": "21:9",
+        "label": "Ultrawide",
+        "width": 6256,
+        "height": 2672
+      }
+    ]
+  },
+  "FLUX.2 Klein": {
+    "0.5625 MP ~ 0.75K (768 × 768)": [
+      {
+        "ratio": "1:1",
+        "label": "Square",
+        "width": 768,
+        "height": 768
+      },
+      {
+        "ratio": "3:7",
+        "label": "Portrait Ultrawide",
+        "width": 496,
+        "height": 1168
+      },
+      {
+        "ratio": "1:2",
+        "label": "Tall Portrait",
+        "width": 544,
+        "height": 1088
+      },
+      {
+        "ratio": "9:16",
+        "label": "Portrait Widescreen",
+        "width": 576,
+        "height": 1024
+      },
+      {
+        "ratio": "3:5",
+        "label": "Portrait Tall Photo",
+        "width": 592,
+        "height": 992
+      },
+      {
+        "ratio": "5:8",
+        "label": "Portrait Wide",
+        "width": 608,
+        "height": 976
+      },
+      {
+        "ratio": "2:3",
+        "label": "Portrait Photo",
+        "width": 624,
+        "height": 944
+      },
+      {
+        "ratio": "5:7",
+        "label": "Portrait Print",
+        "width": 656,
+        "height": 912
+      },
+      {
+        "ratio": "3:4",
+        "label": "Portrait Standard",
+        "width": 672,
+        "height": 880
+      },
+      {
+        "ratio": "7:9",
+        "label": "Portrait Classic",
+        "width": 672,
+        "height": 864
+      },
+      {
+        "ratio": "4:5",
+        "label": "Portrait Social",
+        "width": 688,
+        "height": 864
+      },
+      {
+        "ratio": "5:4",
+        "label": "Landscape Social",
+        "width": 864,
+        "height": 688
+      },
+      {
+        "ratio": "9:7",
+        "label": "Landscape Classic",
+        "width": 864,
+        "height": 672
+      },
+      {
+        "ratio": "4:3",
+        "label": "Standard",
+        "width": 880,
+        "height": 672
+      },
+      {
+        "ratio": "7:5",
+        "label": "Landscape Print",
+        "width": 912,
+        "height": 656
+      },
+      {
+        "ratio": "3:2",
+        "label": "Photo",
+        "width": 944,
+        "height": 624
+      },
+      {
+        "ratio": "8:5",
+        "label": "Widescreen Photo",
+        "width": 976,
+        "height": 608
+      },
+      {
+        "ratio": "5:3",
+        "label": "Wide Landscape",
+        "width": 992,
+        "height": 592
+      },
+      {
+        "ratio": "16:9",
+        "label": "Widescreen",
+        "width": 1024,
+        "height": 576
+      },
+      {
+        "ratio": "2:1",
+        "label": "Panoramic",
+        "width": 1088,
+        "height": 544
+      },
+      {
+        "ratio": "21:9",
+        "label": "Ultrawide",
+        "width": 1168,
+        "height": 496
+      }
+    ],
+    "1 MP ~ 1K (1024 × 1024)": [
+      {
+        "ratio": "1:1",
+        "label": "Square",
+        "width": 1024,
+        "height": 1024
+      },
+      {
+        "ratio": "3:7",
+        "label": "Portrait Ultrawide",
+        "width": 672,
+        "height": 1568
+      },
+      {
+        "ratio": "1:2",
+        "label": "Tall Portrait",
+        "width": 720,
+        "height": 1456
+      },
+      {
+        "ratio": "9:16",
+        "label": "Portrait Widescreen",
+        "width": 768,
+        "height": 1360
+      },
+      {
+        "ratio": "3:5",
+        "label": "Portrait Tall Photo",
+        "width": 800,
+        "height": 1328
+      },
+      {
+        "ratio": "5:8",
+        "label": "Portrait Wide",
+        "width": 816,
+        "height": 1296
+      },
+      {
+        "ratio": "2:3",
+        "label": "Portrait Photo",
+        "width": 832,
+        "height": 1248
+      },
+      {
+        "ratio": "5:7",
+        "label": "Portrait Print",
+        "width": 864,
+        "height": 1216
+      },
+      {
+        "ratio": "3:4",
+        "label": "Portrait Standard",
+        "width": 880,
+        "height": 1184
+      },
+      {
+        "ratio": "7:9",
+        "label": "Portrait Classic",
+        "width": 896,
+        "height": 1168
+      },
+      {
+        "ratio": "4:5",
+        "label": "Portrait Social",
+        "width": 912,
+        "height": 1152
+      },
+      {
+        "ratio": "5:4",
+        "label": "Landscape Social",
+        "width": 1152,
+        "height": 912
+      },
+      {
+        "ratio": "9:7",
+        "label": "Landscape Classic",
+        "width": 1168,
+        "height": 896
+      },
+      {
+        "ratio": "4:3",
+        "label": "Standard",
+        "width": 1184,
+        "height": 880
+      },
+      {
+        "ratio": "7:5",
+        "label": "Landscape Print",
+        "width": 1216,
+        "height": 864
+      },
+      {
+        "ratio": "3:2",
+        "label": "Photo",
+        "width": 1248,
+        "height": 832
+      },
+      {
+        "ratio": "8:5",
+        "label": "Widescreen Photo",
+        "width": 1296,
+        "height": 816
+      },
+      {
+        "ratio": "5:3",
+        "label": "Wide Landscape",
+        "width": 1328,
+        "height": 800
+      },
+      {
+        "ratio": "16:9",
+        "label": "Widescreen",
+        "width": 1360,
+        "height": 768
+      },
+      {
+        "ratio": "2:1",
+        "label": "Panoramic",
+        "width": 1456,
+        "height": 720
+      },
+      {
+        "ratio": "21:9",
+        "label": "Ultrawide",
+        "width": 1568,
+        "height": 672
+      }
+    ],
+    "2.25 MP ~ 1.5K (1536 × 1536)": [
+      {
+        "ratio": "1:1",
+        "label": "Square",
+        "width": 1536,
+        "height": 1536
+      },
+      {
+        "ratio": "3:7",
+        "label": "Portrait Ultrawide",
+        "width": 1008,
+        "height": 2352
+      },
+      {
+        "ratio": "1:2",
+        "label": "Tall Portrait",
+        "width": 1088,
+        "height": 2176
+      },
+      {
+        "ratio": "9:16",
+        "label": "Portrait Widescreen",
+        "width": 1152,
+        "height": 2048
+      },
+      {
+        "ratio": "3:5",
+        "label": "Portrait Tall Photo",
+        "width": 1184,
+        "height": 1984
+      },
+      {
+        "ratio": "5:8",
+        "label": "Portrait Wide",
+        "width": 1216,
+        "height": 1936
+      },
+      {
+        "ratio": "2:3",
+        "label": "Portrait Photo",
+        "width": 1248,
+        "height": 1888
+      },
+      {
+        "ratio": "5:7",
+        "label": "Portrait Print",
+        "width": 1296,
+        "height": 1824
+      },
+      {
+        "ratio": "3:4",
+        "label": "Portrait Standard",
+        "width": 1328,
+        "height": 1776
+      },
+      {
+        "ratio": "7:9",
+        "label": "Portrait Classic",
+        "width": 1360,
+        "height": 1744
+      },
+      {
+        "ratio": "4:5",
+        "label": "Portrait Social",
+        "width": 1376,
+        "height": 1712
+      },
+      {
+        "ratio": "5:4",
+        "label": "Landscape Social",
+        "width": 1712,
+        "height": 1376
+      },
+      {
+        "ratio": "9:7",
+        "label": "Landscape Classic",
+        "width": 1744,
+        "height": 1360
+      },
+      {
+        "ratio": "4:3",
+        "label": "Standard",
+        "width": 1776,
+        "height": 1328
+      },
+      {
+        "ratio": "7:5",
+        "label": "Landscape Print",
+        "width": 1824,
+        "height": 1296
+      },
+      {
+        "ratio": "3:2",
+        "label": "Photo",
+        "width": 1888,
+        "height": 1248
+      },
+      {
+        "ratio": "8:5",
+        "label": "Widescreen Photo",
+        "width": 1936,
+        "height": 1216
+      },
+      {
+        "ratio": "5:3",
+        "label": "Wide Landscape",
+        "width": 1984,
+        "height": 1184
+      },
+      {
+        "ratio": "16:9",
+        "label": "Widescreen",
+        "width": 2048,
+        "height": 1152
+      },
+      {
+        "ratio": "2:1",
+        "label": "Panoramic",
+        "width": 2176,
+        "height": 1088
+      },
+      {
+        "ratio": "21:9",
+        "label": "Ultrawide",
+        "width": 2352,
+        "height": 1008
+      }
+    ],
+    "4 MP ~ 2K (2048 × 2048)": [
+      {
+        "ratio": "1:1",
+        "label": "Square",
+        "width": 2048,
+        "height": 2048
+      },
+      {
+        "ratio": "3:7",
+        "label": "Portrait Ultrawide",
+        "width": 1344,
+        "height": 3136
+      },
+      {
+        "ratio": "1:2",
+        "label": "Tall Portrait",
+        "width": 1456,
+        "height": 2896
+      },
+      {
+        "ratio": "9:16",
+        "label": "Portrait Widescreen",
+        "width": 1536,
+        "height": 2736
+      },
+      {
+        "ratio": "3:5",
+        "label": "Portrait Tall Photo",
+        "width": 1584,
+        "height": 2640
+      },
+      {
+        "ratio": "5:8",
+        "label": "Portrait Wide",
+        "width": 1616,
+        "height": 2592
+      },
+      {
+        "ratio": "2:3",
+        "label": "Portrait Photo",
+        "width": 1680,
+        "height": 2512
+      },
+      {
+        "ratio": "5:7",
+        "label": "Portrait Print",
+        "width": 1728,
+        "height": 2416
+      },
+      {
+        "ratio": "3:4",
+        "label": "Portrait Standard",
+        "width": 1776,
+        "height": 2368
+      },
+      {
+        "ratio": "7:9",
+        "label": "Portrait Classic",
+        "width": 1808,
+        "height": 2320
+      },
+      {
+        "ratio": "4:5",
+        "label": "Portrait Social",
+        "width": 1824,
+        "height": 2288
+      },
+      {
+        "ratio": "5:4",
+        "label": "Landscape Social",
+        "width": 2288,
+        "height": 1824
+      },
+      {
+        "ratio": "9:7",
+        "label": "Landscape Classic",
+        "width": 2320,
+        "height": 1808
+      },
+      {
+        "ratio": "4:3",
+        "label": "Standard",
+        "width": 2368,
+        "height": 1776
+      },
+      {
+        "ratio": "7:5",
+        "label": "Landscape Print",
+        "width": 2416,
+        "height": 1728
+      },
+      {
+        "ratio": "3:2",
+        "label": "Photo",
+        "width": 2512,
+        "height": 1680
+      },
+      {
+        "ratio": "8:5",
+        "label": "Widescreen Photo",
+        "width": 2592,
+        "height": 1616
+      },
+      {
+        "ratio": "5:3",
+        "label": "Wide Landscape",
+        "width": 2640,
+        "height": 1584
+      },
+      {
+        "ratio": "16:9",
+        "label": "Widescreen",
+        "width": 2736,
+        "height": 1536
+      },
+      {
+        "ratio": "2:1",
+        "label": "Panoramic",
+        "width": 2896,
+        "height": 1456
+      },
+      {
+        "ratio": "21:9",
+        "label": "Ultrawide",
+        "width": 3136,
+        "height": 1344
+      }
+    ]
+  },
+  "Krea 2": {
+    "1 MP ~ 1K (1024 × 1024)": [
+      {
+        "ratio": "1:1",
+        "label": "Square",
+        "width": 1024,
+        "height": 1024
+      },
+      {
+        "ratio": "3:7",
+        "label": "Portrait Ultrawide",
+        "width": 672,
+        "height": 1568
+      },
+      {
+        "ratio": "1:2",
+        "label": "Tall Portrait",
+        "width": 720,
+        "height": 1440
+      },
+      {
+        "ratio": "9:16",
+        "label": "Portrait Widescreen",
+        "width": 720,
+        "height": 1280
+      },
+      {
+        "ratio": "3:5",
+        "label": "Portrait Tall Photo",
+        "width": 816,
+        "height": 1360
+      },
+      {
+        "ratio": "5:8",
+        "label": "Portrait Wide",
+        "width": 800,
+        "height": 1280
+      },
+      {
+        "ratio": "2:3",
+        "label": "Portrait Photo",
+        "width": 832,
+        "height": 1248
+      },
+      {
+        "ratio": "13:19",
+        "label": "Krea Portrait",
+        "width": 832,
+        "height": 1216
+      },
+      {
+        "ratio": "5:7",
+        "label": "Portrait Print",
+        "width": 880,
+        "height": 1232
+      },
+      {
+        "ratio": "3:4",
+        "label": "Portrait Standard",
+        "width": 864,
+        "height": 1152
+      },
+      {
+        "ratio": "7:9",
+        "label": "Portrait Classic",
+        "width": 896,
+        "height": 1152
+      },
+      {
+        "ratio": "4:5",
+        "label": "Portrait Social",
+        "width": 896,
+        "height": 1120
+      },
+      {
+        "ratio": "5:4",
+        "label": "Landscape Social",
+        "width": 1120,
+        "height": 896
+      },
+      {
+        "ratio": "9:7",
+        "label": "Landscape Classic",
+        "width": 1152,
+        "height": 896
+      },
+      {
+        "ratio": "4:3",
+        "label": "Standard",
+        "width": 1152,
+        "height": 864
+      },
+      {
+        "ratio": "7:5",
+        "label": "Landscape Print",
+        "width": 1232,
+        "height": 880
+      },
+      {
+        "ratio": "3:2",
+        "label": "Photo",
+        "width": 1248,
+        "height": 832
+      },
+      {
+        "ratio": "19:13",
+        "label": "Krea Landscape",
+        "width": 1216,
+        "height": 832
+      },
+      {
+        "ratio": "8:5",
+        "label": "Widescreen Photo",
+        "width": 1280,
+        "height": 800
+      },
+      {
+        "ratio": "5:3",
+        "label": "Wide Landscape",
+        "width": 1360,
+        "height": 816
+      },
+      {
+        "ratio": "16:9",
+        "label": "Widescreen",
+        "width": 1280,
+        "height": 720
+      },
+      {
+        "ratio": "2:1",
+        "label": "Panoramic",
+        "width": 1440,
+        "height": 720
+      },
+      {
+        "ratio": "21:9",
+        "label": "Ultrawide",
+        "width": 1680,
+        "height": 720
+      }
+    ],
+    "4 MP ~ 2K (2048 × 2048)": [
+      {
+        "ratio": "1:1",
+        "label": "Square",
+        "width": 2048,
+        "height": 2048
+      },
+      {
+        "ratio": "3:7",
+        "label": "Portrait Ultrawide",
+        "width": 864,
+        "height": 2016
+      },
+      {
+        "ratio": "1:2",
+        "label": "Tall Portrait",
+        "width": 1024,
+        "height": 2048
+      },
+      {
+        "ratio": "9:16",
+        "label": "Portrait Widescreen",
+        "width": 1152,
+        "height": 2048
+      },
+      {
+        "ratio": "3:5",
+        "label": "Portrait Tall Photo",
+        "width": 1200,
+        "height": 2000
+      },
+      {
+        "ratio": "5:8",
+        "label": "Portrait Wide",
+        "width": 1280,
+        "height": 2048
+      },
+      {
+        "ratio": "2:3",
+        "label": "Portrait Photo",
+        "width": 1344,
+        "height": 2016
+      },
+      {
+        "ratio": "13:19",
+        "label": "Krea Portrait",
+        "width": 1408,
+        "height": 2048
+      },
+      {
+        "ratio": "5:7",
+        "label": "Portrait Print",
+        "width": 1440,
+        "height": 2016
+      },
+      {
+        "ratio": "3:4",
+        "label": "Portrait Standard",
+        "width": 1536,
+        "height": 2048
+      },
+      {
+        "ratio": "7:9",
+        "label": "Portrait Classic",
+        "width": 1568,
+        "height": 2016
+      },
+      {
+        "ratio": "4:5",
+        "label": "Portrait Social",
+        "width": 1600,
+        "height": 2000
+      },
+      {
+        "ratio": "5:4",
+        "label": "Landscape Social",
+        "width": 2000,
+        "height": 1600
+      },
+      {
+        "ratio": "9:7",
+        "label": "Landscape Classic",
+        "width": 2016,
+        "height": 1568
+      },
+      {
+        "ratio": "4:3",
+        "label": "Standard",
+        "width": 2048,
+        "height": 1536
+      },
+      {
+        "ratio": "7:5",
+        "label": "Landscape Print",
+        "width": 2016,
+        "height": 1440
+      },
+      {
+        "ratio": "3:2",
+        "label": "Photo",
+        "width": 2016,
+        "height": 1344
+      },
+      {
+        "ratio": "19:13",
+        "label": "Krea Landscape",
+        "width": 2048,
+        "height": 1408
+      },
+      {
+        "ratio": "8:5",
+        "label": "Widescreen Photo",
+        "width": 2048,
+        "height": 1280
+      },
+      {
+        "ratio": "5:3",
+        "label": "Wide Landscape",
+        "width": 2000,
+        "height": 1200
+      },
+      {
+        "ratio": "16:9",
+        "label": "Widescreen",
+        "width": 2048,
+        "height": 1152
+      },
+      {
+        "ratio": "2:1",
+        "label": "Panoramic",
+        "width": 2048,
+        "height": 1024
+      },
+      {
+        "ratio": "21:9",
+        "label": "Ultrawide",
+        "width": 2016,
+        "height": 864
+      }
+    ]
+  },
+  "MOSS-Image (Base / SFT)": {
+    "0.25 MP ~ 0.5K (512 × 512)": [
+      {
+        "ratio": "1:1",
+        "label": "Square",
+        "width": 512,
+        "height": 512
+      },
+      {
+        "ratio": "1:8",
+        "label": "Portrait Extreme",
+        "width": 176,
+        "height": 1456
+      },
+      {
+        "ratio": "1:4",
+        "label": "Portrait Panorama",
+        "width": 256,
+        "height": 1024
+      },
+      {
+        "ratio": "1:3",
+        "label": "Portrait Wide",
+        "width": 288,
+        "height": 880
+      },
+      {
+        "ratio": "3:7",
+        "label": "Portrait Ultrawide",
+        "width": 336,
+        "height": 784
+      },
+      {
+        "ratio": "1:2",
+        "label": "Tall Portrait",
+        "width": 368,
+        "height": 720
+      },
+      {
+        "ratio": "9:16",
+        "label": "Portrait Widescreen",
+        "width": 384,
+        "height": 688
+      },
+      {
+        "ratio": "3:5",
+        "label": "Portrait Tall Photo",
+        "width": 400,
+        "height": 656
+      },
+      {
+        "ratio": "5:8",
+        "label": "Portrait Wide",
+        "width": 400,
+        "height": 640
+      },
+      {
+        "ratio": "2:3",
+        "label": "Portrait Photo",
+        "width": 416,
+        "height": 624
+      },
+      {
+        "ratio": "5:7",
+        "label": "Portrait Print",
+        "width": 432,
+        "height": 608
+      },
+      {
+        "ratio": "3:4",
+        "label": "Portrait Standard",
+        "width": 448,
+        "height": 592
+      },
+      {
+        "ratio": "7:9",
+        "label": "Portrait Classic",
+        "width": 448,
+        "height": 576
+      },
+      {
+        "ratio": "4:5",
+        "label": "Portrait Social",
+        "width": 464,
+        "height": 576
+      },
+      {
+        "ratio": "5:4",
+        "label": "Landscape Social",
+        "width": 576,
+        "height": 464
+      },
+      {
+        "ratio": "9:7",
+        "label": "Landscape Classic",
+        "width": 576,
+        "height": 448
+      },
+      {
+        "ratio": "4:3",
+        "label": "Standard",
+        "width": 592,
+        "height": 448
+      },
+      {
+        "ratio": "7:5",
+        "label": "Landscape Print",
+        "width": 608,
+        "height": 432
+      },
+      {
+        "ratio": "3:2",
+        "label": "Photo",
+        "width": 624,
+        "height": 416
+      },
+      {
+        "ratio": "8:5",
+        "label": "Widescreen Photo",
+        "width": 640,
+        "height": 400
+      },
+      {
+        "ratio": "5:3",
+        "label": "Wide Landscape",
+        "width": 656,
+        "height": 400
+      },
+      {
+        "ratio": "16:9",
+        "label": "Widescreen",
+        "width": 688,
+        "height": 384
+      },
+      {
+        "ratio": "2:1",
+        "label": "Panoramic",
+        "width": 720,
+        "height": 368
+      },
+      {
+        "ratio": "21:9",
+        "label": "Ultrawide",
+        "width": 784,
+        "height": 336
+      },
+      {
+        "ratio": "3:1",
+        "label": "Landscape Panorama",
+        "width": 880,
+        "height": 288
+      },
+      {
+        "ratio": "4:1",
+        "label": "Landscape Extreme",
+        "width": 1024,
+        "height": 256
+      },
+      {
+        "ratio": "8:1",
+        "label": "Landscape Ultra Extreme",
+        "width": 1456,
+        "height": 176
+      }
+    ],
+    "1 MP ~ 1K (1024 × 1024)": [
+      {
+        "ratio": "1:1",
+        "label": "Square",
+        "width": 1024,
+        "height": 1024
+      },
+      {
+        "ratio": "1:8",
+        "label": "Portrait Extreme",
+        "width": 368,
+        "height": 2896
+      },
+      {
+        "ratio": "1:4",
+        "label": "Portrait Panorama",
+        "width": 512,
+        "height": 2048
+      },
+      {
+        "ratio": "1:3",
+        "label": "Portrait Wide",
+        "width": 592,
+        "height": 1776
+      },
+      {
+        "ratio": "3:7",
+        "label": "Portrait Ultrawide",
+        "width": 672,
+        "height": 1568
+      },
+      {
+        "ratio": "1:2",
+        "label": "Tall Portrait",
+        "width": 720,
+        "height": 1456
+      },
+      {
+        "ratio": "9:16",
+        "label": "Portrait Widescreen",
+        "width": 768,
+        "height": 1360
+      },
+      {
+        "ratio": "3:5",
+        "label": "Portrait Tall Photo",
+        "width": 800,
+        "height": 1328
+      },
+      {
+        "ratio": "5:8",
+        "label": "Portrait Wide",
+        "width": 816,
+        "height": 1296
+      },
+      {
+        "ratio": "2:3",
+        "label": "Portrait Photo",
+        "width": 832,
+        "height": 1248
+      },
+      {
+        "ratio": "5:7",
+        "label": "Portrait Print",
+        "width": 864,
+        "height": 1216
+      },
+      {
+        "ratio": "3:4",
+        "label": "Portrait Standard",
+        "width": 880,
+        "height": 1184
+      },
+      {
+        "ratio": "7:9",
+        "label": "Portrait Classic",
+        "width": 896,
+        "height": 1168
+      },
+      {
+        "ratio": "4:5",
+        "label": "Portrait Social",
+        "width": 912,
+        "height": 1152
+      },
+      {
+        "ratio": "5:4",
+        "label": "Landscape Social",
+        "width": 1152,
+        "height": 912
+      },
+      {
+        "ratio": "9:7",
+        "label": "Landscape Classic",
+        "width": 1168,
+        "height": 896
+      },
+      {
+        "ratio": "4:3",
+        "label": "Standard",
+        "width": 1184,
+        "height": 880
+      },
+      {
+        "ratio": "7:5",
+        "label": "Landscape Print",
+        "width": 1216,
+        "height": 864
+      },
+      {
+        "ratio": "3:2",
+        "label": "Photo",
+        "width": 1248,
+        "height": 832
+      },
+      {
+        "ratio": "8:5",
+        "label": "Widescreen Photo",
+        "width": 1296,
+        "height": 816
+      },
+      {
+        "ratio": "5:3",
+        "label": "Wide Landscape",
+        "width": 1328,
+        "height": 800
+      },
+      {
+        "ratio": "16:9",
+        "label": "Widescreen",
+        "width": 1360,
+        "height": 768
+      },
+      {
+        "ratio": "2:1",
+        "label": "Panoramic",
+        "width": 1456,
+        "height": 720
+      },
+      {
+        "ratio": "21:9",
+        "label": "Ultrawide",
+        "width": 1568,
+        "height": 672
+      },
+      {
+        "ratio": "3:1",
+        "label": "Landscape Panorama",
+        "width": 1776,
+        "height": 592
+      },
+      {
+        "ratio": "4:1",
+        "label": "Landscape Extreme",
+        "width": 2048,
+        "height": 512
+      },
+      {
+        "ratio": "8:1",
+        "label": "Landscape Ultra Extreme",
+        "width": 2896,
+        "height": 368
+      }
+    ],
+    "1.5 MP (1248 × 1248)": [
+      {
+        "ratio": "1:1",
+        "label": "Square",
+        "width": 1248,
+        "height": 1248
+      },
+      {
+        "ratio": "1:8",
+        "label": "Portrait Extreme",
+        "width": 448,
+        "height": 3552
+      },
+      {
+        "ratio": "1:4",
+        "label": "Portrait Panorama",
+        "width": 624,
+        "height": 2512
+      },
+      {
+        "ratio": "1:3",
+        "label": "Portrait Wide",
+        "width": 720,
+        "height": 2176
+      },
+      {
+        "ratio": "3:7",
+        "label": "Portrait Ultrawide",
+        "width": 816,
+        "height": 1920
+      },
+      {
+        "ratio": "1:2",
+        "label": "Tall Portrait",
+        "width": 880,
+        "height": 1776
+      },
+      {
+        "ratio": "9:16",
+        "label": "Portrait Widescreen",
+        "width": 944,
+        "height": 1680
+      },
+      {
+        "ratio": "3:5",
+        "label": "Portrait Tall Photo",
+        "width": 976,
+        "height": 1616
+      },
+      {
+        "ratio": "5:8",
+        "label": "Portrait Wide",
+        "width": 992,
+        "height": 1584
+      },
+      {
+        "ratio": "2:3",
+        "label": "Portrait Photo",
+        "width": 1024,
+        "height": 1536
+      },
+      {
+        "ratio": "5:7",
+        "label": "Portrait Print",
+        "width": 1056,
+        "height": 1488
+      },
+      {
+        "ratio": "3:4",
+        "label": "Portrait Standard",
+        "width": 1088,
+        "height": 1456
+      },
+      {
+        "ratio": "7:9",
+        "label": "Portrait Classic",
+        "width": 1104,
+        "height": 1424
+      },
+      {
+        "ratio": "4:5",
+        "label": "Portrait Social",
+        "width": 1120,
+        "height": 1408
+      },
+      {
+        "ratio": "5:4",
+        "label": "Landscape Social",
+        "width": 1408,
+        "height": 1120
+      },
+      {
+        "ratio": "9:7",
+        "label": "Landscape Classic",
+        "width": 1424,
+        "height": 1104
+      },
+      {
+        "ratio": "4:3",
+        "label": "Standard",
+        "width": 1456,
+        "height": 1088
+      },
+      {
+        "ratio": "7:5",
+        "label": "Landscape Print",
+        "width": 1488,
+        "height": 1056
+      },
+      {
+        "ratio": "3:2",
+        "label": "Photo",
+        "width": 1536,
+        "height": 1024
+      },
+      {
+        "ratio": "8:5",
+        "label": "Widescreen Photo",
+        "width": 1584,
+        "height": 992
+      },
+      {
+        "ratio": "5:3",
+        "label": "Wide Landscape",
+        "width": 1616,
+        "height": 976
+      },
+      {
+        "ratio": "16:9",
+        "label": "Widescreen",
+        "width": 1680,
+        "height": 944
+      },
+      {
+        "ratio": "2:1",
+        "label": "Panoramic",
+        "width": 1776,
+        "height": 880
+      },
+      {
+        "ratio": "21:9",
+        "label": "Ultrawide",
+        "width": 1920,
+        "height": 816
+      },
+      {
+        "ratio": "3:1",
+        "label": "Landscape Panorama",
+        "width": 2176,
+        "height": 720
+      },
+      {
+        "ratio": "4:1",
+        "label": "Landscape Extreme",
+        "width": 2512,
+        "height": 624
+      },
+      {
+        "ratio": "8:1",
+        "label": "Landscape Ultra Extreme",
+        "width": 3552,
+        "height": 448
+      }
+    ],
+    "2 MP (1456 × 1456)": [
+      {
+        "ratio": "1:1",
+        "label": "Square",
+        "width": 1456,
+        "height": 1456
+      },
+      {
+        "ratio": "1:8",
+        "label": "Portrait Extreme",
+        "width": 512,
+        "height": 4096
+      },
+      {
+        "ratio": "1:4",
+        "label": "Portrait Panorama",
+        "width": 720,
+        "height": 2896
+      },
+      {
+        "ratio": "1:3",
+        "label": "Portrait Wide",
+        "width": 832,
+        "height": 2512
+      },
+      {
+        "ratio": "3:7",
+        "label": "Portrait Ultrawide",
+        "width": 944,
+        "height": 2208
+      },
+      {
+        "ratio": "1:2",
+        "label": "Tall Portrait",
+        "width": 1024,
+        "height": 2048
+      },
+      {
+        "ratio": "9:16",
+        "label": "Portrait Widescreen",
+        "width": 1088,
+        "height": 1936
+      },
+      {
+        "ratio": "3:5",
+        "label": "Portrait Tall Photo",
+        "width": 1120,
+        "height": 1872
+      },
+      {
+        "ratio": "5:8",
+        "label": "Portrait Wide",
+        "width": 1152,
+        "height": 1824
+      },
+      {
+        "ratio": "2:3",
+        "label": "Portrait Photo",
+        "width": 1184,
+        "height": 1776
+      },
+      {
+        "ratio": "5:7",
+        "label": "Portrait Print",
+        "width": 1216,
+        "height": 1712
+      },
+      {
+        "ratio": "3:4",
+        "label": "Portrait Standard",
+        "width": 1248,
+        "height": 1680
+      },
+      {
+        "ratio": "7:9",
+        "label": "Portrait Classic",
+        "width": 1280,
+        "height": 1648
+      },
+      {
+        "ratio": "4:5",
+        "label": "Portrait Social",
+        "width": 1296,
+        "height": 1616
+      },
+      {
+        "ratio": "5:4",
+        "label": "Landscape Social",
+        "width": 1616,
+        "height": 1296
+      },
+      {
+        "ratio": "9:7",
+        "label": "Landscape Classic",
+        "width": 1648,
+        "height": 1280
+      },
+      {
+        "ratio": "4:3",
+        "label": "Standard",
+        "width": 1680,
+        "height": 1248
+      },
+      {
+        "ratio": "7:5",
+        "label": "Landscape Print",
+        "width": 1712,
+        "height": 1216
+      },
+      {
+        "ratio": "3:2",
+        "label": "Photo",
+        "width": 1776,
+        "height": 1184
+      },
+      {
+        "ratio": "8:5",
+        "label": "Widescreen Photo",
+        "width": 1824,
+        "height": 1152
+      },
+      {
+        "ratio": "5:3",
+        "label": "Wide Landscape",
+        "width": 1872,
+        "height": 1120
+      },
+      {
+        "ratio": "16:9",
+        "label": "Widescreen",
+        "width": 1936,
+        "height": 1088
+      },
+      {
+        "ratio": "2:1",
+        "label": "Panoramic",
+        "width": 2048,
+        "height": 1024
+      },
+      {
+        "ratio": "21:9",
+        "label": "Ultrawide",
+        "width": 2208,
+        "height": 944
+      },
+      {
+        "ratio": "3:1",
+        "label": "Landscape Panorama",
+        "width": 2512,
+        "height": 832
+      },
+      {
+        "ratio": "4:1",
+        "label": "Landscape Extreme",
+        "width": 2896,
+        "height": 720
+      },
+      {
+        "ratio": "8:1",
+        "label": "Landscape Ultra Extreme",
+        "width": 4096,
+        "height": 512
+      }
+    ],
+    "4 MP ~ 2K (2048 × 2048)": [
+      {
+        "ratio": "1:1",
+        "label": "Square",
+        "width": 2048,
+        "height": 2048
+      },
+      {
+        "ratio": "1:8",
+        "label": "Portrait Extreme",
+        "width": 720,
+        "height": 5792
+      },
+      {
+        "ratio": "1:4",
+        "label": "Portrait Panorama",
+        "width": 1024,
+        "height": 4096
+      },
+      {
+        "ratio": "1:3",
+        "label": "Portrait Wide",
+        "width": 1184,
+        "height": 3552
+      },
+      {
+        "ratio": "3:7",
+        "label": "Portrait Ultrawide",
+        "width": 1344,
+        "height": 3136
+      },
+      {
+        "ratio": "1:2",
+        "label": "Tall Portrait",
+        "width": 1456,
+        "height": 2896
+      },
+      {
+        "ratio": "9:16",
+        "label": "Portrait Widescreen",
+        "width": 1536,
+        "height": 2736
+      },
+      {
+        "ratio": "3:5",
+        "label": "Portrait Tall Photo",
+        "width": 1584,
+        "height": 2640
+      },
+      {
+        "ratio": "5:8",
+        "label": "Portrait Wide",
+        "width": 1616,
+        "height": 2592
+      },
+      {
+        "ratio": "2:3",
+        "label": "Portrait Photo",
+        "width": 1680,
+        "height": 2512
+      },
+      {
+        "ratio": "5:7",
+        "label": "Portrait Print",
+        "width": 1728,
+        "height": 2416
+      },
+      {
+        "ratio": "3:4",
+        "label": "Portrait Standard",
+        "width": 1776,
+        "height": 2368
+      },
+      {
+        "ratio": "7:9",
+        "label": "Portrait Classic",
+        "width": 1808,
+        "height": 2320
+      },
+      {
+        "ratio": "4:5",
+        "label": "Portrait Social",
+        "width": 1824,
+        "height": 2288
+      },
+      {
+        "ratio": "5:4",
+        "label": "Landscape Social",
+        "width": 2288,
+        "height": 1824
+      },
+      {
+        "ratio": "9:7",
+        "label": "Landscape Classic",
+        "width": 2320,
+        "height": 1808
+      },
+      {
+        "ratio": "4:3",
+        "label": "Standard",
+        "width": 2368,
+        "height": 1776
+      },
+      {
+        "ratio": "7:5",
+        "label": "Landscape Print",
+        "width": 2416,
+        "height": 1728
+      },
+      {
+        "ratio": "3:2",
+        "label": "Photo",
+        "width": 2512,
+        "height": 1680
+      },
+      {
+        "ratio": "8:5",
+        "label": "Widescreen Photo",
+        "width": 2592,
+        "height": 1616
+      },
+      {
+        "ratio": "5:3",
+        "label": "Wide Landscape",
+        "width": 2640,
+        "height": 1584
+      },
+      {
+        "ratio": "16:9",
+        "label": "Widescreen",
+        "width": 2736,
+        "height": 1536
+      },
+      {
+        "ratio": "2:1",
+        "label": "Panoramic",
+        "width": 2896,
+        "height": 1456
+      },
+      {
+        "ratio": "21:9",
+        "label": "Ultrawide",
+        "width": 3136,
+        "height": 1344
+      },
+      {
+        "ratio": "3:1",
+        "label": "Landscape Panorama",
+        "width": 3552,
+        "height": 1184
+      },
+      {
+        "ratio": "4:1",
+        "label": "Landscape Extreme",
+        "width": 4096,
+        "height": 1024
+      },
+      {
+        "ratio": "8:1",
+        "label": "Landscape Ultra Extreme",
+        "width": 5792,
+        "height": 720
+      }
+    ]
+  },
+  "Qwen-Image-2.1": {
+    "1 MP ~ 1K (1024 × 1024)": [
+      {
+        "ratio": "1:1",
+        "label": "Square",
+        "width": 1024,
+        "height": 1024
+      },
+      {
+        "ratio": "3:7",
+        "label": "Portrait Ultrawide",
+        "width": 672,
+        "height": 1568
+      },
+      {
+        "ratio": "1:2",
+        "label": "Tall Portrait",
+        "width": 736,
+        "height": 1440
+      },
+      {
+        "ratio": "9:16",
+        "label": "Portrait Widescreen",
+        "width": 768,
+        "height": 1376
+      },
+      {
+        "ratio": "3:5",
+        "label": "Portrait Tall Photo",
+        "width": 800,
+        "height": 1312
+      },
+      {
+        "ratio": "5:8",
+        "label": "Portrait Wide",
+        "width": 800,
+        "height": 1280
+      },
+      {
+        "ratio": "2:3",
+        "label": "Portrait Photo",
+        "width": 832,
+        "height": 1248
+      },
+      {
+        "ratio": "5:7",
+        "label": "Portrait Print",
+        "width": 864,
+        "height": 1216
+      },
+      {
+        "ratio": "3:4",
+        "label": "Portrait Standard",
+        "width": 896,
+        "height": 1184
+      },
+      {
+        "ratio": "7:9",
+        "label": "Portrait Classic",
+        "width": 896,
+        "height": 1152
+      },
+      {
+        "ratio": "4:5",
+        "label": "Portrait Social",
+        "width": 928,
+        "height": 1152
+      },
+      {
+        "ratio": "5:4",
+        "label": "Landscape Social",
+        "width": 1152,
+        "height": 928
+      },
+      {
+        "ratio": "9:7",
+        "label": "Landscape Classic",
+        "width": 1152,
+        "height": 896
+      },
+      {
+        "ratio": "4:3",
+        "label": "Standard",
+        "width": 1184,
+        "height": 896
+      },
+      {
+        "ratio": "7:5",
+        "label": "Landscape Print",
+        "width": 1216,
+        "height": 864
+      },
+      {
+        "ratio": "3:2",
+        "label": "Photo",
+        "width": 1248,
+        "height": 832
+      },
+      {
+        "ratio": "8:5",
+        "label": "Widescreen Photo",
+        "width": 1280,
+        "height": 800
+      },
+      {
+        "ratio": "5:3",
+        "label": "Wide Landscape",
+        "width": 1312,
+        "height": 800
+      },
+      {
+        "ratio": "16:9",
+        "label": "Widescreen",
+        "width": 1376,
+        "height": 768
+      },
+      {
+        "ratio": "2:1",
+        "label": "Panoramic",
+        "width": 1440,
+        "height": 736
+      },
+      {
+        "ratio": "21:9",
+        "label": "Ultrawide",
+        "width": 1568,
+        "height": 672
+      }
+    ],
+    "2 MP (1440 × 1440)": [
+      {
+        "ratio": "1:1",
+        "label": "Square",
+        "width": 1440,
+        "height": 1440
+      },
+      {
+        "ratio": "3:7",
+        "label": "Portrait Ultrawide",
+        "width": 928,
+        "height": 2208
+      },
+      {
+        "ratio": "1:2",
+        "label": "Tall Portrait",
+        "width": 1024,
+        "height": 2048
+      },
+      {
+        "ratio": "9:16",
+        "label": "Portrait Widescreen",
+        "width": 1088,
+        "height": 1920
+      },
+      {
+        "ratio": "3:5",
+        "label": "Portrait Tall Photo",
+        "width": 1120,
+        "height": 1856
+      },
+      {
+        "ratio": "5:8",
+        "label": "Portrait Wide",
+        "width": 1152,
+        "height": 1824
+      },
+      {
+        "ratio": "2:3",
+        "label": "Portrait Photo",
+        "width": 1184,
+        "height": 1760
+      },
+      {
+        "ratio": "5:7",
+        "label": "Portrait Print",
+        "width": 1216,
+        "height": 1696
+      },
+      {
+        "ratio": "3:4",
+        "label": "Portrait Standard",
+        "width": 1248,
+        "height": 1664
+      },
+      {
+        "ratio": "7:9",
+        "label": "Portrait Classic",
+        "width": 1280,
+        "height": 1632
+      },
+      {
+        "ratio": "4:5",
+        "label": "Portrait Social",
+        "width": 1280,
+        "height": 1600
+      },
+      {
+        "ratio": "5:4",
+        "label": "Landscape Social",
+        "width": 1600,
+        "height": 1280
+      },
+      {
+        "ratio": "9:7",
+        "label": "Landscape Classic",
+        "width": 1632,
+        "height": 1280
+      },
+      {
+        "ratio": "4:3",
+        "label": "Standard",
+        "width": 1664,
+        "height": 1248
+      },
+      {
+        "ratio": "7:5",
+        "label": "Landscape Print",
+        "width": 1696,
+        "height": 1216
+      },
+      {
+        "ratio": "3:2",
+        "label": "Photo",
+        "width": 1760,
+        "height": 1184
+      },
+      {
+        "ratio": "8:5",
+        "label": "Widescreen Photo",
+        "width": 1824,
+        "height": 1152
+      },
+      {
+        "ratio": "5:3",
+        "label": "Wide Landscape",
+        "width": 1856,
+        "height": 1120
+      },
+      {
+        "ratio": "16:9",
+        "label": "Widescreen",
+        "width": 1920,
+        "height": 1088
+      },
+      {
+        "ratio": "2:1",
+        "label": "Panoramic",
+        "width": 2048,
+        "height": 1024
+      },
+      {
+        "ratio": "21:9",
+        "label": "Ultrawide",
+        "width": 2208,
+        "height": 928
+      }
+    ],
+    "3 MP (1760 × 1760)": [
+      {
+        "ratio": "1:1",
+        "label": "Square",
+        "width": 1760,
+        "height": 1760
+      },
+      {
+        "ratio": "3:7",
+        "label": "Portrait Ultrawide",
+        "width": 1152,
+        "height": 2688
+      },
+      {
+        "ratio": "1:2",
+        "label": "Tall Portrait",
+        "width": 1248,
+        "height": 2496
+      },
+      {
+        "ratio": "9:16",
+        "label": "Portrait Widescreen",
+        "width": 1312,
+        "height": 2336
+      },
+      {
+        "ratio": "3:5",
+        "label": "Portrait Tall Photo",
+        "width": 1376,
+        "height": 2272
+      },
+      {
+        "ratio": "5:8",
+        "label": "Portrait Wide",
+        "width": 1376,
+        "height": 2240
+      },
+      {
+        "ratio": "2:3",
+        "label": "Portrait Photo",
+        "width": 1440,
+        "height": 2144
+      },
+      {
+        "ratio": "5:7",
+        "label": "Portrait Print",
+        "width": 1472,
+        "height": 2080
+      },
+      {
+        "ratio": "3:4",
+        "label": "Portrait Standard",
+        "width": 1536,
+        "height": 2048
+      },
+      {
+        "ratio": "7:9",
+        "label": "Portrait Classic",
+        "width": 1568,
+        "height": 1984
+      },
+      {
+        "ratio": "4:5",
+        "label": "Portrait Social",
+        "width": 1568,
+        "height": 1952
+      },
+      {
+        "ratio": "5:4",
+        "label": "Landscape Social",
+        "width": 1952,
+        "height": 1568
+      },
+      {
+        "ratio": "9:7",
+        "label": "Landscape Classic",
+        "width": 1984,
+        "height": 1568
+      },
+      {
+        "ratio": "4:3",
+        "label": "Standard",
+        "width": 2048,
+        "height": 1536
+      },
+      {
+        "ratio": "7:5",
+        "label": "Landscape Print",
+        "width": 2080,
+        "height": 1472
+      },
+      {
+        "ratio": "3:2",
+        "label": "Photo",
+        "width": 2144,
+        "height": 1440
+      },
+      {
+        "ratio": "8:5",
+        "label": "Widescreen Photo",
+        "width": 2240,
+        "height": 1376
+      },
+      {
+        "ratio": "5:3",
+        "label": "Wide Landscape",
+        "width": 2272,
+        "height": 1376
+      },
+      {
+        "ratio": "16:9",
+        "label": "Widescreen",
+        "width": 2336,
+        "height": 1312
+      },
+      {
+        "ratio": "2:1",
+        "label": "Panoramic",
+        "width": 2496,
+        "height": 1248
+      },
+      {
+        "ratio": "21:9",
+        "label": "Ultrawide",
+        "width": 2688,
+        "height": 1152
+      }
+    ],
+    "4 MP ~ 2K (2048 × 2048)": [
+      {
+        "ratio": "1:1",
+        "label": "Square",
+        "width": 2048,
+        "height": 2048
+      },
+      {
+        "ratio": "3:7",
+        "label": "Portrait Ultrawide",
+        "width": 1344,
+        "height": 3136
+      },
+      {
+        "ratio": "1:2",
+        "label": "Tall Portrait",
+        "width": 1440,
+        "height": 2912
+      },
+      {
+        "ratio": "9:16",
+        "label": "Portrait Widescreen",
+        "width": 1536,
+        "height": 2752
+      },
+      {
+        "ratio": "3:5",
+        "label": "Portrait Tall Photo",
+        "width": 1600,
+        "height": 2656
+      },
+      {
+        "ratio": "5:8",
+        "label": "Portrait Wide",
+        "width": 1632,
+        "height": 2592
+      },
+      {
+        "ratio": "2:3",
+        "label": "Portrait Photo",
+        "width": 1696,
+        "height": 2528
+      },
+      {
+        "ratio": "5:7",
+        "label": "Portrait Print",
+        "width": 1728,
+        "height": 2432
+      },
+      {
+        "ratio": "3:4",
+        "label": "Portrait Standard",
+        "width": 1792,
+        "height": 2400
+      },
+      {
+        "ratio": "7:9",
+        "label": "Portrait Classic",
+        "width": 1792,
+        "height": 2336
+      },
+      {
+        "ratio": "4:5",
+        "label": "Portrait Social",
+        "width": 1824,
+        "height": 2304
+      },
+      {
+        "ratio": "5:4",
+        "label": "Landscape Social",
+        "width": 2304,
+        "height": 1824
+      },
+      {
+        "ratio": "9:7",
+        "label": "Landscape Classic",
+        "width": 2336,
+        "height": 1792
+      },
+      {
+        "ratio": "4:3",
+        "label": "Standard",
+        "width": 2400,
+        "height": 1792
+      },
+      {
+        "ratio": "7:5",
+        "label": "Landscape Print",
+        "width": 2432,
+        "height": 1728
+      },
+      {
+        "ratio": "3:2",
+        "label": "Photo",
+        "width": 2528,
+        "height": 1696
+      },
+      {
+        "ratio": "8:5",
+        "label": "Widescreen Photo",
+        "width": 2592,
+        "height": 1632
+      },
+      {
+        "ratio": "5:3",
+        "label": "Wide Landscape",
+        "width": 2656,
+        "height": 1600
+      },
+      {
+        "ratio": "16:9",
+        "label": "Widescreen",
+        "width": 2752,
+        "height": 1536
+      },
+      {
+        "ratio": "2:1",
+        "label": "Panoramic",
+        "width": 2912,
+        "height": 1440
+      },
+      {
+        "ratio": "21:9",
+        "label": "Ultrawide",
+        "width": 3136,
+        "height": 1344
+      }
+    ]
+  },
+  "Z-Image-Turbo": {
+    "1 MP ~ 1K (1024 × 1024)": [
+      {
+        "ratio": "1:1",
+        "label": "Square",
+        "width": 1024,
+        "height": 1024
+      },
+      {
+        "ratio": "3:7",
+        "label": "Portrait Ultrawide",
+        "width": 576,
+        "height": 1344
+      },
+      {
+        "ratio": "1:2",
+        "label": "Tall Portrait",
+        "width": 720,
+        "height": 1440
+      },
+      {
+        "ratio": "9:16",
+        "label": "Portrait Widescreen",
+        "width": 720,
+        "height": 1280
+      },
+      {
+        "ratio": "3:5",
+        "label": "Portrait Tall Photo",
+        "width": 816,
+        "height": 1360
+      },
+      {
+        "ratio": "5:8",
+        "label": "Portrait Wide",
+        "width": 800,
+        "height": 1280
+      },
+      {
+        "ratio": "2:3",
+        "label": "Portrait Photo",
+        "width": 832,
+        "height": 1248
+      },
+      {
+        "ratio": "5:7",
+        "label": "Portrait Print",
+        "width": 880,
+        "height": 1232
+      },
+      {
+        "ratio": "3:4",
+        "label": "Portrait Standard",
+        "width": 864,
+        "height": 1152
+      },
+      {
+        "ratio": "7:9",
+        "label": "Portrait Classic",
+        "width": 896,
+        "height": 1152
+      },
+      {
+        "ratio": "4:5",
+        "label": "Portrait Social",
+        "width": 896,
+        "height": 1120
+      },
+      {
+        "ratio": "5:4",
+        "label": "Landscape Social",
+        "width": 1120,
+        "height": 896
+      },
+      {
+        "ratio": "9:7",
+        "label": "Landscape Classic",
+        "width": 1152,
+        "height": 896
+      },
+      {
+        "ratio": "4:3",
+        "label": "Standard",
+        "width": 1152,
+        "height": 864
+      },
+      {
+        "ratio": "7:5",
+        "label": "Landscape Print",
+        "width": 1232,
+        "height": 880
+      },
+      {
+        "ratio": "3:2",
+        "label": "Photo",
+        "width": 1248,
+        "height": 832
+      },
+      {
+        "ratio": "8:5",
+        "label": "Widescreen Photo",
+        "width": 1280,
+        "height": 800
+      },
+      {
+        "ratio": "5:3",
+        "label": "Wide Landscape",
+        "width": 1360,
+        "height": 816
+      },
+      {
+        "ratio": "16:9",
+        "label": "Widescreen",
+        "width": 1280,
+        "height": 720
+      },
+      {
+        "ratio": "2:1",
+        "label": "Panoramic",
+        "width": 1440,
+        "height": 720
+      },
+      {
+        "ratio": "21:9",
+        "label": "Ultrawide",
+        "width": 1344,
+        "height": 576
+      }
+    ],
+    "1.56 MP ~ 1.25K (1280 × 1280)": [
+      {
+        "ratio": "1:1",
+        "label": "Square",
+        "width": 1280,
+        "height": 1280
+      },
+      {
+        "ratio": "3:7",
+        "label": "Portrait Ultrawide",
+        "width": 720,
+        "height": 1680
+      },
+      {
+        "ratio": "1:2",
+        "label": "Tall Portrait",
+        "width": 912,
+        "height": 1824
+      },
+      {
+        "ratio": "9:16",
+        "label": "Portrait Widescreen",
+        "width": 864,
+        "height": 1536
+      },
+      {
+        "ratio": "3:5",
+        "label": "Portrait Tall Photo",
+        "width": 1008,
+        "height": 1680
+      },
+      {
+        "ratio": "5:8",
+        "label": "Portrait Wide",
+        "width": 1040,
+        "height": 1664
+      },
+      {
+        "ratio": "2:3",
+        "label": "Portrait Photo",
+        "width": 1024,
+        "height": 1536
+      },
+      {
+        "ratio": "5:7",
+        "label": "Portrait Print",
+        "width": 1120,
+        "height": 1568
+      },
+      {
+        "ratio": "3:4",
+        "label": "Portrait Standard",
+        "width": 1104,
+        "height": 1472
+      },
+      {
+        "ratio": "7:9",
+        "label": "Portrait Classic",
+        "width": 1120,
+        "height": 1440
+      },
+      {
+        "ratio": "4:5",
+        "label": "Portrait Social",
+        "width": 1152,
+        "height": 1440
+      },
+      {
+        "ratio": "5:4",
+        "label": "Landscape Social",
+        "width": 1440,
+        "height": 1152
+      },
+      {
+        "ratio": "9:7",
+        "label": "Landscape Classic",
+        "width": 1440,
+        "height": 1120
+      },
+      {
+        "ratio": "4:3",
+        "label": "Standard",
+        "width": 1472,
+        "height": 1104
+      },
+      {
+        "ratio": "7:5",
+        "label": "Landscape Print",
+        "width": 1568,
+        "height": 1120
+      },
+      {
+        "ratio": "3:2",
+        "label": "Photo",
+        "width": 1536,
+        "height": 1024
+      },
+      {
+        "ratio": "8:5",
+        "label": "Widescreen Photo",
+        "width": 1664,
+        "height": 1040
+      },
+      {
+        "ratio": "5:3",
+        "label": "Wide Landscape",
+        "width": 1680,
+        "height": 1008
+      },
+      {
+        "ratio": "16:9",
+        "label": "Widescreen",
+        "width": 1536,
+        "height": 864
+      },
+      {
+        "ratio": "2:1",
+        "label": "Panoramic",
+        "width": 1824,
+        "height": 912
+      },
+      {
+        "ratio": "21:9",
+        "label": "Ultrawide",
+        "width": 1680,
+        "height": 720
+      }
+    ],
+    "2.25 MP ~ 1.5K (1536 × 1536)": [
+      {
+        "ratio": "1:1",
+        "label": "Square",
+        "width": 1536,
+        "height": 1536
+      },
+      {
+        "ratio": "3:7",
+        "label": "Portrait Ultrawide",
+        "width": 864,
+        "height": 2016
+      },
+      {
+        "ratio": "1:2",
+        "label": "Tall Portrait",
+        "width": 1088,
+        "height": 2176
+      },
+      {
+        "ratio": "9:16",
+        "label": "Portrait Widescreen",
+        "width": 1152,
+        "height": 2048
+      },
+      {
+        "ratio": "3:5",
+        "label": "Portrait Tall Photo",
+        "width": 1200,
+        "height": 2000
+      },
+      {
+        "ratio": "5:8",
+        "label": "Portrait Wide",
+        "width": 1200,
+        "height": 1920
+      },
+      {
+        "ratio": "2:3",
+        "label": "Portrait Photo",
+        "width": 1248,
+        "height": 1872
+      },
+      {
+        "ratio": "5:7",
+        "label": "Portrait Print",
+        "width": 1280,
+        "height": 1792
+      },
+      {
+        "ratio": "3:4",
+        "label": "Portrait Standard",
+        "width": 1296,
+        "height": 1728
+      },
+      {
+        "ratio": "7:9",
+        "label": "Portrait Classic",
+        "width": 1344,
+        "height": 1728
+      },
+      {
+        "ratio": "4:5",
+        "label": "Portrait Social",
+        "width": 1344,
+        "height": 1680
+      },
+      {
+        "ratio": "5:4",
+        "label": "Landscape Social",
+        "width": 1680,
+        "height": 1344
+      },
+      {
+        "ratio": "9:7",
+        "label": "Landscape Classic",
+        "width": 1728,
+        "height": 1344
+      },
+      {
+        "ratio": "4:3",
+        "label": "Standard",
+        "width": 1728,
+        "height": 1296
+      },
+      {
+        "ratio": "7:5",
+        "label": "Landscape Print",
+        "width": 1792,
+        "height": 1280
+      },
+      {
+        "ratio": "3:2",
+        "label": "Photo",
+        "width": 1872,
+        "height": 1248
+      },
+      {
+        "ratio": "8:5",
+        "label": "Widescreen Photo",
+        "width": 1920,
+        "height": 1200
+      },
+      {
+        "ratio": "5:3",
+        "label": "Wide Landscape",
+        "width": 2000,
+        "height": 1200
+      },
+      {
+        "ratio": "16:9",
+        "label": "Widescreen",
+        "width": 2048,
+        "height": 1152
+      },
+      {
+        "ratio": "2:1",
+        "label": "Panoramic",
+        "width": 2176,
+        "height": 1088
+      },
+      {
+        "ratio": "21:9",
+        "label": "Ultrawide",
+        "width": 2016,
+        "height": 864
+      }
+    ]
+  }
+}

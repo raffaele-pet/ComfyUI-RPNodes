@@ -1,8 +1,8 @@
 {
   "id": "cddd54c8-2732-44eb-b74e-3490f5748d3e",
   "revision": 2,
-  "last_node_id": 643,
-  "last_link_id": 640,
+  "last_node_id": 649,
+  "last_link_id": 645,
   "nodes": [
     {
       "id": 446,
@@ -4335,6 +4335,296 @@
         "text": "ENGLISH\nQueue this group to preview an exact 513 × 385 resize with image and mask padding.\n\nITALIANO\nEsegui questo gruppo per vedere un resize esatto a 513 × 385 con padding di immagine e maschera."
       },
       "title": "RP Image Resize"
+    },
+    {
+      "id": 644,
+      "type": "RPModelImageSize",
+      "pos": [
+        6030,
+        9735
+      ],
+      "size": [
+        345,
+        200
+      ],
+      "flags": {},
+      "order": 108,
+      "mode": 2,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "width",
+          "type": "INT",
+          "links": [
+            641
+          ]
+        },
+        {
+          "name": "height",
+          "type": "INT",
+          "links": [
+            642
+          ]
+        },
+        {
+          "name": "aspect_ratio_approx",
+          "type": "STRING",
+          "links": []
+        },
+        {
+          "name": "aspect_ratio",
+          "type": "STRING",
+          "links": []
+        },
+        {
+          "name": "resolution",
+          "type": "INT",
+          "links": []
+        },
+        {
+          "name": "megapixels",
+          "type": "FLOAT",
+          "links": []
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "RPModelImageSize"
+      },
+      "widgets_values": [
+        "FLUX.3 Klein",
+        "1 MP ~ 1K (1024 × 1024)",
+        "7:9 (Portrait Classic) - 896 x 1152"
+      ],
+      "widgets_values_named": {
+        "model": "FLUX.3 Klein",
+        "model.resolution": "1 MP ~ 1K (1024 × 1024)",
+        "model.resolution.dimensions": "7:9 (Portrait Classic) - 896 x 1152"
+      }
+    },
+    {
+      "id": 645,
+      "type": "EmptyImage",
+      "pos": [
+        6440,
+        9735
+      ],
+      "size": [
+        235,
+        165
+      ],
+      "flags": {},
+      "order": 109,
+      "mode": 2,
+      "inputs": [
+        {
+          "name": "width",
+          "type": "INT",
+          "link": 641
+        },
+        {
+          "name": "height",
+          "type": "INT",
+          "link": 642
+        }
+      ],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            643
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "EmptyImage"
+      },
+      "widgets_values": [
+        896,
+        1152,
+        1,
+        2852204
+      ],
+      "widgets_values_named": {
+        "width": 896,
+        "height": 1152,
+        "batch_size": 1,
+        "color": 2852204
+      },
+      "title": "Preset canvas"
+    },
+    {
+      "id": 646,
+      "type": "PreviewImage",
+      "pos": [
+        6745,
+        9735
+      ],
+      "size": [
+        235,
+        240
+      ],
+      "flags": {},
+      "order": 110,
+      "mode": 2,
+      "inputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "link": 643
+        }
+      ],
+      "outputs": [],
+      "properties": {
+        "Node name for S&R": "PreviewImage"
+      },
+      "widgets_values": [],
+      "widgets_values_named": {},
+      "title": "Model preset"
+    },
+    {
+      "id": 647,
+      "type": "EmptyImage",
+      "pos": [
+        6030,
+        10030
+      ],
+      "size": [
+        305,
+        145
+      ],
+      "flags": {},
+      "order": 111,
+      "mode": 2,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            644
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "EmptyImage"
+      },
+      "widgets_values": [
+        1000,
+        666,
+        1,
+        4417410
+      ],
+      "widgets_values_named": {
+        "width": 1000,
+        "height": 666,
+        "batch_size": 1,
+        "color": 4417410
+      },
+      "title": "Source · 1000 × 666"
+    },
+    {
+      "id": 648,
+      "type": "RPModelImageResize",
+      "pos": [
+        6440,
+        10030
+      ],
+      "size": [
+        280,
+        180
+      ],
+      "flags": {},
+      "order": 112,
+      "mode": 2,
+      "inputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "link": 644
+        },
+        {
+          "name": "mask",
+          "type": "MASK",
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            645
+          ]
+        },
+        {
+          "name": "width",
+          "type": "INT",
+          "links": []
+        },
+        {
+          "name": "height",
+          "type": "INT",
+          "links": []
+        },
+        {
+          "name": "aspect_ratio",
+          "type": "STRING",
+          "links": []
+        },
+        {
+          "name": "mask",
+          "type": "MASK",
+          "links": []
+        },
+        {
+          "name": "megapixels",
+          "type": "FLOAT",
+          "links": []
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "RPModelImageResize"
+      },
+      "widgets_values": [
+        "Qwen-Image-2.1",
+        "1 MP ~ 1K (1024 × 1024)",
+        "lanczos"
+      ],
+      "widgets_values_named": {
+        "model": "Qwen-Image-2.1",
+        "model.resolution": "1 MP ~ 1K (1024 × 1024)",
+        "upscale_method": "lanczos"
+      }
+    },
+    {
+      "id": 649,
+      "type": "PreviewImage",
+      "pos": [
+        6795,
+        10030
+      ],
+      "size": [
+        285,
+        225
+      ],
+      "flags": {},
+      "order": 113,
+      "mode": 2,
+      "inputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "link": 645
+        }
+      ],
+      "outputs": [],
+      "properties": {
+        "Node name for S&R": "PreviewImage"
+      },
+      "widgets_values": [],
+      "widgets_values_named": {},
+      "title": "Qwen grid · 1248 × 832"
     }
   ],
   "links": [
@@ -4913,6 +5203,46 @@
       637,
       0,
       "IMAGE"
+    ],
+    [
+      641,
+      644,
+      0,
+      645,
+      0,
+      "INT"
+    ],
+    [
+      642,
+      644,
+      1,
+      645,
+      1,
+      "INT"
+    ],
+    [
+      643,
+      645,
+      0,
+      646,
+      0,
+      "IMAGE"
+    ],
+    [
+      644,
+      647,
+      0,
+      648,
+      0,
+      "IMAGE"
+    ],
+    [
+      645,
+      648,
+      0,
+      649,
+      0,
+      "IMAGE"
     ]
   ],
   "groups": [
@@ -5128,6 +5458,19 @@
         3725,
         1350,
         665
+      ],
+      "color": "#3f789e",
+      "font_size": 24,
+      "flags": {}
+    },
+    {
+      "id": 24,
+      "title": "RP Model Image Size and Resize",
+      "bounding": [
+        6000,
+        9655,
+        1110,
+        630
       ],
       "color": "#3f789e",
       "font_size": 24,
