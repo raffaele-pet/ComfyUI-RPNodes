@@ -364,14 +364,14 @@
         "Node name for S&R": "RPResizeImage"
       },
       "widgets_values": [
-        "scale by multiplier",
+        "scale by factor",
         1.0,
         "lanczos",
         "32",
         "cpu"
       ],
       "widgets_values_named": {
-        "resize_type": "scale by multiplier",
+        "resize_type": "scale by factor",
         "resize_type.multiplier": 1.0,
         "upscale_method": "lanczos",
         "multiple": "32",

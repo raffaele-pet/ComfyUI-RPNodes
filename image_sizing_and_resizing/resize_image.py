@@ -18,7 +18,16 @@ from .smart_image_resize import (
 )
 
 
-_MULTIPLES = ["1", "2", "4", "8", "16", "32", "64", "128", "256", "512"]
+_MULTIPLE_HINTS = {
+    "1": "Exact size",
+    "2": "Even dimensions / H.264",
+    "8": "SD / SDXL",
+    "16": "FLUX image models",
+    "32": "Video models (e.g. MiniMax H3)",
+}
+_LEGACY_MULTIPLES = {"4", "64", "128", "256", "512"}
+_FACTOR_MODE = "scale by factor"
+_LEGACY_FACTOR_MODE = "scale by multiplier"
 _VSR = "nvidia_rtx_vsr"
 
 
@@ -45,7 +54,7 @@ def _target_size(resize_type, width, height):
     elif mode == "scale shorter dimension":
         side = min(width, height)
         scale = (resize_type["shorter_size"] or side) / side
-    elif mode == "scale by multiplier":
+    elif mode in (_FACTOR_MODE, _LEGACY_FACTOR_MODE):
         scale = resize_type["multiplier"]
     elif mode == "scale total pixels":
         scale = math.sqrt(resize_type["megapixels"] * 1024**2 / (width * height))
@@ -97,6 +106,7 @@ class RPResizeImage(io.ComfyNode):
                 io.String.Input("pad_color", default="0, 0, 0", tooltip="RGB values for solid padding."),
             ]
 
+        factor = io.Float.Input("multiplier", display_name="factor", default=1.0, min=0.01, max=8.0, step=0.01)
         option = io.DynamicCombo.Option
         return io.Schema(
             node_id="RPResizeImage",
@@ -109,7 +119,7 @@ class RPResizeImage(io.ComfyNode):
                 io.DynamicCombo.Input("resize_type", options=[
                     option("scale dimensions", [dimension("width"), dimension("height"),
                                                 *geometry_options(RESIZE_MODES)]),
-                    option("scale by multiplier", [io.Float.Input("multiplier", default=1.0, min=0.01, max=8.0, step=0.01)]),
+                    option(_FACTOR_MODE, [factor]),
                     option("scale longer dimension", [dimension("longer_size")]),
                     option("scale shorter dimension", [dimension("shorter_size")]),
                     option("scale width", [dimension("width")]),
@@ -120,10 +130,12 @@ class RPResizeImage(io.ComfyNode):
                                            tooltip="Reference size before alignment. Use multiple = 1 for an exact match."),
                         *geometry_options([mode for mode in RESIZE_MODES if mode not in {"resize", "total_pixels"}]),
                     ]),
+                    option(_LEGACY_FACTOR_MODE, [factor]),  # Saved API prompts.
                 ]),
                 io.Combo.Input("upscale_method", [*UPSCALE_METHODS, _VSR], default="lanczos"),
-                io.Combo.Input("multiple", _MULTIPLES, default="1",
-                               tooltip="Nearest multiple: 1 exact, 2 even, 8/16 image models, 32 MiniMax H3."),
+                io.Combo.Input("multiple", list(_MULTIPLE_HINTS), default="1",
+                               tooltip="Round each side to the nearest selected multiple.",
+                               extra_dict={"rp_multiple_hints": _MULTIPLE_HINTS}),
                 io.Combo.Input("device", ["cpu", "gpu"], default="cpu",
                                tooltip="Lanczos runs on CPU. RTX VSR uses an NVIDIA GPU."),
             ],
@@ -134,6 +146,11 @@ class RPResizeImage(io.ComfyNode):
                 io.Mask.Output(display_name="mask"),
             ],
         )
+
+    @classmethod
+    def validate_inputs(cls, multiple):
+        # Older prompts can keep the grid they were saved with.
+        return multiple in _MULTIPLE_HINTS or multiple in _LEGACY_MULTIPLES
 
     @classmethod
     def execute(cls, image, resize_type, upscale_method, multiple, device, mask=None):
