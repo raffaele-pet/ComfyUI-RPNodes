@@ -37,7 +37,7 @@ Resizes images and masks together. Use the closest model preset automatically or
 
 ### RP Resize Image
 
-Resizes an image and optional mask together by dimensions, scale, side length, megapixels or reference size. Returns the image, final width and height, and mask. `multiple` rounds to the nearest grid size (`2` by default for even dimensions, `1` for exact sizes). [Example workflow](./example_workflows/RP%20Resize%20Image.json)
+Resizes an image and optional mask together. Set dimensions directly, choose an aspect ratio and megapixels, or size by factor, side length, pixel count or reference. Returns the image, final width and height, and mask. `multiple` rounds to the nearest grid size (`2` by default for even dimensions, `1` for exact sizes). [Example workflow](./example_workflows/RP%20Resize%20Image.json)
 
 ### RP Image Minimum 1K
 

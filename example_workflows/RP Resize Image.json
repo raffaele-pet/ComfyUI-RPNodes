@@ -1,8 +1,8 @@
 {
   "id": "e45236df-7d83-4fe2-9d6f-58790fd9e698",
   "revision": 0,
-  "last_node_id": 13,
-  "last_link_id": 11,
+  "last_node_id": 15,
+  "last_link_id": 13,
   "nodes": [
     {
       "id": 1,
@@ -26,7 +26,8 @@
           "links": [
             2,
             7,
-            9
+            9,
+            12
           ]
         }
       ],
@@ -565,7 +566,7 @@
       ],
       "size": [
         270,
-        205
+        235
       ],
       "flags": {},
       "order": 12,
@@ -578,12 +579,118 @@
         "ver": "0.48.0"
       },
       "widgets_values": [
-        "ENGLISH\nQueue this workflow with no files or models. The examples show exact dimensions with image and mask padding, alignment to 32, and sizing from a reference mask.\n\nITALIANO\nEsegui il workflow senza file o modelli. Gli esempi mostrano misure esatte con padding di immagine e maschera, allineamento a 32 e misure ricavate da una maschera di riferimento."
+        "ENGLISH\nQueue this workflow with no files or models. The examples show exact dimensions with image and mask padding, alignment to 32, sizing from a reference mask, and a 9:16 canvas from a 1 MP target.\n\nITALIANO\nEsegui il workflow senza file o modelli. Gli esempi mostrano misure esatte con padding di immagine e maschera, allineamento a 32, misure ricavate da una maschera di riferimento e una tela 9:16 da 1 MP."
       ],
       "widgets_values_named": {
-        "text": "ENGLISH\nQueue this workflow with no files or models. The examples show exact dimensions with image and mask padding, alignment to 32, and sizing from a reference mask.\n\nITALIANO\nEsegui il workflow senza file o modelli. Gli esempi mostrano misure esatte con padding di immagine e maschera, allineamento a 32 e misure ricavate da una maschera di riferimento."
+        "text": "ENGLISH\nQueue this workflow with no files or models. The examples show exact dimensions with image and mask padding, alignment to 32, sizing from a reference mask, and a 9:16 canvas from a 1 MP target.\n\nITALIANO\nEsegui il workflow senza file o modelli. Gli esempi mostrano misure esatte con padding di immagine e maschera, allineamento a 32, misure ricavate da una maschera di riferimento e una tela 9:16 da 1 MP."
       },
       "title": "RP Resize Image"
+    },
+    {
+      "id": 14,
+      "type": "RPResizeImage",
+      "pos": [
+        370,
+        1115
+      ],
+      "size": [
+        310,
+        285
+      ],
+      "flags": {},
+      "order": 13,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "link": 12
+        },
+        {
+          "name": "mask",
+          "type": "MASK",
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            13
+          ]
+        },
+        {
+          "name": "width",
+          "type": "INT",
+          "links": []
+        },
+        {
+          "name": "height",
+          "type": "INT",
+          "links": []
+        },
+        {
+          "name": "mask",
+          "type": "MASK",
+          "links": []
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "RPResizeImage"
+      },
+      "widgets_values": [
+        "scale aspect ratio",
+        "9:16 (Portrait Widescreen)",
+        1.0,
+        "stretch",
+        "center",
+        "0, 0, 0",
+        "lanczos",
+        "32",
+        "cpu"
+      ],
+      "widgets_values_named": {
+        "resize_type": "scale aspect ratio",
+        "resize_type.aspect_ratio": "9:16 (Portrait Widescreen)",
+        "resize_type.megapixels": 1.0,
+        "resize_type.keep_proportion": "stretch",
+        "resize_type.crop_position": "center",
+        "resize_type.pad_color": "0, 0, 0",
+        "upscale_method": "lanczos",
+        "multiple": "32",
+        "device": "cpu"
+      },
+      "title": "RP Resize Image (9:16 · 768 × 1376)"
+    },
+    {
+      "id": 15,
+      "type": "PreviewImage",
+      "pos": [
+        740,
+        1115
+      ],
+      "size": [
+        270,
+        230
+      ],
+      "flags": {},
+      "order": 14,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "link": 13
+        }
+      ],
+      "outputs": [],
+      "properties": {
+        "Node name for S&R": "PreviewImage",
+        "cnr_id": "comfy-core",
+        "ver": "0.48.0"
+      },
+      "title": "Portrait canvas"
     }
   ],
   "links": [
@@ -674,13 +781,29 @@
       12,
       0,
       "IMAGE"
+    ],
+    [
+      12,
+      1,
+      0,
+      14,
+      0,
+      "IMAGE"
+    ],
+    [
+      13,
+      14,
+      0,
+      15,
+      0,
+      "IMAGE"
     ]
   ],
   "groups": [],
   "config": {},
   "extra": {
     "ds": {
-      "scale": 0.8,
+      "scale": 0.68,
       "offset": [
         35,
         10

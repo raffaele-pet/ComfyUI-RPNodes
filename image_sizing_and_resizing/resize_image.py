@@ -4,6 +4,7 @@ import torch
 
 from comfy import model_management
 from comfy_api.latest import io
+from comfy_extras.nodes_resolution import ASPECT_RATIOS, AspectRatio
 from nodes import MAX_RESOLUTION
 
 from .smart_image_resize import (
@@ -26,8 +27,6 @@ _MULTIPLE_HINTS = {
     "32": "Video Models (e.g. MiniMax H3)",
 }
 _LEGACY_MULTIPLES = {"4", "64", "128", "256", "512"}
-_FACTOR_MODE = "scale by factor"
-_LEGACY_FACTOR_MODE = "scale by multiplier"
 _VSR = "nvidia_rtx_vsr"
 
 
@@ -54,10 +53,14 @@ def _target_size(resize_type, width, height):
     elif mode == "scale shorter dimension":
         side = min(width, height)
         scale = (resize_type["shorter_size"] or side) / side
-    elif mode in (_FACTOR_MODE, _LEGACY_FACTOR_MODE):
+    elif mode == "scale by factor":
         scale = resize_type["multiplier"]
     elif mode == "scale total pixels":
         scale = math.sqrt(resize_type["megapixels"] * 1024**2 / (width * height))
+    elif mode == "scale aspect ratio":
+        ratio_width, ratio_height = ASPECT_RATIOS[resize_type["aspect_ratio"]]
+        scale = math.sqrt(resize_type["megapixels"] * 1024**2 / (ratio_width * ratio_height))
+        return ratio_width * scale, ratio_height * scale
     else:
         raise ValueError(f"Unsupported resize type: {mode}")
     return width * scale, height * scale
@@ -106,7 +109,8 @@ class RPResizeImage(io.ComfyNode):
                 io.String.Input("pad_color", default="0, 0, 0", tooltip="RGB values for solid padding."),
             ]
 
-        factor = io.Float.Input("multiplier", display_name="factor", default=1.0, min=0.01, max=8.0, step=0.01)
+        megapixels = io.Float.Input("megapixels", default=1.0, min=0.01, max=16.0, step=0.01)
+        canvas_modes = [mode for mode in RESIZE_MODES if mode not in {"resize", "total_pixels"}]
         option = io.DynamicCombo.Option
         return io.Schema(
             node_id="RPResizeImage",
@@ -119,18 +123,25 @@ class RPResizeImage(io.ComfyNode):
                 io.DynamicCombo.Input("resize_type", options=[
                     option("scale dimensions", [dimension("width"), dimension("height"),
                                                 *geometry_options(RESIZE_MODES)]),
-                    option(_FACTOR_MODE, [factor]),
+                    option("scale aspect ratio", [
+                        io.Combo.Input("aspect_ratio", AspectRatio, default=AspectRatio.SQUARE,
+                                       tooltip="Target canvas ratio before alignment to the selected multiple."),
+                        megapixels,
+                        *geometry_options(canvas_modes),
+                    ]),
+                    option("scale by factor", [
+                        io.Float.Input("multiplier", display_name="factor", default=1.0, min=0.01, max=8.0, step=0.01),
+                    ]),
                     option("scale longer dimension", [dimension("longer_size")]),
                     option("scale shorter dimension", [dimension("shorter_size")]),
                     option("scale width", [dimension("width")]),
                     option("scale height", [dimension("height")]),
-                    option("scale total pixels", [io.Float.Input("megapixels", default=1.0, min=0.01, max=16.0, step=0.01)]),
+                    option("scale total pixels", [megapixels]),
                     option("match size", [
                         io.MultiType.Input("match", [io.Image, io.Mask],
                                            tooltip="Reference size before alignment. Use multiple = 1 for an exact match."),
-                        *geometry_options([mode for mode in RESIZE_MODES if mode not in {"resize", "total_pixels"}]),
+                        *geometry_options(canvas_modes),
                     ]),
-                    option(_LEGACY_FACTOR_MODE, [factor]),  # Saved API prompts.
                 ]),
                 io.Combo.Input("upscale_method", [*UPSCALE_METHODS, _VSR], default="lanczos"),
                 io.Combo.Input("multiple", list(_MULTIPLE_HINTS), default="2",

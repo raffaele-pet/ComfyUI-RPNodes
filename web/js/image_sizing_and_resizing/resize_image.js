@@ -72,10 +72,7 @@ app.registerExtension({
 
     beforeRegisterNodeDef(nodeType, nodeData) {
         if (nodeData.name !== NODE) return;
-        const inputs = nodeData.input.required;
-        const resize = inputs.resize_type[1];
-        resize.options = resize.options.filter((option) => option.key !== OLD_FACTOR);
-        const hints = inputs.multiple[1].rp_multiple_hints;
+        const hints = nodeData.input.required.multiple[1].rp_multiple_hints;
         installOptionStyles(hints);
 
         const onNodeCreated = nodeType.prototype.onNodeCreated;
