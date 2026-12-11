@@ -33,15 +33,15 @@ Calculates width and height from an aspect ratio, megapixels and a pixel-grid mu
 
 Selects a model, resolution tier and canvas preset. Returns dimensions, aspect ratios and the target megapixel budget.
 
-### RP Model Image Resize
-
-Resizes an image and optional mask to the selected model's pixel budget and grid using the source aspect ratio. Grid alignment can change the final area. [Model sizing details](./docs/model-image-sizing.md)
-
 ### RP Image Resize
 
 Resizes an image and optional mask together. Set dimensions directly, choose an aspect ratio and megapixels, or size by factor, side length, pixel count or reference. Returns the image, final width and height, and mask. `multiple` rounds to the nearest grid size (`2` by default for even dimensions, `1` for exact sizes). [Example workflow](./example_workflows/RP%20Resize%20Image.json)
 
 `scale to multiple` rounds down and crops to fit while preserving proportions. `stretch to multiple` rounds down and stretches to fit, matching the native resize used before Ideogram 4.6 Snapback.
+
+### RP Model Image Resize
+
+Resizes an image and optional mask to the selected model's pixel budget and grid using the source aspect ratio. Grid alignment can change the final area. [Model sizing details](./docs/model-image-sizing.md)
 
 ### RP Image Minimum 1K
 

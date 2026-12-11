@@ -13,14 +13,21 @@ from .resize_image import RPImageResize
 
 CATALOG = json.loads(Path(__file__).with_name("model_image_presets.json").read_text(encoding="utf-8"))
 GRIDS = {
-    "FLUX.3 Klein": 16,
     "FLUX.2 Klein": 16,
+    "FLUX.3 Klein": 16,
+    "Ideogram 4.6": 32,
     "Krea 2": 16,
+    "Ming Image 0.2": 16,
+    "MiniMax H3 Image": 32,
     "MOSS-Image (Base / SFT)": 16,
     "Qwen-Image-2.1": 32,
     "Z-Image-Turbo": 16,
 }
-MOSS_BUDGETS = dict(zip((512, 1024, 1248, 1456, 2048), (0.25, 1.0, 1.5, 2.0, 4.0)))
+BUDGET_OVERRIDES = {
+    "Ideogram 4.6": {1440: 2.0},
+    "MOSS-Image (Base / SFT)": {1248: 1.5, 1456: 2.0},
+}
+SIDE_LIMITS = {"Ideogram 4.6": 8192, "Krea 2": 2048}
 _CATEGORY = "RP/Image sizing and resizing"
 
 
@@ -36,28 +43,28 @@ def exact_ratio(width, height):
 def model_resolution(model, resolution):
     rows = CATALOG[model][resolution]
     square = rows[0]["width"]
-    budget = MOSS_BUDGETS[square] if model == "MOSS-Image (Base / SFT)" else square**2 / 1024**2
+    budget = BUDGET_OVERRIDES.get(model, {}).get(square, square**2 / 1024**2)
     return rows, square, budget
 
 
 def model_input(with_dimensions):
     options = []
-    for model, tiers in CATALOG.items():
-        names = sorted(tiers, key=lambda tier: not tier.startswith("1 MP "))
+    for model in sorted(CATALOG, key=str.casefold):
+        tiers = CATALOG[model]
         if with_dimensions:
             resolution = io.DynamicCombo.Input("resolution", options=[
-                io.DynamicCombo.Option(tier, [io.Combo.Input("dimensions", [preset_label(row) for row in tiers[tier]])])
-                for tier in names
+                io.DynamicCombo.Option(tier, [io.Combo.Input("dimensions", [preset_label(row) for row in rows])])
+                for tier, rows in tiers.items()
             ])
         else:
-            resolution = io.Combo.Input("resolution", names, tooltip="Select the model's target pixel budget.")
+            resolution = io.Combo.Input("resolution", list(tiers), tooltip="Select the model's target pixel budget.")
         options.append(io.DynamicCombo.Option(model, [resolution]))
     return io.DynamicCombo.Input("model", options=options)
 
 
 def model_resize_dimensions(model, width, height, budget):
     grid = GRIDS[model]
-    side_limit = 2048 if model == "Krea 2" else MAX_RESOLUTION
+    side_limit = min(SIDE_LIMITS.get(model, MAX_RESOLUTION), MAX_RESOLUTION)
     side_limit = side_limit // grid * grid
     target_width, target_height = area_dimensions(width, height, budget)
     longer_side = max(target_width, target_height)
@@ -78,8 +85,20 @@ def model_resize_dimensions(model, width, height, budget):
             size = next_size
         return size
 
-    return tuple(min(side_limit, max(grid, math.floor(side / grid + 0.5) * grid))
+    size = tuple(min(side_limit, max(grid, math.floor(side / grid + 0.5) * grid))
                  for side in (target_width, target_height))
+    if model == "Ideogram 4.6":
+        if max(width, height) > 6 * min(width, height):
+            raise ValueError("Ideogram 4.6 supports source aspect ratios from 1:6 to 6:1.")
+        aligned_width, aligned_height = size
+        if aligned_width * aligned_height > 4096**2:
+            # At the highest tier, keep the closest edge alignment within the area limit.
+            if aligned_width / target_width > aligned_height / target_height:
+                aligned_width -= grid
+            else:
+                aligned_height -= grid
+        return min(aligned_width, 6 * aligned_height), min(aligned_height, 6 * aligned_width)
+    return size
 
 
 class RPModelImageSize(io.ComfyNode):
