@@ -2,7 +2,7 @@ import { app } from "/scripts/app.js";
 import { api } from "/scripts/api.js";
 
 
-const MAX_PREVIEW_HEIGHT = 160;
+const MIN_PREVIEW_HEIGHT = 120;
 
 
 function chainCallback(object, property, callback) {
@@ -14,27 +14,14 @@ function chainCallback(object, property, callback) {
 }
 
 
-function fitNodeHeight(node) {
-    const computed = node.computeSize?.([node.size[0], node.size[1]]);
-    if (computed?.[1] > 0) {
-        node.setSize([node.size[0], computed[1]]);
-    }
-    node.graph?.setDirtyCanvas(true, true);
-}
-
-
-function previewHeight(node, aspectRatio) {
-    const width = Math.max(1, node.size[0] - 20);
-    const naturalHeight = aspectRatio > 0 ? width / aspectRatio : MAX_PREVIEW_HEIGHT;
-    return Math.max(60, Math.min(MAX_PREVIEW_HEIGHT, naturalHeight));
-}
-
-
 function addVideoPreview(node) {
     const container = document.createElement("div");
-    container.style.width = "100%";
-    container.style.display = "none";
-    container.style.overflow = "hidden";
+    Object.assign(container.style, {
+        position: "relative",
+        width: "100%",
+        height: "100%",
+        overflow: "hidden",
+    });
 
     const video = document.createElement("video");
     video.controls = true;
@@ -42,9 +29,10 @@ function addVideoPreview(node) {
     video.playsInline = true;
     video.preload = "metadata";
     Object.assign(video.style, {
+        position: "absolute",
+        inset: "0",
         width: "100%",
-        height: "auto",
-        maxHeight: `${MAX_PREVIEW_HEIGHT}px`,
+        height: "100%",
         objectFit: "contain",
         display: "block",
     });
@@ -52,35 +40,31 @@ function addVideoPreview(node) {
 
     const widget = node.addDOMWidget("rp-video-preview", "preview", container, {
         serialize: false,
-        canvasOnly: true,
         hideOnZoom: false,
+        hideInPanel: true,
+        getMinHeight: () => MIN_PREVIEW_HEIGHT,
     });
     widget.serialize = false;
-    widget.computeLayoutSize = () => ({
-        minHeight: container.style.display === "none"
-            ? 0
-            : previewHeight(node, video.videoWidth / video.videoHeight),
-        minWidth: 0,
-    });
-    widget.computeSize = (width) => [
-        width,
-        container.style.display === "none"
-            ? -4
-            : previewHeight(node, video.videoWidth / video.videoHeight),
-    ];
+    widget.hidden = true;
 
-    video.addEventListener("loadedmetadata", () => fitNodeHeight(node));
     node.rpShowOutputVideo = (params) => {
         if (params?.filename) {
             const query = new URLSearchParams({ ...params, timestamp: Date.now() });
             video.src = api.apiURL(`/view?${query}`);
-            container.style.display = "block";
         } else {
             video.removeAttribute("src");
-            container.style.display = "none";
         }
         video.load();
-        fitNodeHeight(node);
+
+        const hidden = !params?.filename;
+        if (widget.hidden !== hidden) {
+            widget.hidden = hidden;
+            if (!hidden) {
+                const [, minHeight] = node.computeSize();
+                if (node.size[1] < minHeight) node.setSize([node.size[0], minHeight]);
+            }
+            node.setDirtyCanvas(true, true);
+        }
     };
     chainCallback(widget, "onRemove", () => {
         video.removeAttribute("src");
@@ -92,6 +76,12 @@ function addVideoPreview(node) {
 function addStreamingVideoUpload(node) {
     const widget = node.widgets?.find((item) => item.name === "video");
     if (!widget) return;
+    const picker = document.createElement("input");
+    picker.type = "file";
+    picker.accept = ".avi,.m2ts,.m4v,.mkv,.mov,.mp4,.mpeg,.mpg,.mts,.webm,.wmv";
+    const upload = node.addWidget(
+        "button", "choose video to upload", null, () => picker.click(), { serialize: false },
+    );
     addVideoPreview(node);
 
     const updatePreview = () => {
@@ -103,19 +93,13 @@ function addStreamingVideoUpload(node) {
     chainCallback(node, "onConfigure", updatePreview);
     queueMicrotask(updatePreview);
 
-    const picker = document.createElement("input");
-    picker.type = "file";
-    picker.accept = ".avi,.m2ts,.m4v,.mkv,.mov,.mp4,.mpeg,.mpg,.mts,.webm,.wmv";
-    const upload = node.addWidget(
-        "button", "choose video to upload", null, () => picker.click(), { serialize: false },
-    );
     picker.addEventListener("change", async () => {
         const file = picker.files?.[0];
         picker.value = "";
         if (!file) return;
 
-        upload.name = "uploading video…";
-        node.graph?.setDirtyCanvas(true, true);
+        upload.label = "uploading video…";
+        node.setDirtyCanvas(true, true);
         picker.disabled = true;
         try {
             const query = new URLSearchParams({ filename: file.name });
@@ -130,8 +114,8 @@ function addStreamingVideoUpload(node) {
             app.extensionManager.toast.add({ severity: "error", summary: "RP video upload", detail: error.message });
         } finally {
             picker.disabled = false;
-            upload.name = "choose video to upload";
-            node.graph?.setDirtyCanvas(true, true);
+            upload.label = undefined;
+            node.setDirtyCanvas(true, true);
         }
     });
 }
