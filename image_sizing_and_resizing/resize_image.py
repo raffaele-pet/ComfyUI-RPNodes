@@ -21,9 +21,9 @@ from .smart_image_resize import (
 _MULTIPLE_HINTS = {
     "1": "Exact size",
     "2": "Even dimensions / H.264",
-    "8": "SD / SDXL",
-    "16": "FLUX image models",
-    "32": "Video models (e.g. MiniMax H3)",
+    "8": "U-Net Image Models (e.g. SDXL)",
+    "16": "Transformer Image Models (e.g. FLUX)",
+    "32": "Video Models (e.g. MiniMax H3)",
 }
 _LEGACY_MULTIPLES = {"4", "64", "128", "256", "512"}
 _FACTOR_MODE = "scale by factor"
@@ -133,7 +133,7 @@ class RPResizeImage(io.ComfyNode):
                     option(_LEGACY_FACTOR_MODE, [factor]),  # Saved API prompts.
                 ]),
                 io.Combo.Input("upscale_method", [*UPSCALE_METHODS, _VSR], default="lanczos"),
-                io.Combo.Input("multiple", list(_MULTIPLE_HINTS), default="1",
+                io.Combo.Input("multiple", list(_MULTIPLE_HINTS), default="2",
                                tooltip="Round each side to the nearest selected multiple.",
                                extra_dict={"rp_multiple_hints": _MULTIPLE_HINTS}),
                 io.Combo.Input("device", ["cpu", "gpu"], default="cpu",

@@ -214,7 +214,7 @@
         "multiple": "1",
         "device": "cpu"
       },
-      "title": "Exact canvas · 513 × 385"
+      "title": "RP Resize Image (Exact canvas · 513 × 385)"
     },
     {
       "id": 5,
@@ -377,7 +377,7 @@
         "multiple": "32",
         "device": "cpu"
       },
-      "title": "Align original size · 992 × 672"
+      "title": "RP Resize Image (Align original size · 992 × 672)"
     },
     {
       "id": 9,
@@ -525,7 +525,7 @@
         "multiple": "1",
         "device": "cpu"
       },
-      "title": "Match reference · 641 × 385"
+      "title": "RP Resize Image (Match reference · 641 × 385)"
     },
     {
       "id": 12,

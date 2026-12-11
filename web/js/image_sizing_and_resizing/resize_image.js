@@ -19,10 +19,16 @@ function installOptionStyles(hints) {
     const style = document.createElement("style");
     style.textContent = Object.entries(hints).map(([value, hint]) => {
         const label = JSON.stringify(`${value} · ${hint}`);
+        const number = JSON.stringify(value);
         const text = `[role="listbox"][aria-label="multiple"] [role="option"][aria-label=${label}] > span:first-child`;
+        const field = `[data-part="widget-field"] [data-value=${label}]:has(button[aria-label="multiple"])`;
+        const selected = `${field} [data-part="widget-value"]`;
         return `${text} { font-size: 0; }
-${text}::before { content: ${JSON.stringify(value)}; font-size: .75rem; }
-${text}::after { content: ${JSON.stringify(`   ${hint}`)}; white-space: pre; font-size: .75rem; color: #b7b7b7; }`;
+${text}::before { content: ${number}; font-size: .75rem; }
+${text}::after { content: ${JSON.stringify(`   ${hint}`)}; white-space: pre; font-size: .75rem; color: #b7b7b7; }
+${field}::before { content: ${number}; }
+${selected} { font-size: 0; }
+${selected}::before { content: ${number}; font-size: .75rem; }`;
     }).join("\n");
     document.head.append(style);
 }
@@ -33,7 +39,12 @@ function configureMultiple(node, hints) {
     if (!widget) return;
     widget.options.getOptionLabel = (value) => hints[value] ? `${value} · ${hints[value]}` : value;
 
-    // The canvas renderer has a separate menu from the HTML node renderer.
+    // Keep the numeric value on the canvas while supplying full labels to the HTML dropdown.
+    Object.defineProperty(widget, "_displayValue", {
+        configurable: true,
+        get() { return this.computedDisabled ? "" : String(this.value ?? ""); },
+    });
+
     const onClick = widget.onClick;
     widget.onClick = function (event) {
         const { e, canvas } = event;
