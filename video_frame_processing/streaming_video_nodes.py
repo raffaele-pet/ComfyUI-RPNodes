@@ -6,12 +6,16 @@ from contextvars import ContextVar
 from fractions import Fraction
 from pathlib import Path
 from types import SimpleNamespace
+from urllib.parse import quote
 from uuid import uuid4
 
 import torch
 
 from .video_files import VIDEO_EXTENSIONS, _available_videos, _input_directory
-from .video_stream import VideoEncoder, VideoSource, input_video, render_alpha_preview, video_destination, write_audio
+from .video_stream import (
+    UNSAFE_FILENAME_CHARS, VIDEO_MEDIA_TYPES, VideoEncoder, VideoSource,
+    input_video, render_alpha_preview, video_destination, write_audio,
+)
 
 
 CATEGORY = "video/RPNodes"
@@ -344,18 +348,40 @@ class RPPreviewVideo:
         ui = {"rp_video": [preview]}
         if with_alpha:
             preview.pop("path")
+            preview["download_filename"] = Path(output["download_filename"]).with_suffix(".mp4").name
             ui["rp_video_export"] = [output]
         return {"ui": ui, "result": (path, encoder.count, float(rate))}
 
 
-def register_upload():
+def register_routes():
     try:
         from aiohttp import web
+        import folder_paths
         from server import PromptServer
     except ImportError:
         return
     if not getattr(PromptServer, "instance", None):
         return
+
+    @PromptServer.instance.routes.get("/rp/video/view/{download_name}")
+    async def view_video(request):
+        download_name = request.match_info["download_name"]
+        filename = request.query.get("filename", "")
+        kind = request.query.get("type")
+        suffix = Path(filename).suffix.lower()
+        if (kind not in ("temp", "output") or suffix not in VIDEO_MEDIA_TYPES
+                or Path(filename).name != filename or "\\" in filename
+                or Path(download_name).suffix.lower() != suffix or UNSAFE_FILENAME_CHARS.search(download_name)):
+            raise web.HTTPBadRequest()
+        root = Path(folder_paths.get_directory_by_type(kind)).resolve()
+        path = (root / request.query.get("subfolder", "") / filename).resolve()
+        if not path.is_relative_to(root) or not path.is_file():
+            raise web.HTTPNotFound()
+        return web.FileResponse(path, headers={
+            "Content-Type": VIDEO_MEDIA_TYPES[suffix],
+            "Content-Disposition": f"inline; filename*=UTF-8''{quote(download_name, safe='')}",
+            "X-Content-Type-Options": "nosniff",
+        })
 
     @PromptServer.instance.routes.post("/rp/video/upload")
     async def upload_video(request):
@@ -383,4 +409,4 @@ def register_upload():
         return web.json_response({"video": path.relative_to(root).as_posix()})
 
 
-register_upload()
+register_routes()

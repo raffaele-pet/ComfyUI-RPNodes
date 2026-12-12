@@ -14,6 +14,14 @@ function chainCallback(object, property, callback) {
 }
 
 
+function videoURL({ filename, subfolder = "", type, download_filename }, timestamp) {
+    const query = new URLSearchParams({ filename, subfolder, type });
+    if (timestamp) query.set("timestamp", timestamp);
+    const path = download_filename ? `/rp/video/view/${encodeURIComponent(download_filename)}` : "/view";
+    return api.apiURL(`${path}?${query}`);
+}
+
+
 function addVideoPreview(node) {
     const container = document.createElement("div");
     Object.assign(container.style, {
@@ -58,8 +66,7 @@ function addVideoPreview(node) {
 
     node.rpShowOutputVideo = (params, exported) => {
         if (params?.filename) {
-            const query = new URLSearchParams({ ...params, timestamp: Date.now() });
-            video.src = api.apiURL(`/view?${query}`);
+            video.src = videoURL(params, Date.now());
         } else {
             video.removeAttribute("src");
         }
@@ -69,9 +76,8 @@ function addVideoPreview(node) {
         if (download.hidden) {
             download.removeAttribute("href");
         } else {
-            const { filename, subfolder, type } = exported;
-            download.href = api.apiURL(`/view?${new URLSearchParams({ filename, subfolder, type })}`);
-            download.download = filename;
+            download.href = videoURL(exported);
+            download.download = exported.download_filename ?? exported.filename;
         }
 
         const hidden = !params?.filename;

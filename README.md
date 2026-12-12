@@ -114,6 +114,9 @@ into an RGBA image. The MOV retains the alpha channel and the node plays a
 checkerboard preview with a link to download the MOV. Enable `save_video`
 to keep the selected format under `ComfyUI/output`.
 
+The browser's **Save video as** menu and the MOV download use the basename
+from `filename_prefix` and add the extension for the file being downloaded.
+
 #### Process a video one frame at a time
 
 Connect `video_stream` directly between the nodes and route `images` through a chain that returns one image per frame at a fixed size. Set preview `fps` to `0` to use the loader rate and enable `keep_source_audio` to keep the source audio. [Streaming workflow](./example_workflows/RP%20Streaming%20Video.json)

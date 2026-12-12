@@ -1,5 +1,6 @@
 import math
 import os
+import re
 import subprocess
 import tempfile
 import wave
@@ -14,6 +15,8 @@ from .video_files import VIDEO_EXTENSIONS, _find_executable, _input_directory, _
 
 
 MAX_PIXELS = 8192 * 8192
+VIDEO_MEDIA_TYPES = {".mp4": "video/mp4", ".mov": "video/quicktime"}
+UNSAFE_FILENAME_CHARS = re.compile(r'[<>:"/\\|?*\x00-\x1f\x7f]')
 MP4_OPTIONS = [
     # Keep muxing metadata bounded by the fragment size.
     "-movflags", "+frag_keyframe+delay_moov+default_base_moof+skip_trailer",
@@ -270,17 +273,26 @@ def render_alpha_preview(source, destination, size, fps, check_interrupt):
 
 @contextmanager
 def video_destination(folder_paths, save_video, filename_prefix, size, suffix=".mp4"):
+    prefix = filename_prefix.strip().replace("\\", "/") or "RP_Video"
     if save_video:
         root = Path(folder_paths.get_output_directory()).resolve()
         directory, stem, counter, subfolder, _ = folder_paths.get_save_image_path(
-            filename_prefix.strip() or "RP_Video", str(root), size[1], size[0]
+            prefix, str(root), size[1], size[0]
         )
         directory = Path(directory).resolve()
         if not directory.is_relative_to(root):
             raise ValueError("The video must be saved within ComfyUI/output.")
     else:
         directory = Path(folder_paths.get_temp_directory())
-        subfolder, stem, counter = "", f"rp_preview_{uuid4().hex}", 1
+        basename = prefix.rsplit("/", 1)[-1] or "RP_Video"
+        _, stem, _, subfolder, _ = folder_paths.get_save_image_path(basename, str(directory), size[1], size[0])
+        counter = 1
+    clean_stem = UNSAFE_FILENAME_CHARS.sub("_", stem).strip(" .")
+    if Path(clean_stem).suffix.lower() in VIDEO_MEDIA_TYPES:
+        clean_stem = Path(clean_stem).stem
+    download_filename = f"{clean_stem or 'RP_Video'}{suffix}"
+    if not save_video:
+        stem = f"rp_preview_{uuid4().hex}"
     directory.mkdir(parents=True, exist_ok=True)
 
     with tempfile.TemporaryDirectory(prefix=".rp-video-", dir=directory) as staging:
@@ -302,6 +314,6 @@ def video_destination(folder_paths, save_video, filename_prefix, size, suffix=".
             raise
         result.update(
             path=str(path), filename=path.name, subfolder=subfolder,
-            type="output" if save_video else "temp",
-            format="video/quicktime" if suffix == ".mov" else "video/mp4",
+            type="output" if save_video else "temp", format=VIDEO_MEDIA_TYPES[suffix],
+            download_filename=download_filename,
         )
