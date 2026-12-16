@@ -44,8 +44,6 @@ export const guideStyle = `
     .rp-selective-editor .rp-guide-status { font-size:12px; opacity:.85; }
     .rp-selective-editor .rp-guide-status:empty { display:none; }
     .rp-selective-editor .rp-guide-controls [hidden] { display:none; }
-    .rp-selective-editor .rp-guide-opacity { flex-wrap:wrap; justify-content:space-between; }
-    .rp-selective-editor .rp-guide-opacity input { flex:0 0 100%; }
 `;
 
 const minScale = 0.1;
@@ -62,7 +60,7 @@ function element(tag, css, text) {
     return node;
 }
 
-export function createGuideEditor(stage, video, guideVisible, onOpacity) {
+export function createGuideEditor(stage, video, guideVisible) {
     const layer = element("div", "rp-guide-layer");
     const box = element("div", "rp-guide-box");
     const image = element("img", "rp-guide-art");
@@ -122,19 +120,7 @@ export function createGuideEditor(stage, video, guideVisible, onOpacity) {
     fieldsRow.append(angleLabel);
     const resets = element("div", "rp-guide-resets");
     resets.append(resetScale, resetPosition);
-    const opacityLabel = element("label", "rp-guide-opacity", "Opacity");
-    const opacityValue = element("output");
-    const opacity = element("input");
-    Object.assign(opacity, { type: "range", min: 0, max: 100, step: 1 });
-    opacity.setAttribute("aria-label", "Opacity");
-    opacityValue.setAttribute("aria-hidden", "true");
-    opacity.oninput = () => {
-        group.segmentation_opacity = opacity.valueAsNumber / 100;
-        opacityValue.value = `${opacity.value}%`;
-        onOpacity();
-    };
-    opacityLabel.append(opacityValue, opacity);
-    controls.append(panelHandle, opacityLabel, fieldsRow, resets, status);
+    controls.append(panelHandle, fieldsRow, resets, status);
     controls.hidden = true;
     box.hidden = true;
     stage.append(controls);
@@ -175,14 +161,7 @@ export function createGuideEditor(stage, video, guideVisible, onOpacity) {
     };
 
     function updatePanel() {
-        const segmentation = group?.preprocessor === "segmentation";
-        controls.hidden = !segmentation && (!guideVisible() || !Object.hasOwn(guideModes, group?.preprocessor));
-        panelTitle.textContent = segmentation ? "Segmentation" : "Guide transform";
-        controls.setAttribute("aria-label", panelTitle.textContent);
-        fieldsRow.hidden = resets.hidden = segmentation;
-        opacityLabel.hidden = !segmentation;
-        opacity.value = Math.round((group?.segmentation_opacity ?? 0.5) * 100);
-        opacityValue.value = `${opacity.value}%`;
+        controls.hidden = !guideVisible() || !Object.hasOwn(guideModes, group?.preprocessor);
         placePanel();
     }
 
@@ -362,9 +341,9 @@ export function createGuideEditor(stage, video, guideVisible, onOpacity) {
             }
             const kind = group?.preprocessor;
             updatePanel();
-            if (controls.hidden || !mask || kind === "segmentation") {
+            if (controls.hidden || !mask) {
                 clear();
-                status.textContent = controls.hidden || kind === "segmentation" ? "" : "Detect on this frame or run Track & preview.";
+                status.textContent = controls.hidden ? "" : "Detect on this frame or run Track & preview.";
                 updateFields();
                 return;
             }

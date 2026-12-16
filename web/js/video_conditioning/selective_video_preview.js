@@ -1,4 +1,5 @@
 import { api } from "/scripts/api.js";
+import { applyPatch } from "./selection_brush.js";
 
 const route = "/rp/selective-video";
 export const colors = ["#1678ff", "#ff6d32", "#58d58c", "#ec56ad", "#ffd650", "#9c83ff"];
@@ -137,10 +138,13 @@ export function createPainter(canvas) {
             work = null;
         }
 
+        context.globalCompositeOperation = "copy";
         context.drawImage(photo, 0, 0, width, height);
+        context.globalCompositeOperation = "source-over";
+        const tinted = new Map();
         for (const overlay of overlays) {
             const { bitmaps, color, opacity, radius = 0, fillHoles = false } = overlay;
-            if (!bitmaps.length) continue;
+            if (!bitmaps.length && !overlay.patch) continue;
             tint.clearRect(0, 0, width, height);
             for (const bitmap of bitmaps) tint.drawImage(bitmap, 0, 0, width, height);
             if (fillHoles) {
@@ -149,7 +153,21 @@ export function createPainter(canvas) {
             }
             spreadMask(tint, radius, true);
             spreadMask(tint, radius, false);
+            applyPatch(tint, overlay.patch);
             onMask?.(overlay, scratch);
+            const key = color.toLowerCase() + opacity;
+            if (overlays.some((other) => other !== overlay && other.color.toLowerCase() + other.opacity === key)) {
+                if (!tinted.has(key)) {
+                    const union = document.createElement("canvas");
+                    union.width = width;
+                    union.height = height;
+                    tinted.set(key, union);
+                }
+                const union = tinted.get(key);
+                tint.globalCompositeOperation = "destination-out";
+                tint.drawImage(union, 0, 0);
+                union.getContext("2d").drawImage(scratch, 0, 0);
+            }
             tint.globalCompositeOperation = "source-in";
             tint.fillStyle = color;
             tint.fillRect(0, 0, width, height);
@@ -161,7 +179,7 @@ export function createPainter(canvas) {
     };
 }
 
-export async function loadGroupOverlays(groups, frame, tracked, activeGroup, scale, readAnchor) {
+export async function loadGroupOverlays(groups, frame, tracked, scale, readAnchor) {
     return Promise.all(groups.map(async (group, index) => {
         const owned = [];
         const load = async (encoded) => {
@@ -169,16 +187,18 @@ export async function loadGroupOverlays(groups, frame, tracked, activeGroup, sca
             if (bitmap) owned.push(bitmap);
             return bitmap;
         };
+        const brush = group.parts.findLast((part) => part.frame === frame && part.brush);
+        const patch = brush ? await (readAnchor ?? load)(brush.brush) : null;
         const bitmaps = await Promise.all([
-            ...group.parts.filter((part) => part.frame === frame && part.preview)
-                .map((part) => (readAnchor ?? load)(part.preview)),
+            ...group.parts.filter((part) => part.frame === frame && !part.brush && (part.preview || part.seed))
+                .map((part) => (readAnchor ?? load)(part.seed ?? part.preview)),
             tracked[index] ? load(tracked[index]) : null,
         ]);
         return {
-            bitmaps: bitmaps.filter(Boolean),
+            patch, bitmaps: bitmaps.filter(Boolean),
             color: group.color ?? colors[0],
             preprocessor: group.preprocessor,
-            opacity: group.segmentation_opacity ?? (index === activeGroup ? 0.55 : 0.38),
+            opacity: group.segmentation_opacity ?? 0.75,
             radius: Math.round((group.expand ?? defaultExpansion) * scale),
             fillHoles: group.fill_holes ?? true,
             owned,
@@ -200,6 +220,63 @@ export async function loadTrackedMasks(ticket, frame, signal) {
     const query = new URLSearchParams({ ticket, frame });
     const response = await request(`/track-frame?${query}`, { signal });
     return (await response.json()).masks;
+}
+
+// While edits are pending, play the source with a short rolling buffer of masks.
+// No full-video encode or SAM pass is required to review local corrections.
+export function liveSelectionPlayer(player, groups, ticket, slots, sourceWidth, count, signal, report) {
+    const visible = groups.filter(({ parts }) => parts.length);
+    const canvas = document.createElement("canvas");
+    canvas.style.pointerEvents = "none";
+    player.after(canvas);
+    const blank = document.createElement("canvas");
+    const paint = createPainter(canvas);
+    const pending = new Map();
+    const ready = new Map();
+    let current = -1;
+    let last = -1;
+    let failed = false;
+
+    function preload(frame) {
+        for (let i = 0; i < Math.min(8, count); i++) {
+            const index = (frame + i) % count;
+            if (pending.has(index) || ready.has(index) || pending.size >= 8) continue;
+            const request = ticket ? loadTrackedMasks(ticket, index, signal) : Promise.resolve([]);
+            pending.set(index, request);
+            request.then((masks) => {
+                if (signal.aborted) return;
+                ready.set(index, masks);
+                if (ready.size > 24) ready.delete(ready.keys().next().value);
+                if (current === index) display(index);
+            }).catch((error) => {
+                if (!signal.aborted && !failed) report(error);
+                failed = true;
+            }).finally(() => pending.delete(index));
+        }
+    }
+
+    async function display(frame) {
+        current = frame;
+        if (last === frame || !player.videoWidth) return;
+        preload(frame);
+        if (!ready.has(frame)) return;
+        last = frame;
+        const width = Math.min(640, player.videoWidth);
+        const height = Math.round(width * player.videoHeight / player.videoWidth);
+        if (blank.width !== width || blank.height !== height) {
+            blank.width = width;
+            blank.height = height;
+        }
+        const masks = ready.get(frame);
+        const tracked = visible.map((group) => masks[slots.get(group)]);
+        const overlays = await loadGroupOverlays(visible, frame, tracked, width / sourceWidth);
+        try {
+            if (!signal.aborted && current === frame) paint(blank, overlays);
+        } finally {
+            releaseOverlays(overlays);
+        }
+    }
+    return { preload, display, close: () => canvas.remove() };
 }
 
 export function attachNativePreview(node, setStatus) {

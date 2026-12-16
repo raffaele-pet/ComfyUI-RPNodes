@@ -129,7 +129,11 @@ Adds up to 32 still-image keyframes to MiniMax H3 conditioning and distributes t
 
 ### RP Selective Video Guides
 
-Tracks subjects to create masks, selective maps or transparent OpenPose guides. In **Edit video selections**, describe a subject, click **Detect** to save an anchor, then choose a guide. Use **Track & preview** to check the result and **Apply selections** to prepare it for the workflow.
+In **Edit video selections**, describe a subject and click **Detect**. The selection itself is the default color overlay. Open the color swatch to adjust opacity (75% for new selections), or choose Depth, Canny or a transparent OpenPose guide.
+
+- **Track & preview** tracks the anchors and prepares playback. Pause on a frame to refine it.
+- Use **Add selection** for another subject or a missing detail. Use the pencil and eraser on the active card, with the arrows to undo or redo strokes on that frame. Matching colors and opacity blend only once where masks overlap.
+- **Apply selections** keeps the existing track and adds corrections on their individual frames. To propagate corrections, use **Track & preview** again before applying. Applying without a previous track starts the initial tracking pass.
 
 `video` carries the map guides over the source with audio. Use `MASK` for the selected regions, `mask_video` to save them as video, or `frames_transparent_guide` for RGBA OpenPose frames.
 

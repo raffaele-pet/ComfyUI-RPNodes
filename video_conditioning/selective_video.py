@@ -176,11 +176,11 @@ def parse_groups(data, filename, frame_count):
             raise ValueError("Enter a group name of up to 120 characters.")
         kind = group.get("preprocessor", "none" if "selections" in data else "segmentation")
         # Old workflows keep their saved masks when the rectangle is removed.
-        kind = {"openpose": "pose_guide", "rectangle_guide": "none"}.get(kind, kind)
-        if kind not in ("none", *MAP_PREPROCESSORS, *GUIDE_MODES):
+        kind = {"openpose": "pose_guide", "rectangle_guide": "segmentation", "none": "segmentation"}.get(kind, kind)
+        if kind not in (*MAP_PREPROCESSORS, *GUIDE_MODES):
             raise ValueError("Unknown group preprocessor.")
         effect = {"preprocessor": kind}
-        opacity = group.get("segmentation_opacity", 0.5)
+        opacity = group.get("segmentation_opacity", 0.75)
         if type(opacity) not in (int, float) or not 0 <= opacity <= 1:
             raise ValueError("Segmentation opacity must be between 0 and 1.")
         effect["segmentation_opacity"] = opacity
@@ -222,8 +222,19 @@ def parse_part(part, frame_count):
         or len(set(instances)) != len(instances)
     ):
         raise ValueError("Choose at least one matching mask in the editor.")
+    edits = {}
+    for key in ("seed", "brush"):
+        if key in part:
+            encoded = part[key]
+            if not isinstance(encoded, str) or not 0 < len(encoded) <= 8_000_000:
+                raise ValueError("Invalid anchor image.")
+            edits[key] = encoded
+    if part.get("local") is True:
+        edits["local"] = True
+    if edits and "seed" not in edits:
+        raise ValueError("Missing mask for the edited anchor.")
     return {
-        "text": part["text"].strip(), "threshold": part["threshold"], "frame": anchor,
+        **edits, "text": part["text"].strip(), "threshold": part["threshold"], "frame": anchor,
         "start": start, "end": end, "instances": instances,
     }
 
@@ -243,14 +254,18 @@ def load_sam(path, modified, size):
     return model, clip
 
 
-def detect_objects(frame, prompt, threshold):
-    from comfy_extras.nodes_sam3 import _extract_text_prompts, _refine_mask
-
+def sam_checkpoint():
     path = folder_paths.get_full_path("checkpoints", CHECKPOINT)
     if not path:
         raise ValueError(f"Place {CHECKPOINT} in ComfyUI/models/checkpoints to enable SAM 3.1.")
     stat = Path(path).stat()
-    model, clip = load_sam(path, stat.st_mtime_ns, stat.st_size)
+    return load_sam(path, stat.st_mtime_ns, stat.st_size)
+
+
+def detect_objects(frame, prompt, threshold):
+    from comfy_extras.nodes_sam3 import _extract_text_prompts, _refine_mask
+
+    model, clip = sam_checkpoint()
     conditioning = clip.encode_from_tokens_scheduled(clip.tokenize(prompt.strip()))
     model_management.load_model_gpu(model)
     device = model_management.get_torch_device()
@@ -329,6 +344,13 @@ def run_tracker(images, model, seeds, check):
     return result["packed_masks"].cpu()
 
 
+def anchor_image(encoded, width, height):
+    with Image.open(buffer_io.BytesIO(base64.b64decode(encoded, validate=True)), formats=["PNG"]) as image:
+        if max(image.size) > 1008:
+            raise ValueError("Anchor resolution exceeds the preview size.")
+        return np.asarray(image.convert("RGBA").resize((width, height), Image.Resampling.NEAREST))
+
+
 def track_parts(source, parts, check=None):
     grouped = defaultdict(list)
     first_frame = min(part["start"] for part in parts)
@@ -339,11 +361,18 @@ def track_parts(source, parts, check=None):
 
     tracks = [None] * len(parts)
     for (anchor, start, end), indexes in grouped.items():
-        frame = preview_frame(source, anchor)
+        frame = None
         seeds = []
         for index in indexes:
             part = parts[index]
             (check or model_management.throw_exception_if_processing_interrupted)()
+            if "seed" in part:
+                model, _ = sam_checkpoint()
+                seed = anchor_image(part["seed"], tracking_frames.shape[2], tracking_frames.shape[1])
+                seeds.append(torch.from_numpy(seed[..., 3] >= 128).unsqueeze(0))
+                continue
+            if frame is None:
+                frame = preview_frame(source, anchor)
             model, masks, _ = detect_objects(frame, part["text"], part["threshold"])
             chosen = part["instances"]
             if not len(masks) or (chosen is not None and max(chosen) >= len(masks)):
@@ -397,27 +426,34 @@ def track_groups(source, groups, check=None):
             TRACK_CACHE.move_to_end(cached[1])
             return cached[1], cached[2]
 
-    parts = []
+    batches = []
     for group in groups:
-        anchors = [part.copy() for part in group["parts"]]
+        # A painted seed describes the entire card at this frame, including erasures.
+        painted = {part["frame"] for part in group["parts"] if "brush" in part}
+        anchors = [part.copy() for part in group["parts"] if "brush" in part or part["frame"] not in painted]
         if "preprocessor" in group:
-            by_prompt = defaultdict(list)
+            # A brush seed corrects the whole card. Ordinary prompts can overlap
+            # each other, but not a closer correction or a closer identical prompt.
             for part in anchors:
-                by_prompt[part["text"].casefold(), part["start"], part["end"]].append(part)
-            # Detections of the same subject share the interval between anchors.
-            # Different descriptions can still contribute at the same time.
-            for matches in by_prompt.values():
-                matches.sort(key=lambda part: part["frame"])
-                for left, right in zip(matches, matches[1:]):
-                    if left["frame"] < right["frame"]:
-                        boundary = (left["frame"] + right["frame"]) // 2
-                        left["end"], right["start"] = boundary, boundary + 1
-        parts.extend(anchors)
-    tracks = track_parts(source, parts, check)
+                a = part["frame"]
+                interval = part["start"], part["end"]
+                for other in group["parts"]:
+                    b = other["frame"]
+                    if a == b or interval != (other["start"], other["end"]):
+                        continue
+                    if "brush" not in other and "brush" not in part and part["text"].casefold() != other["text"].casefold():
+                        continue
+                    boundary = (a + b) // 2
+                    if a < b:
+                        part["end"] = min(part["end"], boundary)
+                    else:
+                        part["start"] = max(part["start"], boundary + 1)
+        batches.append(anchors)
+    tracks = track_parts(source, [part for batch in batches for part in batch], check)
     grouped = []
     offset = 0
-    for group in groups:
-        end = offset + len(group["parts"])
+    for batch in batches:
+        end = offset + len(batch)
         grouped.append(union_tracks(tracks[offset:end]))
         offset = end
 
@@ -427,6 +463,19 @@ def track_groups(source, groups, check=None):
         while len(TRACK_CACHE) > 2:
             TRACK_CACHE.popitem(last=False)
     return ticket, grouped
+
+
+def base_tracks(source, groups, check):
+    """Keep local edits out of the SAM cache key, even when adding a new card."""
+    base = []
+    slots = []
+    for group in groups:
+        parts = [part for part in group["parts"] if not part.get("local")]
+        slots.append(len(base) if parts else None)
+        if parts:
+            base.append({**group, "parts": parts})
+    ticket, tracks = track_groups(source, base, check) if base else (None, [])
+    return ticket, [tracks[i] if i is not None else (0, None) for i in slots]
 
 
 def prepare_preprocessors(kinds):
@@ -457,6 +506,10 @@ def expanded_masks(packed, height, width, radius, fill_holes=True):
 
     mask = unpack_masks(packed).unsqueeze(1).float()
     mask = F.interpolate(mask, (height, width), mode="bilinear", align_corners=False).squeeze(1) > 0.5
+    return finish_mask(mask, radius, fill_holes)
+
+
+def finish_mask(mask, radius, fill_holes):
     pixels = mask.numpy()
     if fill_holes:
         for frame in pixels:
@@ -562,9 +615,38 @@ def resize_components(components, width, height, check):
         components.alpha = resize_selection_batch(alpha, width, height, "bilinear")
 
 
-def selection_mask(packed, group, source_size, output_size):
-    source_width, source_height = source_size
-    mask = expanded_masks(packed, source_height, source_width, group["expand"], group["fill_holes"])
+def selection_mask(track, group, frames, source_size, output_size):
+    """Merge extra detections before expansion, then paint over the final silhouette."""
+    width, height = source_size
+    first, packed = track
+    left = bisect_left(frames, first)
+    right = bisect_left(frames, first + len(packed)) if packed is not None else left
+    edits = [part for part in group["parts"] if part["frame"] in frames
+             and ("brush" in part or part.get("local"))]
+    if left == right and not edits:
+        return None
+    if left == 0 and right == len(frames):
+        offsets = torch.as_tensor(frames, dtype=torch.long) - first
+        mask = expanded_masks(packed.index_select(0, offsets), height, width, 0, False)
+    else:
+        mask = torch.zeros((len(frames), height, width), dtype=torch.bool)
+        if left < right:
+            offsets = torch.as_tensor(frames[left:right], dtype=torch.long) - first
+            mask[left:right] = expanded_masks(packed.index_select(0, offsets), height, width, 0, False)
+    for part in edits:
+        if "brush" not in part:
+            seed = anchor_image(part["seed"], width, height)
+            for index, frame in enumerate(frames):
+                if frame == part["frame"]:
+                    mask[index] |= torch.from_numpy(seed[..., 3] >= 128)
+    finish_mask(mask, group["expand"], group["fill_holes"])
+    for part in edits:
+        if "brush" in part:
+            patch = anchor_image(part["brush"], width, height)
+            changed = patch[..., 3] >= 128
+            for index, frame in enumerate(frames):
+                if frame == part["frame"]:
+                    mask[index].numpy()[changed] = patch[..., 0][changed] >= 128
     if output_size != source_size:
         mask = resize_selection_batch(mask[..., None].float(), *output_size, "nearest-exact")[..., 0].bool()
     return mask
@@ -588,17 +670,15 @@ def apply_selections(images, groups, tracks, indices, source_size, *, guides=Non
         chunk = images[start:start + 4]
         frame_indices = indices[start:start + len(chunk)]
         active = []
-        for group_id, (group, (first, packed)) in enumerate(zip(groups, tracks)):
-            left = bisect_left(frame_indices, first)
-            right = bisect_left(frame_indices, first + len(packed))
-            if left < right:
-                offsets = torch.as_tensor(frame_indices[left:right], dtype=torch.long) - first
-                active.append((group_id, group, slice(left, right), packed.index_select(0, offsets)))
+        for group_id, (group, track) in enumerate(zip(groups, tracks)):
+            mask = selection_mask(track, group, frame_indices, source_size, (width, height))
+            if mask is not None:
+                active.append((group_id, group, mask))
 
-        needed = {group["preprocessor"] for _, group, _, _ in active} & processors.keys() if processors else set()
+        needed = {group["preprocessor"] for _, group, _ in active} & processors.keys() if processors else set()
         maps = {}
         # Evaluate each map from the original RGB before any layer writes.
-        pose_needed = detector is not None and any(group["preprocessor"] in POSE_GUIDES for _, group, _, _ in active)
+        pose_needed = detector is not None and any(group["preprocessor"] in POSE_GUIDES for _, group, _ in active)
         rgb = None
         if pose_needed or "depth" in needed:
             rgb = (chunk.clamp(0, 1) * 255).round().to(torch.uint8).cpu().numpy()
@@ -612,18 +692,22 @@ def apply_selections(images, groups, tracks, indices, source_size, *, guides=Non
 
         union = mask_frames[start:start + len(chunk)]
         guide_items = []
-        for group_id, group, section, packed in active:
-            mask = selection_mask(packed, group, source_size, (width, height))
-            union[section][mask] = 1
+        tinted = {}
+        for group_id, group, mask in active:
+            union[mask] = 1
             kind = group["preprocessor"]
-            if kind == "none":
-                continue
             if kind in GUIDE_MODES:
-                guide_items.append((group_id, group, section, mask.numpy()))
+                guide_items.append((group_id, group, slice(0, len(chunk)), mask.numpy()))
             elif kind == "segmentation":
-                tint_selection(chunk[section], mask, group)
+                style = (group["color"].lower(), group["segmentation_opacity"])
+                if style in tinted:
+                    mask = mask & ~tinted[style]
+                    tinted[style] |= mask
+                else:
+                    tinted[style] = mask
+                tint_selection(chunk, mask, group)
             else:
-                chunk[section][mask] = maps[kind][section][mask]
+                chunk[mask] = maps[kind][mask]
         if guide_items:
             render_guides(guides[start:start + len(chunk)], guide_items, rgb, detector, artwork, start)
         if progress:
@@ -794,7 +878,7 @@ class RPSelectiveVideoGuides(io.ComfyNode):
         tracking, tracks = None, []
         artwork = {} if prepare else None
         if groups:
-            tracking, tracks = track_groups(source, groups, check if prepare else None)
+            tracking, tracks = base_tracks(source, groups, check if prepare else None)
             if composite:
                 components.images = original_frames.clone()
             with guide_detector() if guide_kinds & POSE_GUIDES else nullcontext() as detector:
@@ -843,12 +927,6 @@ def encoded_image(pixels, format):
     stream = buffer_io.BytesIO()
     Image.fromarray(pixels).save(stream, format=format)
     return stream.getvalue()
-
-
-def mask_overlay(mask):
-    rgba = np.full((*mask.shape, 4), 255, dtype=np.uint8)
-    rgba[..., 3] = mask.numpy() * 255
-    return rgba
 
 
 def detect_preview(source, frame, prompt, threshold):
@@ -901,7 +979,12 @@ def preview_inference_busy():
 
 
 def encode_mask(mask):
-    return base64.b64encode(encoded_image(mask_overlay(mask), "PNG")).decode("ascii")
+    # A two-colour PNG preserves the alpha channel without encoding a full RGBA image.
+    image = Image.fromarray(mask.numpy().astype(np.uint8))
+    image.putpalette([0, 0, 0, 255, 255, 255])
+    with buffer_io.BytesIO() as stream:
+        image.save(stream, format="PNG", bits=1, transparency=0, compress_level=1)
+        return base64.b64encode(stream.getvalue()).decode("ascii")
 
 
 def preview_group_frame(tracks, frame):
@@ -996,13 +1079,12 @@ def prepared_photo(ready, slot, *, segmentation=False, guide=False):
         pixels = pixels.clone()
         height, width = pixels.shape[:2]
         frame = ready.indices[slot]
-        for group, (first, packed) in zip(ready.groups, ready.tracks):
-            offset = frame - first
-            if (use_map and group["preprocessor"] == "segmentation"
-                    or not 0 <= offset < len(packed) or not packed[offset].any()):
+        for group, track in zip(ready.groups, ready.tracks):
+            if use_map and group["preprocessor"] == "segmentation":
                 continue
-            mask = selection_mask(packed[offset:offset + 1], group, ready.source_size, (width, height))
-            tint_selection(pixels, mask[0], group)
+            mask = selection_mask(track, group, [frame], ready.source_size, (width, height))
+            if mask is not None:
+                tint_selection(pixels, mask[0], group)
     return Image.fromarray((pixels.clamp(0, 1) * 255).round().to(torch.uint8).cpu().numpy())
 
 
