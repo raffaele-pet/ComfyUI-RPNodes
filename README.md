@@ -57,7 +57,9 @@ Split fits the image to an overlapping grid of 1024 × 1024 tiles. Send `tiles` 
 
 ## Workflow utilities
 
-These nodes act on the open workflow without running the queue.
+### RP GPU Cleanup
+
+Place once without wires. Unloads models and releases unused GPU memory after the workflow. Keeps previews and the node cache. Logs free VRAM on CUDA.
 
 ### RP Bypasser
 

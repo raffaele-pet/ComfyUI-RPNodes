@@ -1,3 +1,6 @@
+from .gpu_cleanup import RPGPUCleanup
+
+
 class RPImportWorkflow:
     """Editor control; importing is performed by the browser extension."""
 
@@ -84,12 +87,14 @@ class RPBypasser:
 
 
 NODE_CLASS_MAPPINGS = {
+    "RPGPUCleanup": RPGPUCleanup,
     "RPImportWorkflow": RPImportWorkflow,
     "RPFixWorkflow": RPFixWorkflow,
     "RPGroupsMuter": RPGroupsMuter,
     "RPBypasser": RPBypasser,
 }
 NODE_DISPLAY_NAME_MAPPINGS = {
+    "RPGPUCleanup": "RP GPU Cleanup",
     "RPImportWorkflow": "RP Import Workflow",
     "RPFixWorkflow": "RP Fix Workflow",
     "RPGroupsMuter": "RP Groups Muter",
