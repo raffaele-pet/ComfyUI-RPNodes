@@ -1,10 +1,8 @@
 import {button, element, field, icon, slider, toggle} from "./controls.js";
 import {Files, newId} from "./files.js";
+import {Links} from "./links.js";
 import {distance, formatLength, metersPerUnit, parseLength} from "./measure.js";
-import {isModel, loadModel, MODEL_ACCEPT, modelName} from "./models.js";
-import {buildRoom, openRoom} from "./moge.js";
 import {collectMaterials, DEFAULT_COLOR, MAX_MATERIALS, nameOutputs, placeObjects, readScene, saveScene} from "./scene.js";
-import {Stage} from "./stage.js";
 import {Store} from "./store.js";
 import {CATEGORIES, translator} from "./strings.js";
 
@@ -33,24 +31,37 @@ async function loadPresets(language) {
     }));
 }
 
-async function readPhoto(url) {
+/** The part of the editor with three.js, which is large: the window opens while it arrives. */
+const loadEngine = () => Promise.all([import("./stage.js"), import("./models.js"), import("./moge.js")]).then((modules) => Object.assign({}, ...modules));
+
+/** Downloads in advance what the editor needs, so it opens at once. */
+export async function preload() { await Promise.all([ensureStyle(), loadEngine(), loadPresets("en")]); }
+
+/** `width` and `height` are the ones of the original, when `url` is a smaller copy. */
+async function readPhoto({url, width, height}) {
+    const image = photoElement(url);
+    await image.decode();
+    return {image, width: width ?? image.naturalWidth, height: height ?? image.naturalHeight};
+}
+
+function photoElement(url) {
     const image = element("img");
     image.alt = "";
     image.draggable = false;
-    image.src = url;
-    await image.decode();
-    return {image, width: image.naturalWidth, height: image.naturalHeight};
+    if (url) image.src = url;
+    return image;
 }
 
 /**
- * Opens the editor over ComfyUI. `image` is the value of the image widget and `location` its folder, name and key.
+ * Opens the editor over ComfyUI. `image` is the value of the image widget, `key` the name of its scene and `photo` a
+ * promise of its address and size; `sketch` is any picture of it already at hand.
  * Resolves with the new scene, or with null when it is closed without saving.
  */
-export async function openEditor({api, image, location, data, language}) {
+export async function openEditor({api, image, key, data, language, sketch, photo: arriving}) {
     const t = translator(language), files = new Files(api), locale = language === "it" ? "it-IT" : "en-US";
+    arriving.catch(() => {});
     await ensureStyle();
-    const scene = readScene(data), saved = scene.rooms[location.key];
-    const viewUrl = files.url([location.subfolder, location.filename].filter(Boolean).join("/"), location.type);
+    const scene = readScene(data), saved = scene.rooms[key];
 
     const materialUrl = ({source}) => source.startsWith("preset:") ? new URL(`${source.slice(7)}.jpg`, MATERIALS).href : files.url(source);
     const thumbnail = ({source}) => `url("${source.startsWith("preset:") ? new URL(`thumbs/${source.slice(7)}.webp`, MATERIALS).href : files.url(source)}")`;
@@ -58,7 +69,7 @@ export async function openEditor({api, image, location, data, language}) {
     const modal = element("dialog", "rp-room");
     modal.setAttribute("aria-label", t("title"));
     const localUrls = [];
-    let outcome = null, stage = null, job = null, messageTimer = 0, flashTimer = 0, previewTimer = 0;
+    let outcome = null, stage = null, links = null, job = null, messageTimer = 0, flashTimer = 0;
     const closed = new Promise((resolve) => modal.addEventListener("close", () => resolve(outcome), {once: true}));
 
     // Header
@@ -78,8 +89,9 @@ export async function openEditor({api, image, location, data, language}) {
         expand.title = large ? t("restore") : t("maximize");
         expand.setAttribute("aria-label", expand.title);
     }});
+    const actions = element("div", "rp-room-group", undo, redo, photoView, segments);
     const header = element("header", "rp-room-header",
-        element("div", "rp-room-group", element("h3", "", t("title")), undo, redo, photoView, segments),
+        element("div", "rp-room-group", element("h3", "", t("title")), actions),
         element("div", "rp-room-group", save, cancel, expand));
 
     // Tools
@@ -106,11 +118,14 @@ export async function openEditor({api, image, location, data, language}) {
     const jobText = element("span"), jobBar = element("div");
     const jobBox = element("div", "rp-room-job", jobText, element("div", "rp-room-bar", jobBar), button({text: t("cancel"), action: () => job?.abort()}));
     jobBox.hidden = true;
-    const viewport = element("div", "rp-room-viewport", frame, message, jobBox);
+    const start = element("div", "rp-room-start", element("p", "", t("roomIntro")),
+        button({glyph: "box", text: t("createRoom"), className: "rp-room-primary", action: createRoom}));
+    start.hidden = true;
+    const viewport = element("div", "rp-room-viewport", frame, start, message, jobBox);
 
     // Panel
     const panel = element("aside", "rp-room-panel");
-    const modelInput = fileInput(MODEL_ACCEPT, true, (list) => importModel(list));
+    const modelInput = fileInput("", true, (list) => importModel(list));
     const imageInput = fileInput("image/*", false, (list) => addMaterial(list[0]));
     modal.append(header, element("div", "rp-room-body", toolbar, viewport, panel), modelInput, imageInput);
 
@@ -131,24 +146,40 @@ export async function openEditor({api, image, location, data, language}) {
     document.body.append(modal);
     modal.showModal();
 
-    let photo;
-    try {
-        photo = await readPhoto(viewUrl);
-    } catch {
-        [undo, redo, photoView, save].forEach((item) => { item.disabled = true; });
-        segments.hidden = true;
-        toolbar.inert = true;
-        show(t("error-photo"), {error: true, keep: true});
+    // The window is already there with what the node shows. Its controls wait for the photo and for the 3D engine.
+    const photo = {image: photoElement(sketch), width: 3, height: 2};
+    frame.append(photo.image, overlay);
+    actions.inert = toolbar.inert = save.disabled = true;
+    segments.hidden = true;
+    const observer = new ResizeObserver(fitFrame);
+    observer.observe(viewport);
+    if (sketch) photo.image.decode().then(() => {
+        if (stage) return;
+        Object.assign(photo, {width: photo.image.naturalWidth, height: photo.image.naturalHeight});
+        fitFrame();
+    }, () => {});
+    const slow = setTimeout(() => show(t("opening"), {keep: true}), 400);
+    const [engine, catalog, read] = await Promise.all([
+        loadEngine().catch((error) => ({error})), loadPresets(language).catch(() => []), arriving.then(readPhoto).catch(() => null),
+    ]);
+    clearTimeout(slow);
+    if (!modal.open) return finish();
+    hideMessage();
+    if (engine.error || !read) {
+        show(read ? t("error-editor", {message: engine.error.message}) : t("error-photo"), {error: true, keep: true});
         return finish();
     }
-    frame.append(photo.image, overlay);
-    const catalog = await loadPresets(language).catch(() => []);
+    photo.image.replaceWith(read.image);
+    Object.assign(photo, read);
+    fitFrame();
+    modelInput.accept = engine.MODEL_ACCEPT;
     let library = [];
 
     const store = new Store({
-        photo: {image: photo.image, width: photo.width, height: photo.height}, room: null,
+        photo: {...photo}, room: null,
         objects: placeObjects(scene.objects, saved?.layout, 0), materials: scene.materials, measures: saved?.measures ?? [],
-        selected: null, parts: [], active: null, tool: "translate", linked: true, measuring: false, grid: false, snap: false,
+        // The only object of a scene shows its materials without looking for it.
+        selected: scene.objects.length === 1 ? scene.objects[0].id : null, active: null, tool: "translate", linked: true, measuring: false, grid: false, snap: false,
         colored: false, navigated: false, job: null, category: "", query: "",
     });
 
@@ -177,41 +208,45 @@ export async function openEditor({api, image, location, data, language}) {
 
     // Room
 
-    /** Opens the saved room, or builds it. Its mesh lives in ComfyUI/output: if someone cleaned that folder, it is made again. */
-    async function prepareRoom(known) {
-        if (job) return;
+    /** Runs one job with its progress in view and puts the room it returns in the editor. Tells if it is there. */
+    async function roomJob(work, explain) {
+        if (job || !stage) return false;
         job = new AbortController();
         hideMessage();
-        const {signal} = job, onProgress = (value, text) => store.set({job: {value, text: t(text)}});
+        const {signal} = job;
         try {
-            if (known) onProgress(.5, "loadingRoom");
-            const opened = known && await openRoom({api, room: known, signal}).catch((error) => {
-                signal.throwIfAborted();
-                console.warn("RP Room Composer:", error);
-            });
-            const {width, height} = store.state.photo;
-            store.set({room: opened || await buildRoom({api, image, width, height, onProgress, signal})});
-            store.set({job: null});
-            if (opened) return;
-            show(t("dragHint"));
+            const room = await work({api, signal, onProgress: (value, text) => store.set({job: {value, text: t(text)}})});
+            store.set({room, job: null});
+            return true;
         } catch (error) {
             store.set({job: null});
-            const retry = button({text: t("createRoom"), className: "rp-room-primary", action: () => prepareRoom(known)});
-            if (signal.aborted) show(t("createRoom"), {keep: true, action: retry});
-            else {
+            if (!signal.aborted) {
                 console.error("RP Room Composer:", error);
-                show(t("error-room", {message: reason(error)}), {error: true, keep: true, action: retry});
+                show(explain(error), {error: true, keep: true});
             }
+            return false;
         } finally { job = null; }
     }
+
+    async function createRoom() {
+        const done = await roomJob((options) => engine.buildRoom({...options, image, width: photo.width, height: photo.height}),
+            (error) => t("error-room", {message: reason(error)}));
+        if (done) show(t("dragHint"));
+    }
+
+    /** The mesh of a room lives in ComfyUI/output: if someone cleaned that folder, the user builds it again. */
+    const openSaved = (room) => roomJob(({onProgress, ...options}) => {
+        onProgress(.5, "loadingRoom");
+        return engine.openRoom({...options, room});
+    }, () => t("lost-room"));
 
     // Objects
 
     const objectName = (object) => object.name || t("object");
-    const partName = (part, index) => part.name || `${t("part")} ${index + 1}`;
+    const partName = (part, objectId) => part.name || `${t("part")} ${stage.partsOf(objectId).indexOf(part) + 1}`;
 
     async function importModel(list, event) {
-        const main = list.find(isModel);
+        const {isModel, loadModel, modelName} = engine, main = list.find(isModel);
         if (!main) return show(t("unsupported-files"), {error: true});
         show(t("loadingModel"), {keep: true});
         const parts = list.filter((file) => file === main || !isModel(file)), urls = Object.fromEntries(parts.map((file) => [file.name, URL.createObjectURL(file)]));
@@ -225,7 +260,7 @@ export async function openEditor({api, image, location, data, language}) {
         try {
             const model = await files.uploadModel(main, parts), id = newId();
             const [placed] = placeObjects([...store.state.objects, {id}], Object.fromEntries(store.state.objects.map((object) => [object.id, object])), 0).slice(-1);
-            const position = (event && stage.dropPoint(event)) || placed.position;
+            const position = (event && store.state.room && stage.dropPoint(event)) || placed.position;
             hideMessage();
             // Already read from this computer: no need to download it again.
             stage.imported.set(id, root);
@@ -236,7 +271,7 @@ export async function openEditor({api, image, location, data, language}) {
         } catch (error) { fail()(error); }
     }
 
-    function select(id, parts = []) { store.set({selected: id, parts, active: null}); }
+    function select(id) { store.set({selected: id, active: null}); }
 
     function duplicate(object) {
         const id = newId(), step = .3 / metersPerUnit(store.state.measures), [x, y, z] = object.position;
@@ -264,25 +299,16 @@ export async function openEditor({api, image, location, data, language}) {
         };
     }
 
-    /** The chosen parts, or all of them. */
-    function targetParts() {
-        const {selected, parts} = store.state, all = selected ? stage.partsOf(selected).map((part) => part.id) : [];
-        return parts.length ? parts.filter((id) => all.includes(id)) : all;
+    /** A click on the selected object shows the settings of the material under the pointer. */
+    function pick(hit) {
+        if (hit?.objectId !== store.state.selected) return select(hit?.objectId ?? null);
+        if (hit) showPart(hit.partId);
     }
 
-    function pick(hit, event) {
-        if (!hit) return select(null);
-        const {selected, parts} = store.state;
-        if (hit.objectId !== selected) return select(hit.objectId);
-        const extend = event.ctrlKey || event.metaKey;
-        choosePart(hit.partId, extend, parts);
-        flash(hit.objectId, store.state.parts);
-    }
-
-    function choosePart(id, extend, parts = store.state.parts) {
-        const only = parts.length === 1 && parts[0] === id;
-        const next = extend ? parts.includes(id) ? parts.filter((part) => part !== id) : [...parts, id] : only ? [] : [id];
-        store.set({parts: next, active: null});
+    function showPart(id) {
+        const object = store.selection;
+        store.set({active: object.parts[id] ?? store.state.active});
+        flash(object.id, [id]);
     }
 
     function flash(objectId, partIds) {
@@ -298,32 +324,36 @@ export async function openEditor({api, image, location, data, language}) {
         return [...custom.values(), ...catalog];
     };
 
-    function applyMaterial(material) {
-        const {selected} = store.state;
-        if (!selected) return;
-        clearTimeout(previewTimer);
-        stage.preview(null);
-        // The names in the two languages only serve the search.
-        const {names, ...definition} = material ?? {};
-        store.assign(selected, targetParts(), material && definition);
-        store.set({active: material?.id ?? null});
+    /** What a scene keeps of a material: the names in the two languages only serve the search. */
+    const definitionOf = ({names, ...definition}) => definition;
+
+    /** The object and the material of the last connection stay selected, with their settings in the panel. */
+    function connected({objectId}, material) {
+        const {tool} = store.state;
+        store.set({selected: objectId, active: material.id, tool: tool === "scale" ? "translate" : tool});
     }
 
-    function previewMaterial(material) {
-        clearTimeout(previewTimer);
-        previewTimer = setTimeout(() => {
-            const {selected, job: busy} = store.state;
-            stage.preview(material && selected && !busy ? {objectId: selected, partIds: targetParts(), material} : null);
-        }, material ? 140 : 40);
+    /** The whole selected object, for who works with the keyboard. */
+    function wearEverywhere(material) {
+        const object = store.selection;
+        if (!object) return;
+        const to = {objectId: object.id, partIds: stage.partsOf(object.id).map((part) => part.id)};
+        store.connect(definitionOf(material), {to});
+        connected(to, material);
     }
 
-    async function addMaterial(file) {
+    /** A picture becomes a material of the user. Dropped on a part, it also connects to it. */
+    async function addMaterial(file, to = null) {
         show(t("uploading"), {keep: true});
         try {
             const material = await files.addMaterial(file);
             library = [material, ...library.filter((item) => item.id !== material.id)];
-            hideMessage();
-            applyMaterial(material);
+            if (to) {
+                hideMessage();
+                store.connect(material, {to});
+                connected(to, material);
+            } else show(t("materialAdded"));
+            store.set({category: "", query: ""});
             sections.materials.refresh();
             await files.writeLibrary(library);
         } catch (error) { fail()(error); }
@@ -411,7 +441,8 @@ export async function openEditor({api, image, location, data, language}) {
     function drawOverlay() {
         const {objects, selected, measures, measuring, job: busy} = store.state, alive = new Set();
         const object = objects.find((item) => item.id === selected), natural = object && stage.naturalSize(object.id);
-        if (natural && object.visible && !measuring && !busy) {
+        // The sizes take the place of the material nodes while the object is being resized.
+        if (natural && object.visible && store.state.tool === "scale" && store.state.room && !measuring && !busy) {
             for (const [axis, name] of ["width", "height", "depth"].entries()) {
                 const id = `${object.id}-${axis}`;
                 alive.add(id);
@@ -447,6 +478,7 @@ export async function openEditor({api, image, location, data, language}) {
             placeTag(item, [stage.projectPoint(draft.a), stage.projectPoint(draft.b)]);
         }
         for (const id of overlayTags.keys()) if (!alive.has(id)) dropTag(id);
+        links.draw(activeMaterial());
     }
 
     // Panel sections. Each one is rebuilt only when its key changes, so a field in use is never replaced.
@@ -540,47 +572,44 @@ export async function openEditor({api, image, location, data, language}) {
         }};
     }
 
+    // Dropping a material on a row of this list is the same as dropping it on the part, also when the part cannot be seen.
     section("parts", {
-        key: () => JSON.stringify([store.state.selected, stage.partsOf(store.state.selected).length, store.state.parts, store.selection?.parts]),
+        key: () => JSON.stringify([store.state.selected, stage.partsOf(store.state.selected).length, store.selection?.parts, activeMaterial()]),
         build(node) {
             const object = store.selection, parts = object ? stage.partsOf(object.id) : [];
             if (parts.length < 2) return;
-            const list = element("div", "rp-room-list"), chosen = store.state.parts;
-            const row = (name, chip, extra, pressed, partIds, action) => {
-                const item = element("button", "rp-room-row", chip, element("span", "rp-room-name", name), extra && element("span", "rp-room-extra", extra));
-                item.type = "button";
-                item.setAttribute("aria-pressed", String(pressed));
-                item.addEventListener("click", (event) => {
-                    stage.highlight(null);
-                    action(event);
-                });
-                item.addEventListener("pointerenter", () => stage.highlight({objectId: object.id, partIds}));
-                item.addEventListener("pointerleave", () => stage.highlight(null));
+            const list = element("div", "rp-room-list"), active = activeMaterial();
+            const row = (name, chip, material, partIds, action) => {
+                const item = element("div", "rp-room-row", chip, element("span", "rp-room-name", name), material && element("span", "rp-room-extra", material.label));
+                item.dataset.part = partIds.length === 1 ? partIds[0] : "";
+                item.tabIndex = 0;
+                item.setAttribute("role", "button");
+                item.setAttribute("aria-pressed", String(Boolean(material) && material.id === active));
+                item.addEventListener("click", action);
+                item.addEventListener("keydown", (event) => { if (event.key === "Enter" && event.target === item) action(); });
+                item.addEventListener("pointerenter", () => { if (!links.held) stage.highlight({objectId: object.id, partIds}); });
+                item.addEventListener("pointerleave", () => { if (!links.held) stage.highlight(null); });
+                if (material) item.append(button({label: t("disconnect"), glyph: "x", className: "rp-room-small", action: (event) => {
+                    event.stopPropagation();
+                    store.connect(material, {from: {objectId: object.id, partIds}});
+                }}));
                 return item;
             };
-            const chip = (material) => {
-                const mark = element("span", `rp-room-chip${material ? "" : " rp-room-original"}`);
-                if (material) mark.style.backgroundImage = thumbnail(material);
-                return mark;
-            };
-            list.append(row(t("allParts"), icon("boxes"), "", !chosen.length, parts.map((part) => part.id), () => store.set({parts: [], active: null})));
-            parts.forEach((part, index) => {
-                const material = store.state.materials[object.parts[part.id]];
-                list.append(row(partName(part, index), chip(material), material?.label, chosen.includes(part.id), [part.id], (event) => choosePart(part.id, event.ctrlKey || event.metaKey)));
-            });
-            list.title = t("partsHint");
+            const all = parts.map((part) => part.id);
+            list.append(row(t("allParts"), icon("boxes"), null, all, () => flash(object.id, all)));
+            for (const part of parts) {
+                const material = store.state.materials[object.parts[part.id]], chip = element("span", `rp-room-chip${material ? "" : " rp-room-original"}`);
+                if (material) chip.style.backgroundImage = thumbnail(material);
+                list.append(row(partName(part, object.id), chip, material, [part.id], () => showPart(part.id)));
+            }
             node.append(element("h4", "", t("parts")), list);
-            list.querySelector('[aria-pressed="true"]')?.scrollIntoView({block: "nearest"});
         },
     });
 
     section("materials", {
-        key: () => `${Boolean(store.selection)}|${Object.keys(store.state.materials).filter((id) => id.startsWith("custom-"))}`,
+        key: () => JSON.stringify([Boolean(store.state.objects.length), Boolean(currentMaterials().length), Object.keys(store.state.materials).filter((id) => id.startsWith("custom-"))]),
         build(node) {
-            if (!store.selection) {
-                if (store.state.objects.length) node.append(element("h4", "", t("materials")), element("p", "rp-room-note", t("chooseObject")));
-                return;
-            }
+            if (!store.state.objects.length) return;
             const names = CATEGORIES[language] ?? CATEGORIES.en, grid = element("div", "rp-room-swatches"), categories = element("select");
             const {input: search} = field({label: t("search"), commit: () => true});
             search.type = "search";
@@ -612,13 +641,10 @@ export async function openEditor({api, image, location, data, language}) {
             // The field only applies on blur; here the text itself is the filter.
             search.addEventListener("blur", () => { search.value = store.state.query; });
             categories.addEventListener("change", () => { store.set({category: categories.value}); fill(); });
-            const original = button({label: t("originalMaterial"), glyph: "rotate-ccw", className: "rp-room-small", action: () => applyMaterial(null)});
-            node.append(element("div", "rp-room-section-head", element("h4", "", t("materials")), original), element("div", "rp-room-search", search, categories), grid);
+            node.append(element("h4", "", t("materials")), ...(currentMaterials().length ? [] : [element("p", "rp-room-note", t("connectHint"))]),
+                element("div", "rp-room-search", search, categories), grid);
             fill();
-            return () => {
-                mark();
-                original.disabled = !currentMaterials().length;
-            };
+            return mark;
         },
     });
 
@@ -629,21 +655,27 @@ export async function openEditor({api, image, location, data, language}) {
         item.style.backgroundImage = thumbnail(material);
         item.setAttribute("role", "button");
         item.setAttribute("aria-label", material.label);
-        item.addEventListener("click", () => applyMaterial(material));
-        item.addEventListener("keydown", (event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); applyMaterial(material); } });
-        item.addEventListener("pointerenter", () => previewMaterial(material));
-        item.addEventListener("pointerleave", () => previewMaterial(null));
-        if (library.includes(material)) item.append(button({label: t("forget"), glyph: "x", className: "rp-room-small", action: (event) => {
-            event.stopPropagation();
-            forget(material);
-        }}));
+        item.addEventListener("pointerdown", (event) => {
+            const box = item.getBoundingClientRect();
+            if (store.state.room && !store.state.job) links.take(event, definitionOf(material), {origin: {x: box.left, y: box.top + box.height / 2}});
+        });
+        item.addEventListener("keydown", (event) => {
+            if (event.key !== "Enter" || event.target !== item) return;
+            event.preventDefault();
+            wearEverywhere(material);
+        });
+        if (library.includes(material)) {
+            const remove = button({label: t("forget"), glyph: "x", className: "rp-room-small", action: () => forget(material)});
+            remove.addEventListener("pointerdown", (event) => event.stopPropagation());
+            item.append(remove);
+        }
         return item;
     }
 
-    /** Materials of the chosen parts, in the order of the parts. */
+    /** Materials of the selected object, in the order of its parts. */
     const currentMaterials = () => {
         const object = store.selection;
-        return object ? [...new Set(targetParts().map((id) => object.parts[id]).filter(Boolean))] : [];
+        return object ? [...new Set(stage.partsOf(object.id).map((part) => object.parts[part.id]).filter((id) => store.state.materials[id]))] : [];
     };
     const activeMaterial = () => {
         const used = currentMaterials();
@@ -651,7 +683,7 @@ export async function openEditor({api, image, location, data, language}) {
     };
 
     section("texture", {
-        key: () => JSON.stringify([store.state.selected, currentMaterials(), activeMaterial()]),
+        key: () => JSON.stringify([store.state.selected, activeMaterial()]),
         build(node) {
             const object = store.selection, id = activeMaterial(), material = id && store.state.materials[id];
             if (!object || !material) return;
@@ -680,20 +712,10 @@ export async function openEditor({api, image, location, data, language}) {
                 change({tile: material.tile, rotation: 0});
                 end();
             }});
-            const used = currentMaterials();
-            node.append(element("div", "rp-room-section-head", element("h4", "", t("texture")), element("span", "rp-room-current", material.label), reset));
-            if (used.length > 1) {
-                node.append(element("div", "rp-room-chips", ...used.map((name) => {
-                    const item = element("button", "rp-room-swatch"), definition = store.state.materials[name];
-                    Object.assign(item, {type: "button", title: definition.label});
-                    item.setAttribute("aria-label", definition.label);
-                    item.setAttribute("aria-pressed", String(name === id));
-                    item.style.backgroundImage = thumbnail(definition);
-                    item.addEventListener("click", () => store.set({active: name}));
-                    return item;
-                })));
-            }
-            node.append(scale.node, rotation.node, element("div", "rp-room-setting", element("span", "rp-room-grow", t("solidColor")), picker, enabled.node), opacity.node);
+            const picture = element("span", "rp-room-chip");
+            picture.style.backgroundImage = thumbnail(material);
+            node.append(element("div", "rp-room-section-head", picture, element("h4", "rp-room-current", material.label), reset),
+                scale.node, rotation.node, element("div", "rp-room-setting", element("span", "rp-room-grow", t("solidColor")), picker, enabled.node), opacity.node);
             return () => {
                 const now = look();
                 if (!now) return;
@@ -725,14 +747,16 @@ export async function openEditor({api, image, location, data, language}) {
         segments.hidden = !anyColor();
         showMaterials.setAttribute("aria-pressed", String(!state.colored));
         showColors.setAttribute("aria-pressed", String(state.colored));
-        for (const name of ["translate", "rotate", "scale"]) tools[name].setAttribute("aria-pressed", String(!state.measuring && state.tool === name));
+        for (const name of ["translate", "rotate", "scale"]) tools[name].setAttribute("aria-pressed", String(Boolean(state.room) && !state.measuring && state.tool === name));
         for (const name of ["measuring", "grid", "snap"]) tools[name].setAttribute("aria-pressed", String(state[name]));
-        tools.measuring.disabled = !state.room;
+        for (const item of Object.values(tools)) item.disabled = !state.room;
         // Away from the point of view of the photo, the room mesh takes its place.
         photo.image.style.visibility = state.navigated && state.room ? "hidden" : "";
         frame.classList.toggle("rp-room-measuring", state.measuring);
         jobBox.hidden = !busy;
-        save.disabled = busy;
+        start.hidden = busy || Boolean(state.room);
+        save.disabled = busy || !state.room;
+        save.title = state.room ? "" : t("saveNeedsRoom");
         if (busy) {
             jobText.textContent = state.job.text;
             jobBar.style.width = `${state.job.value * 100}%`;
@@ -783,8 +807,8 @@ export async function openEditor({api, image, location, data, language}) {
                 ]);
             }
             result.preview = await files.uploadImage(drawPreview(layers), "previews", "image/jpeg");
-            const {geometry, ...room} = state.room ?? {};
-            outcome = saveScene(scene, location.key, {...state, room: state.room ? room : null, result});
+            const {geometry, ...room} = state.room;
+            outcome = saveScene(scene, key, {...state, room, result});
             modal.close();
         } catch (error) {
             fail("error-save")(error);
@@ -811,18 +835,19 @@ export async function openEditor({api, image, location, data, language}) {
     function shortcuts(event) {
         event.stopPropagation();
         if (event.target.matches?.("input[type=text], input[type=search], select") || !stage) return;
-        const key = event.key.toLowerCase(), {state} = store;
-        const command = event.ctrlKey || event.metaKey;
-        const actions = command ? {
+        const {state} = store, command = event.ctrlKey || event.metaKey;
+        const run = (command ? {
             z: () => event.shiftKey ? store.redo() : store.undo(), y: () => store.redo(), d: () => store.selection && duplicate(store.selection), s: saveAndClose,
         } : {
-            w: () => chooseTool("translate"), e: () => chooseTool("rotate"), r: () => chooseTool("scale"),
-            m: () => state.room && measureMode(!state.measuring), g: () => store.set({grid: !state.grid}), s: () => store.set({snap: !state.snap}),
+            ...(state.room ? {
+                w: () => chooseTool("translate"), e: () => chooseTool("rotate"), r: () => chooseTool("scale"),
+                m: () => measureMode(!state.measuring), g: () => store.set({grid: !state.grid}), s: () => store.set({snap: !state.snap}),
+            } : {}),
             delete: () => state.selected && remove(state.selected), backspace: () => state.selected && remove(state.selected),
-        };
-        if (!actions[key] || state.job) return;
+        })[event.key.toLowerCase()];
+        if (!run || state.job) return;
         event.preventDefault();
-        actions[key]();
+        run();
     }
 
     function outside(event) {
@@ -836,33 +861,42 @@ export async function openEditor({api, image, location, data, language}) {
         if (event.target !== modal) return;
         if (!stage) return;
         event.preventDefault();
-        if (store.state.measuring) measureMode(false);
+        if (links.held) links.held.drop();
+        else if (store.state.measuring) measureMode(false);
         else if (store.state.selected) select(null);
         else if (!store.past.length && !store.state.job) modal.close();
     });
+    /** Part under a picture dragged from another window. */
+    const partUnder = (event) => {
+        const hit = stage && !store.state.job && !event.target.closest?.(".rp-room-panel") ? stage.pick(event) : null;
+        return hit && {objectId: hit.objectId, partIds: [hit.partId]};
+    };
+    const leave = () => {
+        viewport.classList.remove("rp-room-drop");
+        stage?.highlight(null);
+    };
     modal.addEventListener("dragover", (event) => {
         event.preventDefault();
         event.stopPropagation();
-        viewport.classList.add("rp-room-drop");
+        const part = event.dataTransfer.items[0]?.type.startsWith("image/") ? partUnder(event) : null;
+        stage?.highlight(part);
+        viewport.classList.toggle("rp-room-drop", !part);
     });
-    modal.addEventListener("dragleave", (event) => { if (!modal.contains(event.relatedTarget)) viewport.classList.remove("rp-room-drop"); });
+    modal.addEventListener("dragleave", (event) => { if (!modal.contains(event.relatedTarget)) leave(); });
     modal.addEventListener("drop", (event) => {
         event.preventDefault();
         event.stopPropagation();
-        viewport.classList.remove("rp-room-drop");
+        leave();
         const list = [...event.dataTransfer.files];
         if (!list.length || !stage || store.state.job) return;
-        if (list.length === 1 && IMAGES.test(list[0].name) && store.selection) addMaterial(list[0]);
+        if (list.length === 1 && IMAGES.test(list[0].name)) addMaterial(list[0], partUnder(event));
         else importModel(list, event);
     });
 
     // Start
 
-    const observer = new ResizeObserver(fitFrame);
-    observer.observe(viewport);
-    fitFrame();
     try {
-        stage = new Stage(frame, store, {
+        stage = new engine.Stage(frame, store, {
             materialUrl, onPick: pick, onMeasure: measureEvent,
             modelUrls: (model) => Object.fromEntries(Object.entries(model.files).map(([name, path]) => [name, files.url(path)])),
             onError(kind, error, subject) {
@@ -871,30 +905,30 @@ export async function openEditor({api, image, location, data, language}) {
             },
         });
     } catch (error) {
-        observer.disconnect();
-        stage = null;
-        save.disabled = true;
         show(t("error-editor", {message: error.message}), {error: true, keep: true});
         return finish();
     }
     frame.append(overlay);
+    links = new Links({modal, viewport, frame, stage, store, t, thumbnail, partName, objectName, onConnect: connected});
     stage.onFrame(drawOverlay);
     store.subscribe(sync);
+    actions.inert = toolbar.inert = false;
     sync();
     files.readLibrary().then((items) => {
         library = items;
         if (modal.open) sections.materials.refresh();
     }, () => {});
-    prepareRoom(saved?.room);
+    if (saved?.room) openSaved(saved.room);
     return finish();
 
     async function finish() {
         const value = await closed;
         for (const type of ["keydown", "keyup"]) window.removeEventListener(type, outside, true);
         job?.abort();
+        links?.held?.drop();
+        observer.disconnect();
         clearTimeout(messageTimer);
         clearTimeout(flashTimer);
-        clearTimeout(previewTimer);
         stage?.dispose();
         localUrls.forEach((url) => URL.revokeObjectURL(url));
         modal.remove();

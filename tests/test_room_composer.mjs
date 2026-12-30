@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import test from "node:test";
 
+import {cableEnds, cablePath, innermostPixels, layoutNodes, NODE} from "../room_composer/editor/cables.js";
 import {formatLength, guessUnitScale, metersPerUnit, parseLength} from "../room_composer/editor/measure.js";
 import {decodeRoom, roomPrompt} from "../room_composer/editor/moge.js";
 import {calibrateRoom, placeRoom, rotate} from "../room_composer/editor/room.js";
@@ -54,12 +55,12 @@ test("objects follow the workflow, positions belong to one photo", () => {
 });
 
 test("undo groups the steps of a gesture and never points at a missing object", () => {
-    const store = new Store({objects: [{id: "a", position: [0, 0, 0], parts: {}, looks: {}}], materials: {}, measures: [], selected: "a", parts: []});
+    const store = new Store({objects: [{id: "a", position: [0, 0, 0], parts: {}, looks: {}}], materials: {}, measures: [], selected: "a"});
     for (let x = 1; x <= 5; x++) store.updateObject("a", {position: [x, 0, 0]}, "drag-1");
     store.endGroup();
-    store.assign("a", ["seat"], {id: "oak", tile: .4});
+    store.connect({id: "oak", tile: .4}, {to: {objectId: "a", partIds: ["seat"]}});
     assert.deepEqual([store.past.length, store.selection.looks], [2, {oak: {tile: .4, rotation: 0}}]);
-    store.assign("a", ["seat"], null);
+    store.connect({id: "oak", tile: .4}, {from: {objectId: "a", partIds: ["seat"]}});
     assert.deepEqual([store.selection.parts, store.selection.looks], [{}, {}]);
     store.undo(); store.undo(); store.undo();
     assert.deepEqual(store.selection.position, [0, 0, 0]);
@@ -69,6 +70,72 @@ test("undo groups the steps of a gesture and never points at a missing object", 
     store.set({selected: "b"});
     store.undo();
     assert.equal(store.state.selected, null);
+});
+
+test("a cable carries scale and rotation of its material", () => {
+    const oak = {id: "oak", tile: .4}, look = {tile: .8, rotation: 45, color: {on: true, value: "#ff0000", opacity: .5}};
+    const store = new Store({materials: {oak}, measures: [], selected: "a", objects: [
+        {id: "a", parts: {seat: "oak"}, looks: {oak: look}}, {id: "b", parts: {top: "linen"}, looks: {linen: {tile: 1, rotation: 0}}},
+    ]});
+    const [a, b] = [0, 1].map((index) => () => store.state.objects[index]);
+    store.connect(oak, {to: {objectId: "a", partIds: ["back"]}, source: "a"});
+    assert.deepEqual(a(), {id: "a", parts: {seat: "oak", back: "oak"}, looks: {oak: look}});
+    // Moved to another object it leaves the first part and replaces what the second one wore, in a single step.
+    store.connect(oak, {from: {objectId: "a", partIds: ["seat"]}, to: {objectId: "b", partIds: ["top"]}});
+    assert.deepEqual([a().parts, b()], [{back: "oak"}, {id: "b", parts: {top: "oak"}, looks: {oak: look}}]);
+    store.undo();
+    assert.deepEqual([a().parts, b().parts], [{seat: "oak", back: "oak"}, {top: "linen"}]);
+    // From the library it starts with its own size, and enters the scene.
+    store.connect({id: "wool", tile: .3}, {to: {objectId: "b", partIds: ["top"]}});
+    assert.deepEqual([b().looks, store.state.materials.wool], [{wool: {tile: .3, rotation: 0}}, {id: "wool", tile: .3}]);
+    // An object that already wears it keeps its own look.
+    store.updateLook("a", "oak", {tile: 2});
+    store.connect(oak, {to: {objectId: "a", partIds: ["leg"]}});
+    assert.equal(a().looks.oak.tile, 2);
+});
+
+test("material nodes stand beside the object and stay in the window", () => {
+    const photo = {left: 200, right: 800}, view = {width: 1000, height: 600}, {width, height, border, gap} = NODE;
+    const inside = ({spots}, {width: w, height: h}) => spots.every(({x, y}) => x >= border && y >= border && x + width <= w - border && y + height <= h - border);
+    // Outside of the photo when there is room, on the nearer side.
+    const right = layoutNodes(3, {left: 500, right: 780, top: 200, bottom: 400}, photo, view);
+    assert.equal(right.side, 1);
+    assert.ok(right.spots.every(({x}) => x >= photo.right) && inside(right, view));
+    const left = layoutNodes(3, {left: 230, right: 500, top: 200, bottom: 400}, photo, view);
+    assert.equal(left.side, -1);
+    assert.ok(left.spots.every(({x}) => x + width <= photo.left) && inside(left, view));
+    // The side does not change while the object moves, until there is no more room.
+    assert.equal(layoutNodes(3, {left: 500, right: 780, top: 200, bottom: 400}, photo, view, -1).side, -1);
+    const full = {left: 0, right: 1000};
+    assert.equal(layoutNodes(1, {left: 700, right: 990, top: 0, bottom: 90}, full, view, 1).side, -1);
+    // Near a corner, with many materials or with an object larger than the window, they are all in view and apart.
+    for (const [count, bounds] of [[1, {left: 5, right: 60, top: 0, bottom: 20}], [14, {left: 300, right: 420, top: 560, bottom: 600}], [5, {left: -300, right: 1400, top: -90, bottom: 900}]]) {
+        const layout = layoutNodes(count, bounds, full, view);
+        assert.ok(layout.spots.length === count && inside(layout, view));
+        layout.spots.forEach((a, index) => layout.spots.slice(index + 1).forEach((b) => assert.ok(Math.abs(a.x - b.x) >= width + gap || Math.abs(a.y - b.y) >= height + gap)));
+    }
+});
+
+test("cables reach the visible parts, or the widest one when they are many", () => {
+    const part = (id, depth) => ({id, point: depth ? {x: depth, y: 0, depth} : null});
+    assert.deepEqual(cableEnds([part("a", 3), part("b"), part("c", 5)]).map((end) => end.partIds), [["a"], ["c"]]);
+    assert.deepEqual(cableEnds(["a", "b", "c", "d", "e"].map((id, index) => part(id, [2, 0, 9, 4, 1][index]))).map((end) => [end.partIds, end.point.x]), [[["c", "a", "b", "d", "e"], 9]]);
+    assert.deepEqual(cableEnds(["a", "b", "c", "d", "e"].map((id) => part(id))), []);
+    assert.match(cablePath({x: 0, y: 0}, {x: 100, y: 50}), /^M0 0C42\.5 0 57\.5 50 100 50$/);
+    assert.match(cablePath({x: 100, y: 0}, {x: 0, y: 0}), /^M100 0C62 0 38 0 0 0$/);
+});
+
+test("the end of a cable is the innermost pixel of its part", () => {
+    // A ring around a square, as a frame around its panel: the end of the ring falls on the ring, not in its empty center.
+    const size = 21, labels = new Uint8Array(size * size);
+    for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+        const distance = Math.max(Math.abs(x - 10), Math.abs(y - 10));
+        labels[y * size + x] = distance <= 3 ? 2 : distance >= 6 && distance <= 8 ? 1 : 0;
+    }
+    const points = innermostPixels(labels, size, size), ring = points.get(1);
+    assert.deepEqual(points.get(2), {x: 10, y: 10, depth: 4});
+    assert.equal(labels[ring.y * size + ring.x], 1);
+    assert.deepEqual([ring.depth, points.has(0)], [2, false]);
 });
 
 test("lengths, units and reference lines", () => {

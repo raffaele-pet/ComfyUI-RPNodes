@@ -43,7 +43,7 @@ export class Store {
         this.group = null;
         const document = from.pop();
         const kept = document.objects.some((object) => object.id === this.state.selected);
-        this.set({...document, ...(kept ? {} : {selected: null, parts: []})});
+        this.set({...document, ...(kept ? {} : {selected: null})});
     }
 
     get selection() { return this.state.objects.find((object) => object.id === this.state.selected) ?? null; }
@@ -53,19 +53,21 @@ export class Store {
             ? {...object, ...(typeof change === "function" ? change(object) : change)} : object)}, group);
     }
 
-    /** Gives a material to some parts; `null` brings back the one of the model. */
-    assign(id, partIds, material) {
-        const known = material && !this.state.materials[material.id] ? {materials: {...this.state.materials, [material.id]: material}} : {};
+    /**
+     * Connects a material to the parts of `to`. `from` are the parts it leaves, when a connection is moved or taken away:
+     * they go back to the material of the model. A material taken from an object keeps its scale, rotation and color.
+     */
+    connect(material, {to = null, from = null, source = from?.objectId}) {
+        const known = to && !this.state.materials[material.id] ? {materials: {...this.state.materials, [material.id]: material}} : {};
+        const look = this.state.objects.find((object) => object.id === source)?.looks[material.id];
         this.edit({...known, objects: this.state.objects.map((object) => {
-            if (object.id !== id) return object;
+            if (object.id !== to?.objectId && object.id !== from?.objectId) return object;
             const parts = {...object.parts};
-            for (const part of partIds) {
-                if (material) parts[part] = material.id;
-                else delete parts[part];
-            }
+            if (object.id === from?.objectId) for (const part of from.partIds) delete parts[part];
+            if (object.id === to?.objectId) for (const part of to.partIds) parts[part] = material.id;
             const used = new Set(Object.values(parts));
             const looks = Object.fromEntries(Object.entries(object.looks).filter(([name]) => used.has(name)));
-            if (material) looks[material.id] ??= {tile: material.tile, rotation: 0};
+            if (used.has(material.id)) looks[material.id] ??= look ?? {tile: material.tile, rotation: 0};
             return {...object, parts, looks};
         })});
     }

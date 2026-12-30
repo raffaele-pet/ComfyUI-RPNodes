@@ -1,4 +1,5 @@
 import asyncio
+import hashlib
 from pathlib import Path
 
 import numpy as np
@@ -24,19 +25,35 @@ def to_tensor(pixels):
     return torch.from_numpy(np.ascontiguousarray(pixels, dtype=np.float32))[None]
 
 
-def compose_room(image, output_size, scene_data):
+def light_photo(image, side):
+    """A small copy of the photo in the temporary folder: from another computer the original can take many seconds to show up."""
+    name, folder = folder_paths.annotated_filepath(image)
+    path = file_in(folder or folder_paths.get_input_directory(), name)
+    state = path.stat()
+    key = hashlib.sha1(f"{path}|{state.st_mtime_ns}|{state.st_size}|{side}".encode()).hexdigest()
+    temporary = Path(folder_paths.get_temp_directory()) / "rp_room_composer"
+    copy = next(temporary.glob(f"{key}_*.jpg"), None)
+    if copy is None:
+        with Image.open(path) as source:
+            data, width, height = composition.light_copy(source, side)
+        temporary.mkdir(parents=True, exist_ok=True)
+        copy = temporary / f"{key}_{width}x{height}.jpg"
+        copy.write_bytes(data)
+    width, height = map(int, copy.stem.split("_")[1].split("x"))
+    return {"filename": copy.name, "subfolder": temporary.name, "type": "temp", "width": width, "height": height}
+
+
+def compose_room(image, scene_data):
     scene = saved_scene(scene_data, image)
     inputs = folder_paths.get_input_directory()
     photo = LoadImage().load_image(image)[0][0, ..., :3].cpu().numpy()
     height, width = photo.shape[:2]
-    size = composition.output_size(width, height, output_size)
-    photo = composition.resize(photo, *size)
 
     def drawing(name):
         with Image.open(file_in(inputs, name)) as layer:
-            return composition.place_layer(layer, scene["position"], scene["size"], size)
+            return composition.place_layer(layer, scene["position"], scene["size"], (width, height))
 
-    objects = drawing(scene["objects"]) if scene.get("objects") else np.zeros((size[1], size[0], 4), dtype=np.float32)
+    objects = drawing(scene["objects"]) if scene.get("objects") else np.zeros((height, width, 4), dtype=np.float32)
     colored = drawing(scene["colored"]) if scene.get("colored") else objects
     samples = []
     for material in scene["materials"]:
@@ -67,12 +84,10 @@ class RPRoomComposer(io.ComfyNode):
             inputs=[
                 io.Combo.Input("image", options=LoadImage.INPUT_TYPES()["required"]["image"][0], upload=io.UploadType.image,
                                tooltip="Photo of the room."),
-                io.Combo.Input("output_size", options=["4 MP", "Original"], default="4 MP",
-                               tooltip="Size of the scene outputs, always with the proportions of the photo. Material outputs are 1024 x 1024."),
                 io.String.Input("scene_data", default="", dynamic_prompts=False, socketless=True),
             ],
             outputs=[
-                io.Image.Output(display_name="rough_image", tooltip="The photo with the textured objects, as in the editor."),
+                io.Image.Output(display_name="rough_image", tooltip="The photo with the textured objects, as in the editor. Same size as the photo."),
                 io.Image.Output(display_name="solid_color_image", tooltip="The same image, with the solid color over the materials that have one."),
                 io.Image.Output(display_name="grayscale_objects", tooltip="Only the visible part of the textured objects, in shades of gray on black."),
                 io.Mask.Output(display_name="object_mask", tooltip="Silhouette of the objects."),
@@ -93,18 +108,36 @@ class RPRoomComposer(io.ComfyNode):
         return True
 
     @classmethod
-    def fingerprint_inputs(cls, image, output_size, scene_data):
+    def fingerprint_inputs(cls, image, scene_data):
         return LoadImage.IS_CHANGED(image)
 
     @classmethod
-    def execute(cls, image, output_size, scene_data):
-        return io.NodeOutput(*compose_room(image, output_size, scene_data))
+    def execute(cls, image, scene_data):
+        return io.NodeOutput(*compose_room(image, scene_data))
 
 
 if getattr(PromptServer, "instance", None) is not None:
-    # Outside WEB_DIRECTORY, where ComfyUI would load every script at startup: the 3D editor loads when it opens.
-    for name in ("editor", "materials"):
-        PromptServer.instance.routes.static(f"/rp/room-composer/{name}", FOLDER / name)
+    # Outside WEB_DIRECTORY, where ComfyUI would load every script at startup: only a workflow with this node needs the 3D editor.
+    @PromptServer.instance.routes.get("/rp/room-composer/{folder:editor|materials}/{name:.+}")
+    async def asset(request):
+        try:
+            path = file_in(FOLDER / request.match_info["folder"], request.match_info["name"])
+        except ValueError:
+            return web.Response(status=404)
+        response = web.FileResponse(path)
+        # aiohttp also "compresses" the empty body of a 304, and those bytes would break the next answer on the connection.
+        asks_again = "If-None-Match" in request.headers or "If-Modified-Since" in request.headers
+        if path.suffix in {".js", ".mjs", ".css", ".json"} and not asks_again:
+            response.enable_compression()
+        return response
+
+    @PromptServer.instance.routes.get("/rp/room-composer/photo")
+    async def photo(request):
+        try:
+            side = min(4096, max(64, int(request.query.get("side", 1024))))
+            return web.json_response(await asyncio.to_thread(light_photo, request.query.get("image", ""), side))
+        except (OSError, ValueError):
+            return web.Response(status=404)
 
     @PromptServer.instance.routes.get("/rp/room-composer/room")
     async def room(request):

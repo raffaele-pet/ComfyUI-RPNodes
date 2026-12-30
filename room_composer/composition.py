@@ -1,21 +1,26 @@
 """Pixel work of RP Room Composer. It needs only NumPy and Pillow, so it can be tested without ComfyUI."""
 import math
+from io import BytesIO
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageOps
 
 
 SAMPLE_SIZE = 1024
-FOUR_MEGAPIXELS = 2048 * 2048
 LUMA = np.array([0.299, 0.587, 0.114], dtype=np.float32)
 
 
-def output_size(width, height, choice):
-    """Size of every scene output. The editor draws the objects at this size, see `drawingSize` in scene.js."""
-    if choice != "4 MP":
-        return width, height
-    scale = math.sqrt(FOUR_MEGAPIXELS / (width * height))
-    return max(1, math.floor(width * scale + 0.5)), max(1, math.floor(height * scale + 0.5))
+def light_copy(source, side):
+    """The photo as a JPEG of at most `side` pixels, turned like LoadImage turns it. Returns the bytes and the size of the original."""
+    width, height = source.size
+    if source.getexif().get(0x0112) in (5, 6, 7, 8):
+        width, height = height, width
+    source.draft("RGB", (side, side))
+    photo = ImageOps.exif_transpose(source).convert("RGB")
+    photo.thumbnail((side, side), Image.Resampling.LANCZOS)
+    buffer = BytesIO()
+    photo.save(buffer, "JPEG", quality=85)
+    return buffer.getvalue(), width, height
 
 
 def resize(pixels, width, height):
@@ -28,7 +33,7 @@ def resize(pixels, width, height):
 
 
 def place_layer(image, position, canvas_size, size):
-    """The cropped drawing of the objects back in the whole frame, as premultiplied RGBA."""
+    """The cropped drawing of the objects back in the whole frame and at the size of the photo, as premultiplied RGBA."""
     pixels = np.asarray(image.convert("RGBA"), dtype=np.float32) / 255
     canvas = np.zeros((canvas_size[1], canvas_size[0], 4), dtype=np.float32)
     x, y = position

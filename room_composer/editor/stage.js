@@ -6,12 +6,16 @@ import {prepareParts} from "./parts.js";
 import {loadTile, ProjectedMaterial} from "./projected_material.js";
 import {RoomLight} from "./room_light.js";
 import {drawingSize} from "./scene.js";
+import {innermostPixels} from "./cables.js";
 
 const HIGHLIGHT = new THREE.MeshBasicMaterial({
     color: 0x0b8ce9, transparent: true, opacity: .45, depthWrite: false,
     polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, side: THREE.DoubleSide,
 });
 const INVISIBLE = new THREE.MeshBasicMaterial({visible: false});
+const DEPTH_ONLY = new THREE.MeshBasicMaterial({colorWrite: false, side: THREE.DoubleSide});
+/** Width in pixels of the small drawing that finds the visible area of the parts. */
+const LABELS = 320;
 const SNAP = {move: .05, turn: THREE.MathUtils.degToRad(15), scale: .05};
 /** Side of the tiles used to draw the saved layers, so a large photo does not exceed the limits of the GPU. */
 const TILE = 2048;
@@ -75,7 +79,8 @@ export class Stage {
         this.roomGeometry = null;
         this.shift = this.disposed = false;
         this.dirty = true;
-        this.lightsDue = this.gesture = 0;
+        this.lightsDue = this.anchorsDue = this.gesture = 0;
+        this.labels = new THREE.WebGLRenderTarget(1, 1);
 
         const {renderer, scene, camera} = this;
         renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -140,6 +145,7 @@ export class Stage {
         this.views.forEach((view) => this.disposeView(view));
         this.textures.forEach((pending) => pending.then((texture) => texture.dispose(), () => {}));
         this.scene.environment?.dispose();
+        this.labels.dispose();
         this.renderer.dispose();
         this.renderer.forceContextLoss();
         this.renderer.domElement.remove();
@@ -200,13 +206,20 @@ export class Stage {
         this.camera.quaternion.multiply(this.offset).normalize();
         this.camera.updateMatrixWorld();
         const now = performance.now();
-        if (!this.dirty && !this.lightsPending) return;
+        if (!this.dirty && !this.lightsPending) {
+            // With a still view the cables settle on the visible part of what they hold.
+            if (!this.anchorsDue || now < this.anchorsDue) return;
+            this.anchorsDue = 0;
+            if (this.updateAnchors()) this.frameListeners.forEach((listener) => listener());
+            return;
+        }
         // The light is the one of the point where the object stands. During a drag it follows a few times per second.
         if (now > this.lightsDue) {
             this.lightsPending = false;
             this.updateLights();
         } else this.lightsPending = true;
         this.dirty = false;
+        this.anchorsDue = now + 60;
         this.renderer.render(this.scene, this.camera);
         this.frameListeners.forEach((listener) => listener());
     }
@@ -218,6 +231,8 @@ export class Stage {
         this.syncRoom(state);
         this.roomGroup.position.set(...(state.room?.sceneOrigin ?? [0, 0, 0])).negate();
         this.syncObjects(state);
+        // Without a room there is no camera yet, and the objects would float over the photo.
+        this.objectGroup.visible = Boolean(state.room);
         this.syncVisibility();
         this.syncGrid(state);
         const snapping = state.snap || this.shift;
@@ -226,7 +241,7 @@ export class Stage {
         this.gizmo.rotationSnap = snapping ? SNAP.turn : null;
         this.gizmo.scaleSnap = snapping ? SNAP.scale : null;
         const view = this.views.get(state.selected);
-        if (view?.root.visible && !state.measuring && !this.highlighted && !this.previewed && !state.job) {
+        if (view?.root.visible && state.room && !state.measuring && !this.highlighted && !this.previewed && !state.job) {
             if (this.gizmo.object !== view.root) this.gizmo.attach(view.root);
         } else if (this.gizmo.object) this.gizmo.detach();
         const poseKey = state.room?.geometry ?? "empty";
@@ -468,7 +483,7 @@ export class Stage {
     }
 
     pick(event) {
-        if (!this.aim(event)) return null;
+        if (!this.state.room || !this.aim(event)) return null;
         const views = [...this.views.values()].filter((view) => view.root.visible);
         for (const hit of this.raycaster.intersectObjects(views.map((view) => view.root), true)) {
             for (const view of views) {
@@ -595,12 +610,81 @@ export class Stage {
 
     /** Shows a material on some parts without choosing it yet. */
     preview(target) {
-        if (!target && !this.previewed) return;
+        const key = (item) => item && `${item.objectId}:${item.partIds}:${item.material.id}`;
+        if (key(target) === key(this.previewed)) return;
         this.previewed = target;
         this.sync();
     }
 
     partsOf(objectId) { return this.views.get(objectId)?.parts ?? []; }
+
+    /**
+     * Chooses a visible point of every part with a material, where its cable ends: draws each part in a flat
+     * color of its own and takes the pixel deepest inside the visible area.
+     */
+    updateAnchors() {
+        const object = this.store.selection, view = object && this.views.get(object.id), {renderer, state} = this;
+        const parts = view ? view.parts.filter((part) => state.materials[object.parts[part.id]]).slice(0, 255) : [];
+        if (!parts.length || !object.visible || !state.room) return false;
+        const width = LABELS, height = Math.max(1, Math.round(width / this.camera.aspect)), saved = [];
+        const flats = parts.map((_part, index) => new THREE.MeshBasicMaterial({
+            color: new THREE.Color().setRGB((index + 1) / 255, 0, 0, THREE.LinearSRGBColorSpace), side: THREE.DoubleSide,
+        }));
+        const paint = (mesh, slot) => flats[parts.findIndex((part) => part.mesh === mesh && part.slot === slot)] ?? DEPTH_ONLY;
+        for (const root of [this.roomGroup, this.objectGroup]) {
+            root.traverse((mesh) => {
+                if (!mesh.isMesh) return;
+                saved.push([mesh, mesh.material]);
+                mesh.material = this.highlights.includes(mesh) ? INVISIBLE
+                    : Array.isArray(mesh.material) ? mesh.material.map((_item, slot) => paint(mesh, slot)) : paint(mesh, null);
+            });
+        }
+        const extras = [this.gizmo.getHelper(), this.grid].filter(Boolean).map((item) => [item, item.visible]), pixels = new Uint8Array(width * height * 4);
+        extras.forEach(([item]) => { item.visible = false; });
+        this.labels.setSize(width, height);
+        try {
+            renderer.setRenderTarget(this.labels);
+            renderer.clear();
+            renderer.render(this.scene, this.camera);
+            renderer.readRenderTargetPixels(this.labels, 0, 0, width, height, pixels);
+        } finally {
+            renderer.setRenderTarget(null);
+            saved.forEach(([mesh, material]) => { mesh.material = material; });
+            extras.forEach(([item, visible]) => { item.visible = visible; });
+            flats.forEach((material) => material.dispose());
+        }
+        const centers = innermostPixels(Uint8Array.from({length: width * height}, (_value, index) => pixels[index * 4]), width, height);
+        parts.forEach((part, index) => {
+            const center = centers.get(index + 1);
+            part.anchor = null;
+            if (!center) return;
+            this.raycaster.setFromCamera(new THREE.Vector2((center.x + .5) / width * 2 - 1, (center.y + .5) / height * 2 - 1), this.camera);
+            const hit = this.raycaster.intersectObject(part.mesh, false).find((item) => part.slot === null || item.face?.materialIndex === part.slot);
+            if (hit) part.anchor = {point: part.mesh.worldToLocal(hit.point), depth: center.depth};
+        });
+        return true;
+    }
+
+    /** Where the cable of a part ends on the screen, or null while the part cannot be seen. A larger `depth` is a wider visible area. */
+    partAnchor(part) {
+        if (!part.anchor) return null;
+        const spot = this.project(part.mesh.localToWorld(part.anchor.point.clone()));
+        return spot.visible ? {x: spot.x, y: spot.y, depth: part.anchor.depth} : null;
+    }
+
+    /** Rectangle around an object on the screen. */
+    objectBounds(objectId) {
+        const view = this.views.get(objectId);
+        if (!view) return null;
+        const half = new THREE.Vector3(...view.size).multiplyScalar(.5), points = [];
+        for (const x of [-1, 1]) for (const y of [-1, 1]) for (const z of [-1, 1]) {
+            const spot = this.project(view.root.localToWorld(new THREE.Vector3(x, y, z).multiply(half).add(view.center)));
+            if (spot.visible) points.push(spot);
+        }
+        if (!points.length) return null;
+        const [across, down] = ["x", "y"].map((axis) => points.map((point) => point[axis]));
+        return {left: Math.min(...across), right: Math.max(...across), top: Math.min(...down), bottom: Math.max(...down)};
+    }
 
     /** Real size in meters at scale 1, or null until the model is loaded. */
     naturalSize(objectId) { return this.views.get(objectId)?.size ?? null; }

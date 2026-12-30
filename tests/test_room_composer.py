@@ -5,6 +5,7 @@ import struct
 import sys
 import tempfile
 import unittest
+from io import BytesIO
 from pathlib import Path
 
 import numpy as np
@@ -33,12 +34,34 @@ def saved(**changes):
 
 
 class CompositionTests(unittest.TestCase):
-    def test_output_size_keeps_the_proportions(self):
-        self.assertEqual(composition.output_size(1600, 1600, "4 MP"), (2048, 2048))
-        self.assertEqual(composition.output_size(1600, 900, "Original"), (1600, 900))
-        width, height = composition.output_size(6000, 4000, "4 MP")
-        self.assertAlmostEqual(width / height, 1.5, places=2)
-        self.assertLess(abs(width * height / 2048 ** 2 - 1), 0.001)
+    def copy(self, photo, side, **options):
+        file = BytesIO()
+        photo.save(file, "JPEG", quality=95, **options)
+        data, *size = composition.light_copy(Image.open(file), side)
+        return Image.open(BytesIO(data)), tuple(size)
+
+    def test_the_light_copy_is_small_and_tells_the_size_of_the_photo(self):
+        copy, size = self.copy(Image.new("RGB", (3000, 1500), (90, 120, 60)), 1024)
+        self.assertEqual((copy.format, copy.size, size), ("JPEG", (1024, 512), (3000, 1500)))
+        np.testing.assert_allclose(copy.getpixel((500, 200)), (90, 120, 60), atol=3)
+        copy, size = self.copy(Image.new("RGB", (300, 200)), 1024)
+        self.assertEqual((copy.size, size), ((300, 200), (300, 200)))
+
+    def test_the_light_copy_is_turned_like_the_photo(self):
+        photo = Image.new("RGB", (400, 200), (0, 0, 255))
+        photo.paste((255, 0, 0), (0, 0, 200, 200))
+        exif = Image.Exif()
+        exif[0x0112] = 6  # The camera was turned: the left side of the file is the top of the photo.
+        copy, size = self.copy(photo, 100, exif=exif)
+        self.assertEqual((copy.size, size), ((50, 100), (200, 400)))
+        np.testing.assert_allclose(copy.getpixel((25, 20)), (255, 0, 0), atol=4)
+        np.testing.assert_allclose(copy.getpixel((25, 80)), (0, 0, 255), atol=4)
+
+    def test_objects_drawn_larger_come_back_to_the_size_of_the_photo(self):
+        placed = composition.place_layer(Image.new("RGBA", (20, 20), (255, 255, 255, 255)), (20, 0), (80, 60), (8, 6))
+        self.assertEqual(placed.shape, (6, 8, 4))
+        self.assertGreater(float(placed[0, 2:4].min()), 0.9)
+        self.assertLess(float(placed[4:].max()), 0.01)
 
     def test_objects_cover_only_their_own_pixels(self):
         layer = Image.new("RGBA", (2, 2), (255, 0, 0, 255))
