@@ -19,23 +19,31 @@ from .scene import MAX_MATERIALS, file_in, material_color, material_file, saved_
 
 FOLDER = Path(__file__).parent
 FIXED_OUTPUTS = 2
+PREVIEW_SIDE = 1024
 
 
 def to_tensor(pixels):
     return torch.from_numpy(np.ascontiguousarray(pixels, dtype=np.float32))[None]
 
 
-def light_photo(image, side):
-    """A small copy of the photo in the temporary folder: from another computer the original can take many seconds to show up."""
+def light_photo(image, side, scene=None):
+    """
+    A small copy of the photo in the temporary folder: from another computer the original can take many seconds to show up.
+
+    For the node, `scene` is the saved picture to show in place of the photo, or an empty text. That copy declares the size of the photo.
+    """
     name, folder = folder_paths.annotated_filepath(image)
-    path = file_in(folder or folder_paths.get_input_directory(), name)
-    state = path.stat()
-    key = hashlib.sha1(f"{path}|{state.st_mtime_ns}|{state.st_size}|{side}".encode()).hexdigest()
+    inputs = folder_paths.get_input_directory()
+    path = file_in(folder or inputs, name)
+    shown = file_in(inputs, scene) if scene else path
+    state = "|".join(f"{file}|{file.stat().st_mtime_ns}|{file.stat().st_size}" for file in (path, shown))
+    key = hashlib.sha1(f"{state}|{side}|{scene is None}".encode()).hexdigest()
     temporary = Path(folder_paths.get_temp_directory()) / "rp_room_composer"
     copy = next(temporary.glob(f"{key}_*.jpg"), None)
     if copy is None:
-        with Image.open(path) as source:
-            data, width, height = composition.light_copy(source, side)
+        with Image.open(path) as photo, Image.open(shown) as source:
+            width, height = composition.photo_size(photo)
+            data = composition.light_copy(source, side, None if scene is None else (width, height))
         temporary.mkdir(parents=True, exist_ok=True)
         copy = temporary / f"{key}_{width}x{height}.jpg"
         copy.write_bytes(data)
@@ -43,16 +51,16 @@ def light_photo(image, side):
     return {"filename": copy.name, "subfolder": temporary.name, "type": "temp", "width": width, "height": height}
 
 
-def compose_room(image, scene_data):
+def compose_room(image, scene_data, output_size):
     scene = saved_scene(scene_data, image)
     inputs = folder_paths.get_input_directory()
     photo = LoadImage().load_image(image)[0][0, ..., :3].cpu().numpy()
-    height, width = photo.shape[:2]
+    size = composition.output_size(photo.shape[1], photo.shape[0], output_size)
 
-    objects = np.zeros((height, width, 4), dtype=np.float32)
+    objects = np.zeros((size[1], size[0], 4), dtype=np.float32)
     if scene.get("objects"):
         with Image.open(file_in(inputs, scene["objects"])) as layer:
-            objects = composition.place_layer(layer, scene["position"], scene["size"], (width, height))
+            objects = composition.place_layer(layer, scene["position"], scene["size"], size)
     samples = []
     for material in scene["materials"]:
         if color := material_color(material["source"]):
@@ -66,7 +74,7 @@ def compose_room(image, scene_data):
     unused = [ExecutionBlocker(f"RP Room Composer: material output {index + 1} is not in the saved scene.")
               for index in range(len(samples), MAX_MATERIALS)]
     return (
-        to_tensor(composition.over(photo, objects)),
+        to_tensor(composition.over(composition.resize(photo, *size), objects)),
         to_tensor(objects[..., 3]),
         *samples, *unused,
     )
@@ -84,9 +92,12 @@ class RPRoomComposer(io.ComfyNode):
                 io.Combo.Input("image", options=LoadImage.INPUT_TYPES()["required"]["image"][0], upload=io.UploadType.image,
                                tooltip="Photo of the room."),
                 io.String.Input("scene_data", default="", dynamic_prompts=False, socketless=True),
+                io.Combo.Input("output_size", options=["4 MP", "Original"], default="4 MP",
+                               tooltip="Size of the image and the mask, with the proportions of the photo. The 3D objects are drawn at 4 MP or more, "
+                                       "not enlarged. Material outputs are 1024 x 1024."),
             ],
             outputs=[
-                io.Image.Output(display_name="rough_image", tooltip="The photo with the textured objects, as in the editor. Same size as the photo."),
+                io.Image.Output(display_name="rough_image", tooltip="The photo with the textured objects, as in the editor."),
                 io.Mask.Output(display_name="object_mask", tooltip="Silhouette of the objects."),
                 *(io.Image.Output(display_name=f"material_{index + 1}", tooltip="1024 x 1024 sample of a material or color, with the scale and rotation chosen on the object.")
                   for index in range(MAX_MATERIALS)),
@@ -105,12 +116,12 @@ class RPRoomComposer(io.ComfyNode):
         return True
 
     @classmethod
-    def fingerprint_inputs(cls, image, scene_data):
+    def fingerprint_inputs(cls, image, scene_data, output_size):
         return LoadImage.IS_CHANGED(image)
 
     @classmethod
-    def execute(cls, image, scene_data):
-        return io.NodeOutput(*compose_room(image, scene_data))
+    def execute(cls, image, scene_data, output_size):
+        return io.NodeOutput(*compose_room(image, scene_data, output_size))
 
 
 if getattr(PromptServer, "instance", None) is not None:
@@ -133,6 +144,14 @@ if getattr(PromptServer, "instance", None) is not None:
         try:
             side = min(4096, max(64, int(request.query.get("side", 1024))))
             return web.json_response(await asyncio.to_thread(light_photo, request.query.get("image", ""), side))
+        except (OSError, ValueError):
+            return web.Response(status=404)
+
+    @PromptServer.instance.routes.get("/rp/room-composer/preview")
+    async def preview(request):
+        try:
+            return web.json_response(await asyncio.to_thread(
+                light_photo, request.query.get("image", ""), PREVIEW_SIDE, request.query.get("scene", "")))
         except (OSError, ValueError):
             return web.Response(status=404)
 

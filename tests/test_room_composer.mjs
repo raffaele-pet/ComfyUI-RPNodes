@@ -10,7 +10,8 @@ import {arrangeOutputs, collectMaterials, colorMaterial, colorOf, drawingSize, n
 import {makeSeamless, seamStrength} from "../room_composer/editor/seamless.js";
 import {Store} from "../room_composer/editor/store.js";
 import {languages, translator} from "../room_composer/editor/strings.js";
-import {migrateRoomComposerOutputs} from "../web/js/room_composer/migration.js";
+import {imageInfo} from "../web/js/image_saving/image_info.js";
+import {migrateRoomComposer} from "../web/js/room_composer/migration.js";
 
 const material = (source, places, look = {}) => ({label: source, source, tile: .5, extent: 1, rotation: 0, span: 1, places, ...look});
 
@@ -74,21 +75,42 @@ function oldWorkflow(asObjects = false) {
 for (const asObjects of [false, true]) {
     test(`saved workflows lose only the links of the two old outputs, links as ${asObjects ? "objects" : "lists"}`, () => {
         const workflow = oldWorkflow(asObjects);
-        migrateRoomComposerOutputs(workflow);
+        migrateRoomComposer(workflow);
         const [node, other, ...targets] = workflow.nodes;
         assert.deepEqual(node.outputs, ["rough_image", "object_mask", "material_1", "material_2"].map((name, slot) => ({name, links: [[1, 4, 5, 6][slot]], slot_index: slot})));
         assert.deepEqual(targets.map(({inputs}) => inputs[0].link), [1, null, null, 4, 5, 6]);
         assert.deepEqual(workflow.links.map((link) => asObjects ? [link.id, link.origin_slot] : [link[0], link[2]]), [[1, 0], [4, 1], [5, 2], [6, 3], [9, 1]]);
         assert.equal(other.outputs.length, 2);
         const migrated = JSON.stringify(workflow);
-        migrateRoomComposerOutputs(workflow);
+        migrateRoomComposer(workflow);
         assert.equal(JSON.stringify(workflow), migrated);
     });
 }
 
+test("the output size of a saved workflow stays, and is 4 MP where there was none", () => {
+    const scene = '{"version":1}';
+    for (const [saved, current] of [
+        [["a.png", "Original", scene, "image", null], ["a.png", scene, "Original", "image", null]],
+        [["a.png", "4 MP"], ["a.png", "", "4 MP"]],
+        [["a.png", scene, "image", null], ["a.png", scene, "4 MP", "image", null]],
+        [["a.png", scene, "Original", "image", null], ["a.png", scene, "Original", "image", null]],
+        [["a.png", ""], ["a.png", ""]],
+    ]) {
+        const node = {type: "RPRoomComposer", widgets_values: [...saved]}, other = {type: "Other", widgets_values: [...saved]};
+        migrateRoomComposer({nodes: [node, other]});
+        migrateRoomComposer({nodes: [node, other]});
+        assert.deepEqual([node.widgets_values, other.widgets_values], [current, saved]);
+    }
+});
+
+test("the photo has its size and proportions below it", () => {
+    assert.deepEqual([[1600, 1600], [4032, 3024], [1080, 1920], [1600, 1067]].map((size) => imageInfo(...size)),
+        ["1600 × 1600 | 1:1", "4032 × 3024 | 4:3", "1080 × 1920 | 9:16", "1600 × 1067 | 1600:1067"]);
+});
+
 test("saved workflows are updated inside subgraphs too", () => {
     const inner = {...oldWorkflow(true), outputs: [{name: "IMAGE", linkIds: [2]}, {name: "MASK", linkIds: [4]}], floatingLinks: [{id: 30, origin_id: 7, origin_slot: 3}]};
-    migrateRoomComposerOutputs({nodes: [], links: [], definitions: {subgraphs: [inner]}});
+    migrateRoomComposer({nodes: [], links: [], definitions: {subgraphs: [inner]}});
     assert.deepEqual([inner.nodes[0].outputs.length, inner.floatingLinks[0].origin_slot, inner.outputs.map(({linkIds}) => linkIds)], [4, 1, [[], [4]]]);
 });
 

@@ -20,7 +20,7 @@ export function readScene(text) {
     return emptyScene();
 }
 
-/** The objects are drawn at 4 MP or more, so that they keep fine edges when the node brings them to the size of a small photo. */
+/** The objects are drawn at 4 MP or more: at the size of the outputs, see `output_size` in composition.py, or larger. They are never enlarged. */
 export function drawingSize({width, height}) {
     const scale = Math.max(1, Math.sqrt(FOUR_MEGAPIXELS / (width * height)));
     return {width: Math.floor(width * scale + .5), height: Math.floor(height * scale + .5)};

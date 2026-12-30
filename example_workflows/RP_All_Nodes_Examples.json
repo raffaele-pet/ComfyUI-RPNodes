@@ -4662,11 +4662,13 @@
       },
       "widgets_values": [
         "example.png",
-        ""
+        "",
+        "4 MP"
       ],
       "widgets_values_named": {
         "image": "example.png",
-        "scene_data": ""
+        "scene_data": "",
+        "output_size": "4 MP"
       }
     },
     {

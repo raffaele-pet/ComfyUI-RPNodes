@@ -1,5 +1,6 @@
 import { app } from "/scripts/app.js";
 import { api } from "/scripts/api.js";
+import { imageInfo } from "./image_info.js";
 
 
 const NODE_NAME = "RPPreviewImage";
@@ -16,14 +17,6 @@ function imageUrl(data) {
     return api.apiURL(
         `/view?${query}${app.getPreviewFormatParam?.() ?? ""}${app.getRandParam?.() ?? ""}`,
     );
-}
-
-
-function aspectRatio(width, height) {
-    let a = width;
-    let b = height;
-    while (b !== 0) [a, b] = [b, a % b];
-    return `${width / a}:${height / a}`;
 }
 
 
@@ -70,8 +63,7 @@ class PreviewWidget {
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
         ctx.fillText(
-            `${image.naturalWidth} × ${image.naturalHeight} | `
-                + aspectRatio(image.naturalWidth, image.naturalHeight),
+            imageInfo(image.naturalWidth, image.naturalHeight),
             width / 2,
             node.size[1] - INFO_HEIGHT / 2,
         );

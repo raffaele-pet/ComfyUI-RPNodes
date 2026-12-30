@@ -4,22 +4,45 @@ from io import BytesIO
 
 import numpy as np
 from PIL import Image, ImageOps
+from PIL.TiffImagePlugin import IFDRational
 
 
 SAMPLE_SIZE = 1024
+FOUR_MEGAPIXELS = 2048 * 2048
 
 
-def light_copy(source, side):
-    """The photo as a JPEG of at most `side` pixels, turned like LoadImage turns it. Returns the bytes and the size of the original."""
+def output_size(width, height, choice):
+    """Size of the scene outputs. The editor draws the objects at this size, see `drawingSize` in scene.js."""
+    if choice != "4 MP":
+        return width, height
+    scale = math.sqrt(FOUR_MEGAPIXELS / (width * height))
+    return max(1, math.floor(width * scale + 0.5)), max(1, math.floor(height * scale + 0.5))
+
+
+def photo_size(source):
+    """Width and height of a photo, turned like LoadImage turns it."""
     width, height = source.size
-    if source.getexif().get(0x0112) in (5, 6, 7, 8):
-        width, height = height, width
+    return (height, width) if source.getexif().get(0x0112) in (5, 6, 7, 8) else (width, height)
+
+
+def light_copy(source, side, declared_size=None):
+    """
+    The photo as a JPEG of at most `side` pixels, turned like LoadImage turns it.
+
+    Browsers report `declared_size` as the size of the picture, so ComfyUI writes the one of the original below it.
+    """
     source.draft("RGB", (side, side))
     photo = ImageOps.exif_transpose(source).convert("RGB")
     photo.thumbnail((side, side), Image.Resampling.LANCZOS)
+    exif = Image.Exif()
+    if declared_size:
+        width, height = declared_size
+        # 72 dots per inch are one pixel for browsers, which also want to find the resulting size in the file.
+        exif[0x0128], exif[0x011A], exif[0x011B] = 2, IFDRational(72 * photo.width, width), IFDRational(72 * photo.height, height)
+        exif.get_ifd(0x8769).update({0xA002: width, 0xA003: height})
     buffer = BytesIO()
-    photo.save(buffer, "JPEG", quality=85)
-    return buffer.getvalue(), width, height
+    photo.save(buffer, "JPEG", quality=85, exif=exif)
+    return buffer.getvalue()
 
 
 def resize(pixels, width, height):
@@ -32,7 +55,7 @@ def resize(pixels, width, height):
 
 
 def place_layer(image, position, canvas_size, size):
-    """The cropped drawing of the objects back in the whole frame and at the size of the photo, as premultiplied RGBA."""
+    """The cropped drawing of the objects back in the whole frame and at the size of the outputs, as premultiplied RGBA."""
     pixels = np.asarray(image.convert("RGBA"), dtype=np.float32) / 255
     canvas = np.zeros((canvas_size[1], canvas_size[0], 4), dtype=np.float32)
     x, y = position

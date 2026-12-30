@@ -37,8 +37,32 @@ class CompositionTests(unittest.TestCase):
     def copy(self, photo, side, **options):
         file = BytesIO()
         photo.save(file, "JPEG", quality=95, **options)
-        data, *size = composition.light_copy(Image.open(file), side)
-        return Image.open(BytesIO(data)), tuple(size)
+        size = composition.photo_size(Image.open(file))
+        return Image.open(BytesIO(composition.light_copy(Image.open(file), side, size))), size
+
+    def test_scene_outputs_have_4_megapixels_or_the_size_of_the_photo(self):
+        for photo, size in (((1600, 1600), (2048, 2048)), ((4000, 3000), (2365, 1774)), ((1080, 1920), (1536, 2731)), ((2048, 2048), (2048, 2048))):
+            self.assertEqual(composition.output_size(*photo, "4 MP"), size)
+            self.assertEqual(composition.output_size(*photo, "Original"), photo)
+
+    def test_at_4_megapixels_the_drawing_of_the_objects_is_not_resampled(self):
+        size = composition.output_size(1600, 1600, "4 MP")
+        pixels = np.random.default_rng(5).integers(0, 256, (40, 60, 4), dtype=np.uint8)
+        placed = composition.place_layer(Image.fromarray(pixels), (1000, 700), size, size)[700:740, 1000:1060]
+        np.testing.assert_array_equal(placed[..., 3], pixels[..., 3].astype(np.float32) / 255)
+        np.testing.assert_allclose(placed[..., :3] * 255, pixels[..., :3] * placed[..., 3:], atol=1e-3)
+
+    def test_the_light_copy_declares_the_size_of_the_photo(self):
+        for size in ((1600, 1067), (4032, 3024), (3000, 8191)):
+            copy, _ = self.copy(Image.new("RGB", size), 1024)
+            exif = copy.getexif()
+            details = exif.get_ifd(0x8769)
+            self.assertEqual((details[0xA002], details[0xA003], exif[0x0128]), (*size, 2))
+            self.assertAlmostEqual(float(exif[0x011A]), 72 * copy.width / size[0], places=6)
+            self.assertAlmostEqual(float(exif[0x011B]), 72 * copy.height / size[1], places=6)
+        file = BytesIO()
+        Image.new("RGB", (300, 200)).save(file, "JPEG")
+        self.assertFalse(Image.open(BytesIO(composition.light_copy(Image.open(file), 100))).getexif())
 
     def test_the_light_copy_is_small_and_tells_the_size_of_the_photo(self):
         copy, size = self.copy(Image.new("RGB", (3000, 1500), (90, 120, 60)), 1024)
@@ -57,7 +81,7 @@ class CompositionTests(unittest.TestCase):
         np.testing.assert_allclose(copy.getpixel((25, 20)), (255, 0, 0), atol=4)
         np.testing.assert_allclose(copy.getpixel((25, 80)), (0, 0, 255), atol=4)
 
-    def test_objects_drawn_larger_come_back_to_the_size_of_the_photo(self):
+    def test_objects_drawn_larger_come_back_to_the_size_of_the_outputs(self):
         placed = composition.place_layer(Image.new("RGBA", (20, 20), (255, 255, 255, 255)), (20, 0), (80, 60), (8, 6))
         self.assertEqual(placed.shape, (6, 8, 4))
         self.assertGreater(float(placed[0, 2:4].min()), 0.9)

@@ -1,11 +1,20 @@
 const NODE = "RPRoomComposer";
 /** Outputs of the first versions. The ones after them moved up. */
 const REMOVED_OUTPUTS = new Set(["solid_color_image", "grayscale_objects"]);
+const OUTPUT_SIZES = new Set(["4 MP", "Original"]);
 
-/** Takes the old outputs out of a saved workflow, so the links of the others stay on the image they had. */
-export function migrateRoomComposerOutputs(workflow) {
+/**
+ * Brings the nodes of a saved workflow to the current version. The old outputs go away and the links of the others stay
+ * on the image they had. The output size, once between the photo and the scene, now comes after them.
+ */
+export function migrateRoomComposer(workflow) {
     for (const node of workflow.nodes ?? []) {
-        if (node.type !== NODE || !node.outputs?.some(({name}) => REMOVED_OUTPUTS.has(name))) continue;
+        if (node.type !== NODE) continue;
+        const values = node.widgets_values;
+        if (OUTPUT_SIZES.has(values?.[1])) values.splice(1, 2, values[2] ?? "", values[1]);
+        // For a while there was no output size: after the scene came the upload button.
+        else if (values?.length > 2 && !OUTPUT_SIZES.has(values[2])) values.splice(2, 0, "4 MP");
+        if (!node.outputs?.some(({name}) => REMOVED_OUTPUTS.has(name))) continue;
         let next = 0;
         const slots = node.outputs.map(({name}) => REMOVED_OUTPUTS.has(name) ? null : next++), gone = new Set();
         for (const list of ["links", "floatingLinks"]) {
@@ -28,5 +37,5 @@ export function migrateRoomComposerOutputs(workflow) {
         // In a subgraph a link can also end on one of its own outputs.
         for (const output of workflow.outputs ?? []) if (output.linkIds) output.linkIds = output.linkIds.filter((id) => !gone.has(id));
     }
-    for (const graph of workflow.definitions?.subgraphs ?? []) migrateRoomComposerOutputs(graph);
+    for (const graph of workflow.definitions?.subgraphs ?? []) migrateRoomComposer(graph);
 }

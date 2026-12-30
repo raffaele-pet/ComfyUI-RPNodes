@@ -1,19 +1,23 @@
 import { app } from "/scripts/app.js";
 import { api } from "/scripts/api.js";
+import { imageInfo } from "../image_saving/image_info.js";
 import { imageLocation } from "../image_sizing_and_resizing/region_geometry.js";
-import { migrateRoomComposerOutputs } from "./migration.js";
+import { migrateRoomComposer } from "./migration.js";
 
 const NODE = "RPRoomComposer";
 /** Outputs that do not depend on the materials: rough image and mask. */
 const FIXED_OUTPUTS = 2;
 /** Served by room_composer.py. It is outside the folder of the extensions, so only a workflow with this node loads it. */
 const EDITOR = "/rp/room-composer/editor/";
-/** Longest side of the photo in the node and in the editor. */
-const NODE_SIDE = 1024, EDITOR_SIDE = 2048;
+/** Longest side of the photo in the editor. */
+const EDITOR_SIDE = 2048;
+const NATIVE_PREVIEW = "$$canvas-image-preview";
+/** Height of the line with the size of the photo. */
+const INFO_HEIGHT = 24;
 
 const labels = {
-    en: {open: "Open room editor", opening: "Opening…", choose: "Choose a room image first.", failed: "The room editor cannot be loaded. Restart ComfyUI and reload the page."},
-    it: {open: "Apri editor stanza", opening: "Apertura…", choose: "Scegli prima l’immagine della stanza.", failed: "L’editor non si carica. Riavvia ComfyUI e ricarica la pagina."},
+    en: {open: "Open room editor", opening: "Opening…", uploading: "Uploading…", choose: "Choose a room image first.", failed: "The room editor cannot be loaded. Restart ComfyUI and reload the page."},
+    it: {open: "Apri editor stanza", opening: "Apertura…", uploading: "Caricamento…", choose: "Scegli prima l’immagine della stanza.", failed: "L’editor non si carica. Riavvia ComfyUI e ricarica la pagina."},
 };
 const language = () => (app.extensionManager.setting?.get?.("Comfy.Locale") || document.documentElement.lang || "en").split("-")[0];
 const text = (name) => (labels[language()] ?? labels.en)[name];
@@ -48,23 +52,22 @@ function setMaterialOutputs(node, names, removed = []) {
 
 // Picture in the node
 
-const split = (path) => {
-    const segments = path.split("/"), filename = segments.pop();
-    return {filename, subfolder: segments.join("/")};
-};
+/** Real size of the photo behind the light picture that a node shows. */
+const photoSizes = new WeakMap();
 
 /** Gives a picture to the native preview of the node, in both renderers of ComfyUI. */
-function showImage(node, reference) {
+function showImage(node, reference, size) {
     const {graph} = node;
     if (!graph) return;
+    photoSizes.set(node, size);
     app.nodeOutputs[graph.isRootGraph === false ? `${graph.id}:${node.id}` : String(node.id)] = {images: [reference]};
     node.setDirtyCanvas(true, true);
 }
 
 /** A light copy of the photo with the size of the original, which can take many seconds when ComfyUI is on another computer. */
-async function lightPhoto(image, side) {
-    const response = await api.fetchApi(`/rp/room-composer/photo?${new URLSearchParams({image, side})}`);
-    if (!response.ok) throw new Error("photo");
+async function lightPhoto(route, query) {
+    const response = await api.fetchApi(`/rp/room-composer/${route}?${new URLSearchParams(query)}`);
+    if (!response.ok) throw new Error(route);
     const {width, height, ...reference} = await response.json();
     return {reference, width, height};
 }
@@ -73,12 +76,13 @@ async function lightPhoto(image, side) {
 async function refreshPreview(node) {
     const image = widget(node, "image").value, location = imageLocation(image);
     if (!location) return;
-    const saved = readData(node)?.rooms?.[location.key]?.result?.preview;
-    if (saved) return showImage(node, {...split(saved), type: "input"});
+    const savedScene = () => readData(node)?.rooms?.[location.key]?.result?.preview ?? "", scene = savedScene();
     const original = {filename: location.filename, subfolder: location.subfolder, type: location.type};
-    const reference = await lightPhoto(image, NODE_SIDE).then((photo) => photo.reference, () => original);
+    const {reference, width, height} = await lightPhoto("preview", {image, scene})
+        .catch(() => lightPhoto("preview", {image}))
+        .catch(() => ({reference: original}));
     // Meanwhile the user may have chosen another photo or saved a scene.
-    if (widget(node, "image").value === image && !readData(node)?.rooms?.[location.key]?.result) showImage(node, reference);
+    if (widget(node, "image").value === image && savedScene() === scene) showImage(node, reference, width && {width, height});
 }
 
 /**
@@ -86,11 +90,52 @@ async function refreshPreview(node) {
  * when it finds one already prepared for the same file, so here it gets a very light one.
  */
 function prepareImage(node) {
+    // Nodes 2.0 would shrink the light picture again and write the size of the result.
+    node.flags.fullResolutionPreview = true;
     const location = imageLocation(widget(node, "image").value);
     if (location) showImage(node, {filename: location.filename, subfolder: location.subfolder, type: location.type, preview: "jpeg;20", preview_id: "rp"});
 }
 
 const localImages = new WeakSet();
+
+/** The native preview writes the size of the light picture. This one writes size and proportions of the photo, like RP Preview Image. */
+class PhotoWidget {
+    name = "rp_room_photo";
+    type = "custom";
+    value = null;
+    serialize = false;
+    options = {serialize: false, canvasOnly: true};
+
+    draw(context, node, width, y) {
+        const image = node.imgs?.[0];
+        if (!image?.naturalWidth) return;
+        // The menu of the node looks here for the image to open, copy or save.
+        node.imageIndex = 0;
+        const height = Math.max(1, node.size[1] - y - INFO_HEIGHT), scale = Math.min(width / image.naturalWidth, height / image.naturalHeight);
+        const drawn = [image.naturalWidth * scale, image.naturalHeight * scale];
+        context.drawImage(image, (width - drawn[0]) / 2, y + (height - drawn[1]) / 2, ...drawn);
+        const size = !localImages.has(image) && photoSizes.get(node) || {width: image.naturalWidth, height: image.naturalHeight};
+        context.save();
+        context.fillStyle = "rgba(190, 190, 190, 0.9)";
+        context.font = "14px Arial";
+        context.textAlign = "center";
+        context.textBaseline = "middle";
+        context.fillText(node.isUploading ? text("uploading") : imageInfo(size.width, size.height), width / 2, node.size[1] - INFO_HEIGHT / 2);
+        context.restore();
+    }
+
+    computeLayoutSize() {
+        return {minHeight: 220, minWidth: 1};
+    }
+}
+
+function replaceNativePreview(node) {
+    const {addCustomWidget} = node;
+    node.addCustomWidget = function (item) {
+        return item?.name === NATIVE_PREVIEW ? item : addCustomWidget.call(this, item);
+    };
+    node.addCustomWidget(new PhotoWidget());
+}
 
 /** A file from this computer shows up at once, while it travels to ComfyUI. */
 function showLocal(node, file) {
@@ -186,7 +231,7 @@ async function openRoomEditor(node) {
             api, image, key: location.key, data: widget(node, "scene_data").value, language: language(),
             // What the node already shows fills the window while the photo arrives.
             sketch: node.imgs?.[0]?.src,
-            photo: lightPhoto(image, EDITOR_SIDE).then(({reference, width, height}) => ({url: viewUrl(reference), width, height}), () => ({url: viewUrl(original)})),
+            photo: lightPhoto("photo", {image, side: EDITOR_SIDE}).then(({reference, width, height}) => ({url: viewUrl(reference), width, height}), () => ({url: viewUrl(original)})),
         });
         button.label = text("open");
         const scene = await closed;
@@ -201,7 +246,7 @@ async function openRoomEditor(node) {
 app.registerExtension({
     name: "RPNodes.RoomComposer",
     beforeConfigureGraph(workflow) {
-        migrateRoomComposerOutputs(workflow);
+        migrateRoomComposer(workflow);
     },
     nodeCreated(node) {
         if (node.comfyClass !== NODE) return;
@@ -209,6 +254,7 @@ app.registerExtension({
         data.hidden = true;
         data.computeSize = () => [0, -4];
         node.addWidget("button", "open_room_editor", null, () => openRoomEditor(node), {serialize: false}).label = text("open");
+        replaceNativePreview(node);
         setMaterialOutputs(node, []);
         watchUploads(node);
         preloadEditor();
@@ -231,15 +277,11 @@ app.registerExtension({
         // A pasted node does not go through `beforeConfigureGraph`.
         const {configure, onConfigure: configured} = node;
         node.configure = function (info, ...args) {
-            migrateRoomComposerOutputs({nodes: [info]});
+            migrateRoomComposer({nodes: [info]});
             return configure.call(this, info, ...args);
         };
         node.onConfigure = function (info, ...args) {
             const answer = configured?.call(this, info, ...args);
-            // The first version of the node had an output size between the photo and the scene.
-            if (["4 MP", "Original"].includes(data.value)) data.value = info.widgets_values?.[2] ?? "";
-            const oldInput = node.inputs?.findIndex((input) => input.name === "output_size") ?? -1;
-            if (oldInput >= 0) node.removeInput(oldInput);
             // The definition of the node declares every possible output; only the ones in use are shown.
             const outputs = readData(node)?.outputs?.length ?? 0;
             while (node.outputs.length > FIXED_OUTPUTS + outputs) node.removeOutput(node.outputs.length - 1);
