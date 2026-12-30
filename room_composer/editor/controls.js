@@ -70,6 +70,59 @@ export function field({label, className = "", commit, step}) {
     return {input, show};
 }
 
+const AXES = ["X", "Y", "Z"];
+/** Pixels to drag before a press on a number becomes a drag. */
+const STILL = 3;
+
+/**
+ * One number for each axis. As in ComfyUI, a number changes by dragging it sideways and a click writes in it. `pace` is
+ * the change for each pixel, `steps` the round values it takes when `snaps` says so.
+ */
+export function axisFields({label, hint, pace, steps, snaps, format, change, end}) {
+    const values = [0, 0, 0];
+    const set = (axis, value) => {
+        if (!Number.isFinite(value)) return false;
+        change(axis, value);
+        end();
+        return true;
+    };
+    const fields = AXES.map((name, axis) => {
+        const item = field({
+            label: `${label} ${name}`, commit: (text) => set(axis, parseFloat(text.replace(",", "."))),
+            step: (direction) => set(axis, Math.round(values[axis]) + direction),
+        });
+        const {input} = item;
+        let press = null;
+        input.addEventListener("pointerdown", (event) => {
+            if (event.button || document.activeElement === input) return;
+            event.preventDefault();
+            input.setPointerCapture(event.pointerId);
+            press = {x: event.clientX, from: values[axis], moved: false};
+        });
+        input.addEventListener("pointermove", (event) => {
+            const moved = press ? event.clientX - press.x : 0;
+            if (!press || (!press.moved && Math.abs(moved) < STILL)) return;
+            press.moved = true;
+            const value = press.from + moved * pace, step = snaps(event) ? steps : pace;
+            change(axis, Math.round(value / step) * step);
+        });
+        for (const type of ["pointerup", "pointercancel"]) input.addEventListener(type, () => {
+            if (press?.moved) end();
+            else if (press && type === "pointerup") input.focus();
+            press = null;
+        });
+        // The press is the one of the pointer events: this one would put the cursor in the text.
+        input.addEventListener("mousedown", (event) => { if (document.activeElement !== input) event.preventDefault(); });
+        const box = element("label", `rp-room-axis rp-room-axis-${name.toLowerCase()}`, name, input);
+        box.title = `${label} ${name}\n${hint}`;
+        return {...item, box};
+    });
+    return {
+        node: element("div", "rp-room-setting", element("span", "rp-room-label", label), element("div", "rp-room-axes", ...fields.map(({box}) => box))),
+        show: (list) => list.forEach((value, axis) => { values[axis] = value; fields[axis].show(format(value)); }),
+    };
+}
+
 /** Label, slider and field with its unit. `toSlider` and `fromSlider` convert the value when the slider is not linear. */
 export function slider({label, unit, min, max, step = 1, toSlider = (value) => value, fromSlider = (value) => value, change, end}) {
     const range = element("input", "rp-room-slider");

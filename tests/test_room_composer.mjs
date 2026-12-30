@@ -6,8 +6,9 @@ import {cableEnds, cablePath, innermostPixels, layoutNodes, NODE} from "../room_
 import {formatLength, guessUnitScale, metersPerUnit, parseLength} from "../room_composer/editor/measure.js";
 import {decodeRoom, roomPrompt} from "../room_composer/editor/moge.js";
 import {calibrateRoom, placeRoom, rotate} from "../room_composer/editor/room.js";
-import {arrangeOutputs, collectMaterials, colorMaterial, colorOf, drawingSize, nameOutputs, placeObjects, readScene, saveScene} from "../room_composer/editor/scene.js";
+import {arrangeOutputs, collectMaterials, colorMaterial, colorOf, drawingSize, placeObjects, readScene, saveScene, SETTINGS, turnedFaces} from "../room_composer/editor/scene.js";
 import {makeSeamless, seamStrength} from "../room_composer/editor/seamless.js";
+import {readShape} from "../room_composer/editor/shape.js";
 import {Store} from "../room_composer/editor/store.js";
 import {languages, translator} from "../room_composer/editor/strings.js";
 import {imageInfo} from "../web/js/image_saving/image_info.js";
@@ -15,20 +16,35 @@ import {migrateRoomComposer} from "../web/js/room_composer/migration.js";
 
 const material = (source, places, look = {}) => ({label: source, source, tile: .5, extent: 1, rotation: 0, span: 1, places, ...look});
 
-test("one output for each look, shown at the larger span", () => {
-    const list = collectMaterials([
-        material("preset:oak", ["a:0", "a:1"]), material("preset:oak", ["b:0"], {span: 2}),
-        material("preset:oak", ["c:0"], {rotation: 90}), material("preset:velvet", ["a:2"]),
-    ]);
-    assert.deepEqual(list.map(({source, rotation, span, places}) => [source, rotation, span, places]), [
-        ["preset:oak", 0, 2, ["a:0", "a:1", "b:0"]], ["preset:oak", 90, 1, ["c:0"]], ["preset:velvet", 0, 1, ["a:2"]],
-    ]);
-    assert.deepEqual(nameOutputs(list, [{source: "preset:oak", tile: .25}]).map(({output}) => output), ["preset:oak 200% 0°", "preset:oak 200% 90°", "preset:velvet"]);
+/** A look as in a scene, and a surface of it: `areas` are the sides that face X, Y and Z, then the round pieces. */
+const look = (material, change = {}) => ({...SETTINGS, material, tile: .5, pivot: [0, 0, 0], order: 0, ...change});
+const surface = (name, places, areas, change = {}, span = 1) => ({
+    material: {label: name, source: `preset:${name}`, extent: 1}, look: look(name, change), areas: [...areas, 0, 0, 0].slice(0, 6), span, places,
 });
 
-test("only two textures from the same material need scale and rotation in their name", () => {
-    const list = [material("preset:oak", ["a:0"]), material("room/one.png", ["a:1"], {label: "Blue"}), material("color:#0000ff", ["a:2"], {label: "Blue"})];
-    assert.deepEqual(nameOutputs(list, []).map(({output}) => output), ["preset:oak", "Blue", "Blue"]);
+test("one output for each material, with the look that covers the most", () => {
+    const list = collectMaterials([
+        surface("oak", ["a:0"], [0, 0, 1]), surface("velvet", ["a:2"], [9, 0, 0]), surface("oak", ["c:0"], [0, 0, 1.5], {rotation: 90, order: 1}, 2),
+        surface("oak", ["a:1", "b:0"], [0, 0, 1], {order: 2}, 3),
+    ]);
+    // The two that look the same count together, and every place stays on the output.
+    assert.deepEqual(list.map(({output, source, rotation, span, places}) => [output, source, rotation, span, places]), [
+        ["oak", "preset:oak", 0, 3, ["a:0", "c:0", "a:1", "b:0"]], ["velvet", "preset:velvet", 0, 1, ["a:2"]],
+    ]);
+});
+
+test("with the same surface the output shows the look applied first", () => {
+    const rotation = (first, second) => collectMaterials([
+        surface("oak", ["a:0"], [0, first, 0], {rotation: 90, order: 5}), surface("oak", ["a:1"], [0, second, 0], {rotation: 30, order: 2}),
+    ])[0].rotation;
+    assert.deepEqual([rotation(1, 1), rotation(1.004, 1), rotation(1.2, 1)], [30, 30, 90]);
+});
+
+test("the output is turned as the widest side of its look", () => {
+    const turned = {rotation: 10, turn: [20, 40, -90]};
+    assert.deepEqual(turnedFaces(turned), [30, 50, -80, -40, -60, 70]);
+    const rotation = (areas) => collectMaterials([surface("oak", ["a:0"], areas, turned)])[0].rotation;
+    assert.deepEqual([rotation([1, 3, 2]), rotation([1, 1, 2]), rotation([0, 1, 0, 0, 5, 0])], [50, 280, 300]);
 });
 
 test("a color is a material like the others", () => {
@@ -36,18 +52,19 @@ test("a color is a material like the others", () => {
     assert.deepEqual([blue.label, blue.source, colorOf(blue), colorOf({source: "preset:oak"})], ["#1E90FF", "color:#1e90ff", "#1e90ff", null]);
     assert.equal(colorMaterial("#1e90ff").id, blue.id);
     // While it is being chosen the parts pass from one color to the next in a single step.
-    const store = new Store({objects: [{id: "a", parts: {seat: blue.id, leg: "oak"}, looks: {[blue.id]: {tile: 1, rotation: 0}, oak: {tile: 2, rotation: 0}}}], materials: {[blue.id]: blue}, measures: []});
-    for (const color of ["#112233", "#445566"]) store.connect(colorMaterial(color), {to: {objectId: "a", partIds: ["seat"]}, group: "color"});
+    const looks = {one: look(blue.id), two: look("oak")};
+    const store = new Store({objects: [{id: "a", parts: {seat: "one", leg: "two"}, looks}], materials: {[blue.id]: blue}, measures: []});
+    for (const color of ["#112233", "#445566"]) store.replace("a", "one", colorMaterial(color), "color");
     store.endGroup();
-    const {id} = colorMaterial("#445566");
-    assert.deepEqual([store.past.length, store.state.objects[0].parts, Object.keys(store.state.objects[0].looks).sort()], [1, {seat: id, leg: "oak"}, [id, "oak"].sort()]);
+    const {id} = colorMaterial("#445566"), [object] = store.state.objects;
+    assert.deepEqual([store.past.length, object.parts, object.looks, store.materialOf(object, "seat").label], [1, {seat: "one", leg: "two"}, {...looks, one: look(id)}, "#445566"]);
     store.undo();
-    assert.equal(store.state.objects[0].parts.seat, blue.id);
+    assert.equal(store.materialOf(store.state.objects[0], "seat"), blue);
 });
 
 test("a new name is not a step of the scene and undo does not take it back", () => {
-    const store = new Store({objects: [{id: "a", parts: {seat: "mine"}, looks: {}}], materials: {mine: {id: "mine", label: "texture 2"}}, measures: []});
-    store.connect({id: "oak", tile: 1}, {to: {objectId: "a", partIds: ["leg"]}});
+    const store = new Store({objects: [{id: "a", parts: {seat: "one"}, looks: {one: look("mine")}}], materials: {mine: {id: "mine", label: "texture 2"}}, measures: []});
+    store.connect({id: "oak", tile: 1}, {objectId: "a", partIds: ["leg"], pivot: [0, 0, 0]});
     store.rename("mine", "Sofa fabric");
     store.rename("missing", "Nothing");
     assert.deepEqual([store.past.length, Object.keys(store.state.materials).sort()], [1, ["mine", "oak"]]);
@@ -132,7 +149,7 @@ test("a material that replaces another takes its output", () => {
 });
 
 test("objects follow the workflow, positions belong to one photo", () => {
-    const object = {id: "a", name: "Bench", scale: [1, 1, 1], parts: {seat: "oak"}, looks: {}, position: [1, 0, 2], rotation: [0, 30, 0], visible: false};
+    const object = {id: "a", name: "Bench", scale: [1, 1, 1], parts: {seat: "one"}, looks: {one: look("oak")}, position: [1, 0, 2], rotation: [0, 30, 0], visible: false};
     const materials = {oak: {id: "oak"}, unused: {id: "unused"}};
     const scene = JSON.parse(JSON.stringify(saveScene(readScene(""), "input/one.png", {objects: [object], materials, room: {fovY: 50}, measures: [], result: {size: [1, 1]}})));
     assert.deepEqual(Object.keys(scene.materials), ["oak"]);
@@ -144,13 +161,25 @@ test("objects follow the workflow, positions belong to one photo", () => {
     assert.deepEqual(readScene("broken").objects, []);
 });
 
+test("scenes with one look for each material still open, and their textures stay where they were", () => {
+    const saved = {version: 1, materials: {}, rooms: {}, objects: [
+        {id: "a", parts: {seat: "oak", leg: "steel"}, looks: {oak: {tile: .8, rotation: 45}, steel: {tile: .2, rotation: 0}}}, {id: "b", parts: {top: "oak"}, looks: {oak: {tile: .3, rotation: 0}}},
+    ]};
+    const [a, b] = readScene(JSON.stringify(saved)).objects;
+    assert.deepEqual([a.parts, a.looks.oak], [{seat: "oak", leg: "steel"}, {...SETTINGS, material: "oak", tile: .8, rotation: 45, pivot: null, order: 0}]);
+    assert.deepEqual([a.looks.steel.order, b.looks.oak.order], [1, 2]);
+    // What this version saves comes back as it is.
+    const scene = {...saved, objects: [a, {...b, looks: {"look-3": look("oak", {turn: [0, 90, 0], shift: [.1, 0, 0], blend: .2, order: 3})}}]};
+    assert.deepEqual(readScene(JSON.stringify(scene)).objects, scene.objects);
+});
+
 test("undo groups the steps of a gesture and never points at a missing object", () => {
     const store = new Store({objects: [{id: "a", position: [0, 0, 0], parts: {}, looks: {}}], materials: {}, measures: [], selected: "a"});
     for (let x = 1; x <= 5; x++) store.updateObject("a", {position: [x, 0, 0]}, "drag-1");
     store.endGroup();
-    store.connect({id: "oak", tile: .4}, {to: {objectId: "a", partIds: ["seat"]}});
-    assert.deepEqual([store.past.length, store.selection.looks], [2, {oak: {tile: .4, rotation: 0}}]);
-    store.connect({id: "oak", tile: .4}, {from: {objectId: "a", partIds: ["seat"]}});
+    store.connect({id: "oak", tile: .4}, {objectId: "a", partIds: ["seat"], pivot: [0, 1, 0]});
+    assert.deepEqual([store.past.length, Object.values(store.selection.looks)], [2, [look("oak", {tile: .4, pivot: [0, 1, 0], order: 1})]]);
+    store.disconnect({objectId: "a", partIds: ["seat"]});
     assert.deepEqual([store.selection.parts, store.selection.looks], [{}, {}]);
     store.undo(); store.undo(); store.undo();
     assert.deepEqual(store.selection.position, [0, 0, 0]);
@@ -162,26 +191,41 @@ test("undo groups the steps of a gesture and never points at a missing object", 
     assert.equal(store.state.selected, null);
 });
 
-test("a cable carries scale and rotation of its material", () => {
-    const oak = {id: "oak", tile: .4}, look = {tile: .8, rotation: 45};
+test("the same material can be used many times, each with its own settings", () => {
+    const oak = {id: "oak", tile: .4}, store = new Store({materials: {}, measures: [], selected: "a", objects: [{id: "a", parts: {}, looks: {}}]});
+    const to = (...partIds) => ({objectId: "a", partIds, pivot: [0, 0, partIds.length]}), used = () => store.selection.parts;
+    store.connect(oak, to("seat"));
+    const first = store.state.active;
+    store.connect(oak, to("back"));
+    const second = store.state.active;
+    assert.notEqual(first, second);
+    assert.deepEqual([used(), store.state.part, Object.keys(store.state.materials)], [{seat: first, back: second}, "back", ["oak"]]);
+    store.updateLook("a", second, {turn: [0, 0, 90]});
+    assert.deepEqual([store.selection.looks[first].turn, store.selection.looks[second].turn], [[0, 0, 0], [0, 0, 90]]);
+    // Its node takes another part along, with the same settings. The other look had no more parts and goes away.
+    store.connect(oak, to("seat"), {use: {objectId: "a", id: second}});
+    assert.deepEqual([used(), Object.keys(store.selection.looks)], [{seat: second, back: second}, [second]]);
+    store.disconnect({objectId: "a", partIds: ["seat", "back"]});
+    assert.deepEqual([used(), store.selection.looks, store.isWorn("oak")], [{}, {}, false]);
+    // A look that is gone cannot be changed by a control that is still open.
+    store.updateLook("a", second, {tile: 3});
+    assert.deepEqual(store.selection.looks, {});
+});
+
+test("a cable carries the settings of its material to another object", () => {
+    const oak = {id: "oak", tile: .4}, worn = look("oak", {tile: .8, rotation: 45, turn: [0, 90, 0], order: 3});
     const store = new Store({materials: {oak}, measures: [], selected: "a", objects: [
-        {id: "a", parts: {seat: "oak"}, looks: {oak: look}}, {id: "b", parts: {top: "linen"}, looks: {linen: {tile: 1, rotation: 0}}},
+        {id: "a", parts: {seat: "one", back: "one"}, looks: {one: worn}}, {id: "b", parts: {top: "two"}, looks: {two: look("linen", {order: 4})}},
     ]});
     const [a, b] = [0, 1].map((index) => () => store.state.objects[index]);
-    store.connect(oak, {to: {objectId: "a", partIds: ["back"]}, source: "a"});
-    assert.deepEqual(a(), {id: "a", parts: {seat: "oak", back: "oak"}, looks: {oak: look}});
-    // Moved to another object it leaves the first part and replaces what the second one wore, in a single step.
-    store.connect(oak, {from: {objectId: "a", partIds: ["seat"]}, to: {objectId: "b", partIds: ["top"]}});
-    assert.deepEqual([a().parts, b()], [{back: "oak"}, {id: "b", parts: {top: "oak"}, looks: {oak: look}}]);
+    // It leaves the first part and replaces what the second one wore, in a single step. There it is centered on the new part.
+    store.connect(oak, {objectId: "b", partIds: ["top"], pivot: [0, 2, 0]}, {use: {objectId: "a", id: "one"}, from: {objectId: "a", partIds: ["seat"]}});
+    assert.deepEqual([a().parts, a().looks, Object.values(b().looks)], [{back: "one"}, {one: worn}, [{...worn, pivot: [0, 2, 0], order: 5}]]);
     store.undo();
-    assert.deepEqual([a().parts, b().parts], [{seat: "oak", back: "oak"}, {top: "linen"}]);
+    assert.deepEqual([a().parts, b().parts], [{seat: "one", back: "one"}, {top: "two"}]);
     // From the library it starts with its own size, and enters the scene.
-    store.connect({id: "wool", tile: .3}, {to: {objectId: "b", partIds: ["top"]}});
-    assert.deepEqual([b().looks, store.state.materials.wool], [{wool: {tile: .3, rotation: 0}}, {id: "wool", tile: .3}]);
-    // An object that already wears it keeps its own look.
-    store.updateLook("a", "oak", {tile: 2});
-    store.connect(oak, {to: {objectId: "a", partIds: ["leg"]}});
-    assert.equal(a().looks.oak.tile, 2);
+    store.connect({id: "wool", tile: .3}, {objectId: "b", partIds: ["top"], pivot: [0, 2, 0]});
+    assert.deepEqual([Object.values(b().looks), store.state.materials.wool], [[look("wool", {tile: .3, pivot: [0, 2, 0], order: 5})], {id: "wool", tile: .3}]);
 });
 
 test("material nodes stand beside the object and stay in the window", () => {
@@ -211,6 +255,11 @@ test("cables reach the visible parts, or the widest one when they are many", () 
     assert.deepEqual(cableEnds([part("a", 3), part("b"), part("c", 5)]).map((end) => end.partIds), [["a"], ["c"]]);
     assert.deepEqual(cableEnds(["a", "b", "c", "d", "e"].map((id, index) => part(id, [2, 0, 9, 4, 1][index]))).map((end) => [end.partIds, end.point.x]), [[["c", "a", "b", "d", "e"], 9]]);
     assert.deepEqual(cableEnds(["a", "b", "c", "d", "e"].map((id) => part(id))), []);
+    // The chosen part has its own, to be moved or taken away alone.
+    const many = ["a", "b", "c", "d", "e", "f"].map((id, index) => part(id, [2, 0, 9, 4, 1, 3][index]));
+    assert.deepEqual(cableEnds(many, "f").map((end) => end.partIds), [["f"], ["c", "a", "b", "d", "e"]]);
+    assert.deepEqual(cableEnds(many, "b").map((end) => end.partIds), [["c", "a", "d", "e", "f"]]);
+    assert.equal(cableEnds(many, "other").length, 1);
     assert.match(cablePath({x: 0, y: 0}, {x: 100, y: 50}), /^M0 0C42\.5 0 57\.5 50 100 50$/);
     assert.match(cablePath({x: 100, y: 0}, {x: 0, y: 0}), /^M100 0C62 0 38 0 0 0$/);
 });
@@ -226,6 +275,43 @@ test("the end of a cable is the innermost pixel of its part", () => {
     assert.deepEqual(points.get(2), {x: 10, y: 10, depth: 4});
     assert.equal(labels[ring.y * size + ring.x], 1);
     assert.deepEqual([ring.depth, points.has(0)], [2, false]);
+});
+
+/** Triangles of a box, or of a tube around Y, moved by `place`. */
+function boxOf([x, y, z], place = (point) => point) {
+    const corner = (index) => place([(index & 1 ? 1 : -1) * x / 2, (index & 2 ? 1 : -1) * y / 2, (index & 4 ? 1 : -1) * z / 2]);
+    return [[0, 2, 3, 1], [4, 5, 7, 6], [0, 1, 5, 4], [2, 6, 7, 3], [0, 4, 6, 2], [1, 3, 7, 5]]
+        .flatMap(([a, b, c, d]) => [a, b, c, a, c, d]).flatMap(corner);
+}
+function tubeOf(bottom, top, height, sides, place = (point) => point) {
+    const point = (index, radius, y) => place([Math.sin(index / sides * 2 * Math.PI) * radius, y, Math.cos(index / sides * 2 * Math.PI) * radius]);
+    return Array.from({length: sides}, (_value, index) => {
+        const [a, b] = [index, index + 1].map((step) => point(step, bottom, -height / 2)), [c, d] = [index + 1, index].map((step) => point(step, top, height / 2));
+        return [a, b, c, a, c, d, a, place([0, -height / 2, 0]), b, d, c, place([0, height / 2, 0])];
+    }).flat(2);
+}
+const leaning = (degrees, move = 0) => ([x, y, z]) => {
+    const angle = degrees * Math.PI / 180;
+    return [x + move, y * Math.cos(angle) - z * Math.sin(angle), y * Math.sin(angle) + z * Math.cos(angle)];
+};
+/** Angle in degrees and way, without its sign, of the rotation that straightens a piece. */
+const rotationOf = ({base: [x, y, z, w]}) => [2 * Math.acos(Math.min(1, Math.abs(w))) * 180 / Math.PI, Math.hypot(x, y, z)];
+
+test("the texture is laid flat on straight pieces, along the leaning ones and around the round ones", () => {
+    const box = readShape(new Float32Array(boxOf([1, 2, 3])));
+    assert.deepEqual([box.fits, box.min, box.max, box.areas.map((area) => Number(area.toFixed(3)))], [[null], [-.5, -1, -1.5], [.5, 1, 1.5], [12, 6, 4, 0, 0, 0]]);
+    const back = readShape(new Float32Array(boxOf([.6, .5, .05], leaning(15)))).fits;
+    assert.ok(back.length === 1 && !back[0].radius && Math.abs(rotationOf(back[0])[0] - 15) < .1, JSON.stringify(back));
+    // Two legs of the same mesh, one of them tapered and leaning: each has its axis.
+    const legs = readShape(new Float32Array([...tubeOf(.03, .03, .45, 24), ...tubeOf(.015, .03, .45, 24, leaning(12, 1))]));
+    assert.deepEqual([legs.fits.length, new Set(legs.pieces).size], [2, 2]);
+    for (const {radius, axis} of legs.fits) assert.ok(axis === 1 && radius > .015 && radius <= .031, String(radius));
+    assert.ok(rotationOf(legs.fits[0])[0] < .1 && Math.abs(rotationOf(legs.fits[1])[0] - 12) < .5);
+    assert.ok(Math.abs(legs.fits[1].center[0] - 1) < .01);
+    // Most of a leg goes around its axis, most of a round top faces up.
+    assert.ok(legs.areas[4] > legs.areas[1] * 5);
+    const top = readShape(new Float32Array(tubeOf(.4, .4, .03, 48)));
+    assert.ok(top.fits[0].axis === 1 && top.areas[1] > top.areas[4] * 5);
 });
 
 test("lengths, units and reference lines", () => {

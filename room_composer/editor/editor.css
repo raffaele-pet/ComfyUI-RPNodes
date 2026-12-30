@@ -102,6 +102,7 @@
 .rp-room-end { position: absolute; top: -13px; left: -13px; display: grid; place-items: center; width: 26px; height: 26px; pointer-events: auto; touch-action: none; cursor: grab; border-radius: 50%; }
 .rp-room-end::after { content: ""; width: 12px; height: 12px; background: var(--rp-link); border: 2px solid #fff; border-radius: 50%; box-shadow: 0 1px 4px rgb(0 0 0 / .5); transition: transform .12s; }
 .rp-room-end:hover::after { transform: scale(1.35); }
+.rp-room-end-chosen::after { width: 16px; height: 16px; background: var(--rp-primary); }
 .rp-room-hand { position: fixed; inset: 0; z-index: 5; pointer-events: none; }
 .rp-room-connecting, .rp-room-connecting * { cursor: grabbing !important; }
 .rp-room-connecting .rp-room-links * { pointer-events: none; }
@@ -187,7 +188,18 @@ details[open] > .rp-room-fold .rp-room-icon { transform: rotate(90deg); }
 .rp-room-current { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .rp-room-setting { display: flex; align-items: center; gap: 10px; min-height: 28px; }
-.rp-room-setting > .rp-room-label { flex: none; width: 60px; }
+.rp-room-setting > .rp-room-label { flex: none; width: 66px; white-space: nowrap; }
+.rp-room-axes { display: grid; flex: 1; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.rp-room-axis { display: flex; align-items: center; min-width: 0; padding-left: 7px; background: var(--rp-control); border-radius: 6px; font-size: 12px; }
+/* The colors of the axes on the object. */
+.rp-room-axis-x { color: #ff6b6b; }
+.rp-room-axis-y { color: #6fd36f; }
+.rp-room-axis-z { color: #7aa7ff; }
+.rp-room-axis .rp-room-field { flex: 1; padding: 0 3px; color: var(--rp-text); background: transparent; touch-action: none; }
+.rp-room-axis .rp-room-field:not(:focus) { cursor: ew-resize; }
+.rp-room-axis:hover { background: var(--rp-control-hover); }
+.rp-room-axis:focus-within { outline: 1px solid var(--rp-primary); }
+.rp-room-axis .rp-room-field:is(:hover, :focus) { background: transparent; border-color: transparent; outline: 0; }
 .rp-room-unit { display: grid; grid-template-columns: 46px 12px; align-items: center; gap: 4px; color: var(--rp-muted); font-size: 12px; }
 .rp-room-unit .rp-room-number { width: 46px; color: var(--rp-text); }
 .rp-room-slider { flex: 1; min-width: 0; height: 16px; margin: 0; appearance: none; background: transparent; cursor: pointer; }

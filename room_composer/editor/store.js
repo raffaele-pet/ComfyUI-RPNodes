@@ -1,3 +1,5 @@
+import {SETTINGS} from "./scene.js";
+
 /** State of the open editor. Only what belongs to the scene can be undone. */
 const DOCUMENT = ["objects", "materials", "measures"];
 
@@ -53,24 +55,47 @@ export class Store {
             ? {...object, ...(typeof change === "function" ? change(object) : change)} : object)}, group);
     }
 
+    materialOf(object, partId) { return this.state.materials[object.looks[object.parts[partId]]?.material]; }
+    isWorn(materialId) { return this.state.objects.some((object) => Object.values(object.looks).some((look) => look.material === materialId)); }
+
     /**
-     * Connects a material to the parts of `to`. `from` are the parts it leaves, when a connection is moved or taken away:
-     * they go back to the material of the model. A material taken from an object keeps its scale and rotation.
-     * The material just connected is the active one.
+     * What a material looks like on the parts of `to`. A new use of the material starts with its own settings, centered on
+     * them. `use`, as {objectId, id}, is a look already in the scene: the parts of its object join it, another object copies it.
      */
-    connect(material, {to = null, from = null, source = from?.objectId, group = null}) {
-        const known = to && !this.state.materials[material.id] ? {materials: {...this.state.materials, [material.id]: material}} : {};
-        const look = this.state.objects.find((object) => object.id === source)?.looks[material.id];
-        this.edit({...known, ...(to && {active: material.id}), objects: this.state.objects.map((object) => {
-            if (object.id !== to?.objectId && object.id !== from?.objectId) return object;
-            const parts = {...object.parts};
-            if (object.id === from?.objectId) for (const part of from.partIds) delete parts[part];
-            if (object.id === to?.objectId) for (const part of to.partIds) parts[part] = material.id;
-            const used = new Set(Object.values(parts));
-            const looks = Object.fromEntries(Object.entries(object.looks).filter(([name]) => used.has(name)));
-            if (used.has(material.id)) looks[material.id] ??= look ?? {tile: material.tile, rotation: 0};
-            return {...object, parts, looks};
-        })}, group);
+    lookFor(material, to, use = null) {
+        const known = use && this.state.objects.find((object) => object.id === use.objectId)?.looks[use.id];
+        if (known && use.objectId === to.objectId) return known;
+        const order = 1 + Math.max(0, ...this.state.objects.flatMap((object) => Object.values(object.looks).map((look) => look.order)));
+        return {...SETTINGS, tile: material.tile, ...known, material: material.id, pivot: to.pivot, order};
+    }
+
+    /**
+     * Puts a material on the parts of `to`, see `lookFor`; `from` are the parts its cable leaves. The look and the part
+     * are then the chosen ones.
+     */
+    connect(material, to, {use = null, from = null} = {}) {
+        const look = this.lookFor(material, to, use), id = use?.objectId === to.objectId ? use.id : `look-${look.order}`;
+        this.edit({
+            active: id, part: to.partIds.length === 1 ? to.partIds[0] : null, materials: {...this.state.materials, [material.id]: this.state.materials[material.id] ?? material},
+            objects: this.state.objects.map((object) => {
+                if (object.id !== to.objectId && object.id !== from?.objectId) return object;
+                const parts = {...object.parts};
+                if (object.id === from?.objectId) for (const part of from.partIds) delete parts[part];
+                if (object.id === to.objectId) for (const part of to.partIds) parts[part] = id;
+                return dress(object, parts, object.id === to.objectId ? {...object.looks, [id]: look} : object.looks);
+            }),
+        });
+    }
+
+    /** These parts go back to the material of the model. */
+    disconnect({objectId, partIds}) {
+        this.updateObject(objectId, (object) => dress(object, Object.fromEntries(Object.entries(object.parts).filter(([part]) => !partIds.includes(part)))));
+    }
+
+    /** Gives another material to a look, which keeps its parts and its settings. */
+    replace(objectId, id, material, group) {
+        const objects = this.state.objects.map((object) => object.id === objectId ? {...object, looks: {...object.looks, [id]: {...object.looks[id], material: material.id}}} : object);
+        this.edit({materials: {...this.state.materials, [material.id]: this.state.materials[material.id] ?? material}, objects}, group);
     }
 
     /** A name belongs to the material and not to the steps of the scene, so undoing them does not bring back the old one. */
@@ -80,7 +105,13 @@ export class Store {
         this.set({materials: change(this.state.materials)});
     }
 
-    updateLook(id, materialId, change, group) {
-        this.updateObject(id, (object) => ({looks: {...object.looks, [materialId]: {...object.looks[materialId], ...change}}}), group);
+    updateLook(objectId, id, change, group) {
+        this.updateObject(objectId, ({looks}) => ({looks: looks[id] ? {...looks, [id]: {...looks[id], ...change}} : looks}), group);
     }
+}
+
+/** A look lives as long as a part wears it. */
+function dress(object, parts, looks = object.looks) {
+    const used = new Set(Object.values(parts));
+    return {...object, parts, looks: Object.fromEntries(Object.entries(looks).filter(([id]) => used.has(id)))};
 }

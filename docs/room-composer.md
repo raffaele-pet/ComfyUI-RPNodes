@@ -13,16 +13,17 @@ A ComfyUI version with the native MoGe nodes, and a MoGe model in `ComfyUI/model
 3. Import a 3D model with **Import**, or drop its files on the photo. For OBJ and GLTF, choose the MTL, BIN and texture files together with the model.
 4. Drag the object on the floor. Rotate and resize it with the tools on the left, or type its real size.
 5. Drag a material onto a part of the object. The part shows it before you release. Hold `Shift` to dress the whole object.
-6. Set scale and rotation of the texture, or change the color if the material is a solid color.
+6. [Fit the texture](#fit-the-texture) to the part, or change the color if the material is a solid color.
 7. Click **Save**. The node shows the scene and one output for each material.
 
-Every material of the selected object is a node next to it, with a cable to the parts that wear it:
+You can drag the same material as many times as you like. Each time it becomes a new node next to the object, with its own settings and a cable to the parts that wear it:
 
-- Click the node to see the settings of its material.
-- Drag the node onto another part to connect that one too, with the same scale and rotation.
-- Drag the end of a cable to another part to move it there. Release it away from the object to disconnect it: the part takes back its original material.
+- Click a node, or a part of the object, to see the settings of its texture.
+- Drag the node onto another part to connect that one too, with the same settings.
+- Drag the end of a cable to another part to move it there. Release it away from the object to disconnect it.
+- Press `Backspace` (`←`) to remove the texture of the part you clicked, or of all the parts of the node you clicked. They take back their original material.
 
-You can also click a material and then the part, or open the **Parts** list for the ones you cannot see. A material on more than four parts has a single cable.
+You can also click a material and then the part, or open the **Parts** list for the ones you cannot see. A node with more than four parts has a single cable, plus one for the part you clicked.
 
 **Measure the room** sets the real scale: draw a line on something you know the length of, such as a door, and type its length. Without a measure the room keeps the scale estimated by MoGe.
 
@@ -35,8 +36,23 @@ Drag an empty point to look around the room. The saved images always use the poi
 | `Ctrl+Z` `Ctrl+Shift+Z` | Undo, redo |
 | `Shift` while dragging a material | Dress the whole object |
 | `Enter` on a material | Dress the whole selected object |
-| `Delete` on a node | Disconnect its material |
+| `Backspace` | Remove the texture of the chosen part or node |
+| `Delete` | Remove the selected object, or the texture of the node with the keyboard focus |
 | `Esc` | Drop the cable in your hand |
+
+## Fit the texture
+
+Textures do not need the UVs of the model. Each piece gets the way to wrap that suits its shape: straight pieces take the texture from their three sides, aligned with the piece when it leans, and round ones, such as legs, rolls and table tops, take it around their axis. The controls adjust the result:
+
+| Control | Effect |
+| --- | --- |
+| **Scale** | Size of the pattern |
+| **Rotation** | Turns the texture on every side |
+| **By axis** | Turns it only on the sides that face X, Y or Z, the axes of the piece. Around an upright leg use X or Z, and Y for its ends |
+| **Offset** | Moves the texture along an axis, in centimeters |
+| **Blending** | How softly the sides meet: sharp at 0%, soft at 100% |
+
+Drag the numbers sideways to change them, or click to type. Hold `Shift` for steps of 15° and 5 cm.
 
 ## Outputs
 
@@ -44,7 +60,7 @@ Drag an empty point to look around the room. The saved images always use the poi
 | --- | --- |
 | `rough_image` | The photo with the textured objects, as in the editor |
 | `object_mask` | Silhouette of the objects |
-| One for each material | 1024 × 1024 sample, with the scale and rotation chosen on the object. A solid color fills it |
+| One for each material | 1024 × 1024 sample, as a reference for the editing model. A solid color fills it |
 
 `output_size` sets the size of the first two, always with the proportions of the photo:
 
@@ -55,7 +71,7 @@ You can change it at any time, without saving the scene again.
 
 Workflows saved with the earlier `solid_color_image` and `grayscale_objects` outputs open without them. The other links stay as they were. Workflows saved without `output_size` open with 4 MP.
 
-A material output is named after its material. The same material with two different scales or rotations has two outputs. A material keeps its output, with its links, while others come and go; a material that replaces another takes its output. Parts that keep their original material have no output. A scene can have up to 20 material outputs.
+A material output is named after its material. A material used many times still has a single output, with the scale and rotation of the use that covers the most surface; with the same surface, the one applied first. A material keeps its output, with its links, while others come and go; a material that replaces another takes its output. Parts that keep their original material have no output. A scene can have up to 20 material outputs.
 
 ## Materials
 

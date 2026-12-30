@@ -40,10 +40,15 @@ export function layoutNodes(count, bounds, photo, view, previous = 0) {
     })};
 }
 
-/** Cables of one material: one for each visible part, or a single one to the widest part when they are many. */
-export function cableEnds(parts) {
+/**
+ * Cables of one material: one for each visible part, or a single one to the widest part when they are many. The part
+ * with the id `chosen` has its own in any case.
+ */
+export function cableEnds(parts, chosen = null) {
+    const single = ({id, point}) => ({partIds: [id], point}), own = parts.find((part) => part.id === chosen);
+    if (parts.length <= MAX_CABLES) return parts.filter((part) => part.point).map(single);
+    if (own) return [...(own.point ? [single(own)] : []), ...cableEnds(parts.filter((part) => part !== own))];
     const visible = parts.filter((part) => part.point);
-    if (parts.length <= MAX_CABLES) return visible.map(({id, point}) => ({partIds: [id], point}));
     if (!visible.length) return [];
     const {id, point} = visible.reduce((best, part) => part.point.depth > best.point.depth ? part : best);
     return [{partIds: [id, ...parts.map((part) => part.id).filter((other) => other !== id)], point}];

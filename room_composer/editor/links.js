@@ -25,9 +25,10 @@ function cableShape(parent) {
 }
 
 /**
- * The materials of the selected object as nodes next to it, each with a cable to the parts that wear it, and the
- * cable in the hand of the user. Dragging a material, a node or the end of a cable onto a part connects it there;
- * the end of a cable dropped away from the objects disconnects it.
+ * The looks of the selected object as nodes next to it, each with a cable to the parts that wear it, and the cable in
+ * the hand of the user. A material from the library dropped on a part becomes a new node there, with its own settings.
+ * A node, or the end of a cable, connects the same look to another part; the end of a cable dropped away from the
+ * objects disconnects it.
  */
 export class Links {
     constructor({modal, viewport, frame, stage, store, t, thumbnail, partName, objectName, onConnect}) {
@@ -49,10 +50,10 @@ export class Links {
 
     draw(active) {
         const object = this.store.selection, bounds = this.visible && this.stage.objectBounds(object.id);
-        const groups = new Map();
+        const groups = new Map(), chosen = this.store.state.part;
         for (const part of bounds ? this.stage.partsOf(object.id) : []) {
-            const material = object.parts[part.id];
-            if (this.store.state.materials[material]) groups.set(material, [...(groups.get(material) ?? []), part]);
+            const look = object.parts[part.id];
+            if (this.store.materialOf(object, part.id)) groups.set(look, [...(groups.get(look) ?? []), part]);
         }
         const alive = new Set();
         if (groups.size) {
@@ -65,10 +66,10 @@ export class Links {
                 const spot = spots[index], port = {x: side > 0 ? spot.x : spot.x + NODE.width, y: spot.y + NODE.height / 2};
                 this.drawNode(id, parts, object, spot, side, id === active);
                 alive.add(id);
-                for (const {partIds, point} of cableEnds(parts.map((part) => ({id: part.id, point: this.partPoint(part, inView)})))) {
+                for (const {partIds, point} of cableEnds(parts.map((part) => ({id: part.id, point: this.partPoint(part, inView)})), chosen)) {
                     const key = `${id}|${partIds[0]}`;
                     alive.add(key);
-                    this.drawEnd(key, id, partIds, object, port, point, id === active);
+                    this.drawEnd(key, id, partIds, object, port, point, id === active, partIds.length === 1 && partIds[0] === chosen);
                 }
             });
         } else this.side = 0;
@@ -89,7 +90,7 @@ export class Links {
 
     drawNode(id, parts, object, spot, side, active) {
         let item = this.nodes.get(id);
-        const material = this.store.state.materials[id];
+        const material = this.store.materialOf(object, parts[0].id), chosen = parts.find((part) => part.id === this.store.state.part);
         if (!item) {
             const name = element("b"), count = element("small"), picture = element("span", "rp-room-node-picture");
             const node = element("div", "rp-room-node", picture, element("span", "rp-room-node-text", name, count), element("span", "rp-room-node-port"));
@@ -97,28 +98,29 @@ export class Links {
             node.setAttribute("role", "button");
             node.style.width = `${NODE.width}px`;
             node.style.height = `${NODE.height}px`;
-            picture.style.backgroundImage = this.thumbnail(material);
-            const current = () => this.store.state.materials[id];
-            node.addEventListener("pointerdown", (event) => this.take(event, current(), {
-                origin: this.portOf(node), source: this.store.state.selected, click: () => this.store.set({active: id}),
+            const choose = () => this.store.set({active: id, part: null});
+            node.addEventListener("pointerdown", (event) => this.take(event, item.material, {
+                origin: this.portOf(node), use: {objectId: object.id, id}, click: choose,
             }));
             node.addEventListener("keydown", (event) => {
-                if (event.key === "Enter" || event.key === " ") this.store.set({active: id});
-                else if (event.key === "Delete" || event.key === "Backspace") this.disconnect(id);
+                if (event.key === "Enter" || event.key === " ") choose();
+                else if (event.key === "Delete" || event.key === "Backspace") this.erase(id);
                 else return;
                 event.preventDefault();
                 event.stopPropagation();
             });
-            item = {node, name, count, remove: () => node.remove()};
+            item = {node, name, count, picture, remove: () => node.remove()};
             this.nodes.set(id, item);
             this.layer.append(node);
         }
-        const {node, name, count} = item;
+        const {node, name, count, picture} = item;
+        if (item.material !== material) picture.style.backgroundImage = this.thumbnail(material);
+        item.material = material;
         node.style.transform = `translate(${spot.x.toFixed(1)}px, ${spot.y.toFixed(1)}px)`;
         node.classList.toggle("rp-room-node-left", side < 0);
         node.setAttribute("aria-pressed", String(active));
         name.textContent = material.label;
-        count.textContent = parts.length === 1 ? this.partName(parts[0], object.id) : this.t("partsCount", {count: parts.length});
+        count.textContent = chosen || parts.length === 1 ? this.partName(chosen ?? parts[0], object.id) : this.t("partsCount", {count: parts.length});
         node.title = `${material.label}\n${this.t("nodeHint")}`;
     }
 
@@ -127,13 +129,15 @@ export class Links {
         return {x: left ? box.right : box.left, y: box.top + box.height / 2};
     }
 
-    drawEnd(key, id, partIds, object, port, point, active) {
+    drawEnd(key, id, partIds, object, port, point, active, chosen) {
         let item = this.ends.get(key);
         if (!item) {
             const shape = cableShape(this.wires), end = element("div", "rp-room-end");
             end.title = this.t("endHint");
-            end.addEventListener("pointerdown", (event) => this.take(event, this.store.state.materials[id], {
-                origin: this.portOf(this.nodes.get(id).node), from: {objectId: object.id, partIds: item.partIds},
+            end.addEventListener("pointerdown", (event) => this.take(event, this.nodes.get(id).material, {
+                origin: this.portOf(this.nodes.get(id).node), use: {objectId: object.id, id}, from: {objectId: object.id, partIds: item.partIds},
+                // A click chooses the part, as on the object.
+                click: () => this.store.set({active: id, part: item.partIds.length === 1 ? item.partIds[0] : null}),
             }));
             this.layer.append(end);
             item = {shape, end, remove: () => { shape.group.remove(); end.remove(); }};
@@ -141,18 +145,20 @@ export class Links {
         }
         item.partIds = partIds;
         // The one in the hand of the user is drawn above everything else.
-        const held = this.held?.from?.partIds[0] === partIds[0] && this.held.material.id === id;
+        const held = this.held?.from?.partIds[0] === partIds[0] && this.held.use.id === id;
         item.shape.group.style.display = held ? "none" : "";
         item.end.hidden = held;
         item.shape.group.classList.toggle("rp-room-cable-active", active);
+        item.end.classList.toggle("rp-room-end-chosen", chosen);
         item.shape.draw(port, point);
         item.end.style.transform = `translate(${point.x.toFixed(1)}px, ${point.y.toFixed(1)}px)`;
     }
 
-    disconnect(id) {
-        const object = this.store.selection;
-        const partIds = Object.keys(object.parts).filter((part) => object.parts[part] === id);
-        this.store.connect(this.store.state.materials[id], {from: {objectId: object.id, partIds}});
+    /** Takes a look away from the part chosen with a click, or from all of its parts when it was chosen by its node. */
+    erase(id) {
+        const object = this.store.selection, {part} = this.store.state;
+        const worn = object ? Object.keys(object.parts).filter((name) => object.parts[name] === id) : [];
+        if (worn.length) this.store.disconnect({objectId: object.id, partIds: worn.includes(part) ? [part] : worn});
     }
 
     /** Part under the pointer, on the object or in the list of the parts. */
@@ -168,10 +174,10 @@ export class Links {
     }
 
     /**
-     * Puts a cable in the hand of the user. `from` is the connection it leaves, `source` the object it takes scale and
-     * rotation from. A `click` without moving runs that instead; without one, the cable follows the pointer to the next click.
+     * Puts a cable in the hand of the user. `use` is the look it carries, see `Store.lookFor`, and `from` the connection it
+     * leaves. A `click` without moving runs that instead; without one, the cable follows the pointer to the next click.
      */
-    take(event, material, {origin, from = null, source = from?.objectId, click = null}) {
+    take(event, material, {origin, use = null, from = null, click = null}) {
         if (event.button !== 0 || !material) return;
         event.preventDefault();
         event.stopPropagation();
@@ -189,6 +195,7 @@ export class Links {
             cancelAnimationFrame(frame);
             frame = requestAnimationFrame(() => track());
         };
+        const destination = () => ({objectId: target.objectId, partIds: target.partIds, pivot: stage.centerOf(target.objectId, target.partIds)});
         const track = () => {
             cancelAnimationFrame(frame);
             if (!hand.isConnected) {
@@ -199,8 +206,8 @@ export class Links {
             // The list of the parts is usually closed: a material over its title opens it.
             document.elementFromPoint(pointer.x, pointer.y)?.closest(".rp-room-parts details")?.setAttribute("open", "");
             target = this.target(pointer.x, pointer.y, pointer.whole);
-            const place = target && {objectId: target.objectId, partIds: target.partIds};
-            stage.preview(place && {...place, material});
+            const place = target && destination();
+            stage.preview(place && {...place, material, look: store.lookFor(material, place, use)});
             stage.highlight(ready ? null : place);
             shape.draw(origin, pointer);
             plug.classList.toggle("rp-room-plug-near", Boolean(target));
@@ -212,12 +219,13 @@ export class Links {
         };
         const finish = (connect) => {
             if (connect && moved) track();
-            const to = connect && target ? {objectId: target.objectId, partIds: target.partIds} : null;
+            const to = connect && target ? destination() : null;
             drop();
             if (!connect || !(to || from)) return;
             if (from && to?.objectId === from.objectId && from.partIds.length === to.partIds.length && from.partIds.every((id) => to.partIds.includes(id))) return;
-            store.connect(material, {to, from, source});
-            if (to) this.onConnect(to);
+            if (!to) return store.disconnect(from);
+            store.connect(material, to, {use, from});
+            this.onConnect(to);
         };
         const move = (next) => {
             pointer = {x: next.clientX, y: next.clientY, whole: next.shiftKey};
@@ -231,9 +239,9 @@ export class Links {
                 move(next);
                 return finish(true);
             }
-            if (click || from) {
+            if (click) {
                 drop();
-                return click?.();
+                return click();
             }
             released = true;
             focus?.focus?.({preventScroll: true});
@@ -277,6 +285,6 @@ export class Links {
             stage.invalidate();
         };
         listeners.forEach(([type, handler, capture]) => window.addEventListener(type, handler, capture));
-        this.held = {material, from, drop};
+        this.held = {use, from, drop};
     }
 }

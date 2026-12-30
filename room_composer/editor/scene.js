@@ -8,16 +8,35 @@ const FOUR_MEGAPIXELS = 2048 * 2048;
 export const colorMaterial = (color) => ({id: `custom-${color.slice(1)}`, label: color.toUpperCase(), category: "Custom", source: `color:${color}`, tile: 1, extent: 1});
 export const colorOf = ({source}) => source.startsWith("color:") ? source.slice(6) : null;
 
+/**
+ * An object wears `looks`: each is one use of a material, with its own settings, and `parts` tells which part has which.
+ * `rotation` turns every side of the texture, `turn` adds an angle to the sides that face one axis. `shift` is in meters.
+ * `pivot` is the point the texture is centered on, in the object at scale 1. `order` tells which look came first.
+ */
+export const SETTINGS = {rotation: 0, turn: [0, 0, 0], shift: [0, 0, 0], blend: .5};
+
+/** Angle of the texture on the sides that face X, Y and Z, then around the round pieces with those axes, see shape.js. */
+export function turnedFaces({rotation, turn: [x, y, z]}) {
+    return [x, y, z, y + z, z + x, x + y].map((angle) => rotation + angle);
+}
+
 export const emptyScene = () => ({version: VERSION, objects: [], materials: {}, rooms: {}});
 
 export function readScene(text) {
     try {
         const scene = JSON.parse(text);
         if (scene?.version === VERSION && Array.isArray(scene.objects) && scene.rooms && typeof scene.rooms === "object") {
-            return {...emptyScene(), ...scene};
+            return {...emptyScene(), ...scene, objects: readLooks(scene.objects)};
         }
     } catch { /* A new node has no scene yet. */ }
     return emptyScene();
+}
+
+/** Older scenes have a single look for each material of an object, with its name. Without a pivot it stays where it was. */
+function readLooks(objects) {
+    let order = 0;
+    return objects.map((object) => ({...object, looks: Object.fromEntries(Object.entries(object.looks ?? {})
+        .map(([id, look]) => [id, {...SETTINGS, material: id, pivot: null, order: order++, ...look}]))}));
 }
 
 /** The objects are drawn at 4 MP or more: at the size of the outputs, see `output_size` in composition.py, or larger. They are never enlarged. */
@@ -39,7 +58,7 @@ export function placeObjects(objects, layout, floor) {
 
 /** Position, rotation and visibility belong to one room; shape, size and materials follow the object in every room. */
 export function saveScene(scene, key, {objects, materials, room, measures, result}) {
-    const used = new Set(objects.flatMap((object) => Object.values(object.parts)));
+    const used = new Set(objects.flatMap((object) => Object.values(object.looks).map((look) => look.material)));
     return {
         ...scene, version: VERSION,
         objects: objects.map(({position, rotation, visible, ...object}) => object),
@@ -52,23 +71,32 @@ export function saveScene(scene, key, {objects, materials, room, measures, resul
     };
 }
 
-const sameLook = (a, b) => a.source === b.source && a.tile === b.tile && a.rotation === b.rotation;
+/** Two surfaces this close are the same: the same cushion twice is never identical to the last digit. */
+const SAME_SURFACE = .99;
+const sum = (values) => values.reduce((total, value) => total + value, 0);
 
 /**
- * One output for each different material. The same material with another scale or rotation is another
- * texture, so another output; the same look on two objects is one output, shown at the larger span.
- * Every surface has the `places` it covers, as "object:part".
+ * One output for each material, however many looks use it. It shows the look that covers the most surface, turned as on
+ * its widest side; with the same surface, the one applied first. Every surface has the `places` it covers, as "object:part".
  */
 export function collectMaterials(surfaces) {
-    const list = [];
-    for (const surface of surfaces) {
-        const found = list.find((item) => sameLook(item, surface));
-        if (found) {
-            found.places.push(...surface.places);
-            found.span = Math.max(found.span, surface.span);
-        } else list.push({...surface, places: [...surface.places]});
+    const materials = new Map();
+    for (const {material, look, areas, span, places} of surfaces) {
+        if (!materials.has(material.source)) materials.set(material.source, {material, places: [], looks: []});
+        const {looks, ...entry} = materials.get(material.source), key = JSON.stringify([look.tile, turnedFaces(look)]), same = looks.find((item) => item.key === key);
+        entry.places.push(...places);
+        if (same) {
+            same.areas = same.areas.map((area, index) => area + areas[index]);
+            same.span = Math.max(same.span, span);
+            same.order = Math.min(same.order, look.order);
+        } else looks.push({key, look, areas, span, order: look.order});
     }
-    return list;
+    return [...materials.values()].map(({material: {label, source, extent}, places, looks}) => {
+        const most = Math.max(...looks.map(({areas}) => sum(areas)));
+        const {look, areas, span} = looks.sort((a, b) => a.order - b.order).find((item) => sum(item.areas) >= most * SAME_SURFACE);
+        const angle = turnedFaces(look)[areas.indexOf(Math.max(...areas))];
+        return {label, source, tile: look.tile, extent, rotation: (angle % 360 + 360) % 360, span, places, output: label};
+    });
 }
 
 /**
@@ -92,13 +120,4 @@ export function arrangeOutputs(previous, next) {
         });
     }
     return {materials: [...kept.filter(Boolean), ...waiting], removed: kept.map((item) => !item)};
-}
-
-/** Names the outputs after the materials. Two textures from the same material are told apart by scale and rotation. */
-export function nameOutputs(materials, definitions) {
-    return materials.map((item) => {
-        if (materials.filter((other) => other.source === item.source).length < 2) return {...item, output: item.label};
-        const width = definitions.find((definition) => definition.source === item.source)?.tile ?? item.tile;
-        return {...item, output: `${item.label} ${Math.round(item.tile / width * 100)}% ${Math.round(item.rotation)}°`};
-    });
 }

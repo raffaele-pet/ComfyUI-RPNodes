@@ -1,8 +1,8 @@
-import {button, element, field, icon, slider} from "./controls.js";
+import {axisFields, button, element, field, icon, slider} from "./controls.js";
 import {Files, newId} from "./files.js";
 import {Links} from "./links.js";
 import {distance, formatLength, metersPerUnit, parseLength} from "./measure.js";
-import {collectMaterials, colorMaterial, colorOf, MAX_MATERIALS, nameOutputs, placeObjects, readScene, saveScene} from "./scene.js";
+import {collectMaterials, colorMaterial, colorOf, MAX_MATERIALS, placeObjects, readScene, saveScene, SETTINGS} from "./scene.js";
 import {Store} from "./store.js";
 import {CATEGORIES, translator} from "./strings.js";
 
@@ -177,7 +177,9 @@ export async function openEditor({api, image, key, data, language, sketch, photo
         photo: {...photo}, room: null,
         objects: placeObjects(scene.objects, saved?.layout, 0), materials: scene.materials, measures: saved?.measures ?? [],
         // The only object of a scene shows its materials without looking for it.
-        selected: scene.objects.length === 1 ? scene.objects[0].id : null, active: null, tool: "translate", linked: true, measuring: false, grid: false, snap: false,
+        selected: scene.objects.length === 1 ? scene.objects[0].id : null,
+        // The look whose settings are in the panel, and the part chosen with a click.
+        active: null, part: null, tool: "translate", linked: true, measuring: false, grid: false, snap: false,
         navigated: false, job: null, category: "", query: "",
     });
 
@@ -269,7 +271,7 @@ export async function openEditor({api, image, key, data, language, sketch, photo
         } catch (error) { fail()(error); }
     }
 
-    function select(id) { store.set({selected: id, active: null}); }
+    function select(id) { store.set({selected: id, active: null, part: null}); }
 
     function duplicate(object) {
         const id = newId(), step = .3 / metersPerUnit(store.state.measures), [x, y, z] = object.position;
@@ -297,16 +299,17 @@ export async function openEditor({api, image, key, data, language, sketch, photo
         };
     }
 
-    /** A click on the selected object shows the settings of the material under the pointer. */
+    /** A click chooses the object and the part under the pointer, and shows the settings of its material. */
     function pick(hit) {
-        if (hit?.objectId !== store.state.selected) return select(hit?.objectId ?? null);
-        if (hit) showPart(hit.partId);
+        const {selected} = store.state;
+        if (hit?.objectId !== selected) select(hit?.objectId ?? null);
+        if (hit) choosePart(hit.partId, hit.objectId === selected);
     }
 
-    function showPart(id) {
+    function choosePart(id, show = true) {
         const object = store.selection;
-        store.set({active: object.parts[id] ?? store.state.active});
-        flash(object.id, [id]);
+        store.set({active: object.parts[id] ?? store.state.active, part: id});
+        if (show) flash(object.id, [id]);
     }
 
     function flash(objectId, partIds) {
@@ -318,7 +321,7 @@ export async function openEditor({api, image, key, data, language, sketch, photo
     // Materials
 
     const isPersonal = (material) => material.category === "Custom";
-    const isWorn = (id) => store.state.objects.some((object) => Object.values(object.parts).includes(id));
+    const isWorn = (id) => store.isWorn(id);
     /** The library, and what the scene wears without being in it: it comes from another user, or was removed. */
     const personalMaterials = () => {
         const worn = Object.values(store.state.materials).filter((item) => isPersonal(item) && isWorn(item.id));
@@ -334,12 +337,14 @@ export async function openEditor({api, image, key, data, language, sketch, photo
         store.set({selected: objectId, tool: tool === "scale" ? "translate" : tool});
     }
 
+    const destination = (objectId, partIds) => ({objectId, partIds, pivot: stage.centerOf(objectId, partIds)});
+
     /** The whole selected object, for who works with the keyboard. */
     function wearEverywhere(material) {
         const object = store.selection;
         if (!object) return;
-        const to = {objectId: object.id, partIds: stage.partsOf(object.id).map((part) => part.id)};
-        store.connect(definitionOf(material), {to});
+        const to = destination(object.id, stage.partsOf(object.id).map((part) => part.id));
+        store.connect(definitionOf(material), to);
         connected(to);
     }
 
@@ -366,7 +371,7 @@ export async function openEditor({api, image, key, data, language, sketch, photo
         const saved = changeLibrary((list) => withFirst(list, material));
         if (to) {
             hideMessage();
-            store.connect(material, {to});
+            store.connect(material, to);
             connected(to);
         } else show(t("materialAdded"));
         store.set({category: "", query: ""});
@@ -427,14 +432,13 @@ export async function openEditor({api, image, key, data, language, sketch, photo
         return node;
     };
 
-    /** While a color is being chosen: the parts that take it, the color they had and what the grid of the materials shows. */
+    /** While a color is being chosen: the look that takes it, the color it had and what the grid of the materials shows. */
     let tuning = null;
     function tuneColor(color) {
-        const object = store.selection, id = activeMaterial();
-        tuning ??= {before: store.state.materials[id], shown: wornPersonal(), to: {objectId: object.id, partIds: Object.keys(object.parts).filter((part) => object.parts[part] === id)}};
+        tuning ??= {objectId: store.state.selected, id: activeLook(), before: activeMaterial(), shown: wornPersonal()};
         const next = colorMaterial(color), material = library.find((item) => item.id === next.id) ?? next;
         tuning.material = material;
-        store.connect(material, {to: tuning.to, group: "color"});
+        store.replace(tuning.objectId, tuning.id, material, "color");
     }
 
     /** The color chosen is kept in the library, in place of the previous one when that has no name and nothing wears it. */
@@ -561,7 +565,7 @@ export async function openEditor({api, image, key, data, language, sketch, photo
             placeTag(item, [stage.projectPoint(draft.a), stage.projectPoint(draft.b)]);
         }
         for (const id of overlayTags.keys()) if (!alive.has(id)) dropTag(id);
-        links.draw(activeMaterial());
+        links.draw(activeLook());
     }
 
     // Panel sections. Each one is rebuilt only when its key changes, so a field in use is never replaced.
@@ -658,33 +662,34 @@ export async function openEditor({api, image, key, data, language, sketch, photo
     // Dropping a material on a row of this list is the same as dropping it on the part, also when the part cannot be seen.
     let partsOpen = false;
     section("parts", {
-        key: () => JSON.stringify([store.state.selected, stage.partsOf(store.state.selected).length, store.selection?.parts, activeMaterial()]),
+        key: () => JSON.stringify([store.state.selected, stage.partsOf(store.state.selected).length, store.selection?.parts, activeLook(), store.state.part,
+            Object.values(store.selection?.looks ?? {}).map((look) => look.material)]),
         build(node) {
             const object = store.selection, parts = object ? stage.partsOf(object.id) : [];
             if (parts.length < 2) return;
-            const list = element("div", "rp-room-list"), active = activeMaterial();
+            const list = element("div", "rp-room-list"), active = activeLook(), {part: chosen} = store.state;
             const row = (name, chip, material, partIds, action) => {
                 const item = element("div", "rp-room-row", chip, element("span", "rp-room-name", name), material && element("span", "rp-room-extra", material.label));
                 item.dataset.part = partIds.length === 1 ? partIds[0] : "";
                 item.tabIndex = 0;
                 item.setAttribute("role", "button");
-                item.setAttribute("aria-pressed", String(Boolean(material) && material.id === active));
+                item.setAttribute("aria-pressed", String(chosen ? partIds.length === 1 && partIds[0] === chosen : Boolean(material) && object.parts[partIds[0]] === active));
                 item.addEventListener("click", action);
                 item.addEventListener("keydown", (event) => { if (event.key === "Enter" && event.target === item) action(); });
                 item.addEventListener("pointerenter", () => { if (!links.held) stage.highlight({objectId: object.id, partIds}); });
                 item.addEventListener("pointerleave", () => { if (!links.held) stage.highlight(null); });
                 if (material) item.append(button({label: t("disconnect"), glyph: "x", className: "rp-room-small", action: (event) => {
                     event.stopPropagation();
-                    store.connect(material, {from: {objectId: object.id, partIds}});
+                    store.disconnect({objectId: object.id, partIds});
                 }}));
                 return item;
             };
             const all = parts.map((part) => part.id);
             list.append(row(t("allParts"), icon("boxes"), null, all, () => flash(object.id, all)));
             for (const part of parts) {
-                const material = store.state.materials[object.parts[part.id]], chip = element("span", `rp-room-chip${material ? "" : " rp-room-original"}`);
+                const material = store.materialOf(object, part.id), chip = element("span", `rp-room-chip${material ? "" : " rp-room-original"}`);
                 if (material) chip.style.backgroundImage = thumbnail(material);
-                list.append(row(partName(part, object.id), chip, material, [part.id], () => showPart(part.id)));
+                list.append(row(partName(part, object.id), chip, material, [part.id], () => choosePart(part.id)));
             }
             const title = element("summary", "rp-room-fold", icon("chevron-right"), element("h4", "", t("parts")), element("span", "rp-room-label", parts.length));
             const fold = element("details", "", title, list);
@@ -695,7 +700,7 @@ export async function openEditor({api, image, key, data, language, sketch, photo
     });
 
     section("materials", {
-        key: () => JSON.stringify([Boolean(store.state.objects.length), Boolean(currentMaterials().length), tuning?.shown ?? wornPersonal()]),
+        key: () => JSON.stringify([Boolean(store.state.objects.length), Boolean(currentLooks().length), tuning?.shown ?? wornPersonal()]),
         build(node) {
             if (!store.state.objects.length) return;
             const names = CATEGORIES[language] ?? CATEGORIES.en, grid = element("div", "rp-room-swatches"), categories = element("select");
@@ -722,14 +727,14 @@ export async function openEditor({api, image, key, data, language, sketch, photo
                 mark();
             };
             const mark = () => {
-                const used = currentMaterials();
-                for (const item of grid.querySelectorAll("[data-id]")) item.setAttribute("aria-pressed", String(used.includes(item.dataset.id)));
+                const used = new Set(currentLooks().map((id) => store.selection.looks[id].material));
+                for (const item of grid.querySelectorAll("[data-id]")) item.setAttribute("aria-pressed", String(used.has(item.dataset.id)));
             };
             search.addEventListener("input", () => { store.set({query: search.value}); fill(); });
             // The field only applies on blur; here the text itself is the filter.
             search.addEventListener("blur", () => { search.value = store.state.query; });
             categories.addEventListener("change", () => { store.set({category: categories.value}); fill(); });
-            node.append(element("h4", "", t("materials")), ...(currentMaterials().length ? [] : [element("p", "rp-room-note", t("connectHint"))]),
+            node.append(element("h4", "", t("materials")), ...(currentLooks().length ? [] : [element("p", "rp-room-note", t("connectHint"))]),
                 element("div", "rp-room-search", search, categories), grid);
             fill();
             return mark;
@@ -779,24 +784,31 @@ export async function openEditor({api, image, key, data, language, sketch, photo
         return item;
     }
 
-    /** Materials of the selected object, in the order of its parts. */
-    const currentMaterials = () => {
+    /** Looks of the selected object, in the order of its parts. */
+    const currentLooks = () => {
         const object = store.selection;
-        return object ? [...new Set(stage.partsOf(object.id).map((part) => object.parts[part.id]).filter((id) => store.state.materials[id]))] : [];
+        return object ? [...new Set(stage.partsOf(object.id).filter((part) => store.materialOf(object, part.id)).map((part) => object.parts[part.id]))] : [];
     };
-    const activeMaterial = () => {
-        const used = currentMaterials();
+    const activeLook = () => {
+        const used = currentLooks();
         return used.includes(store.state.active) ? store.state.active : used[0] ?? null;
     };
+    const activeMaterial = () => store.state.materials[store.selection?.looks[activeLook()]?.material];
+
+    /** The part chosen with a click goes back to its original material, otherwise all the ones of the active look do. */
+    function eraseTexture() {
+        const object = store.selection, {part} = store.state;
+        if (object && !(part && !object.parts[part])) links.erase(activeLook());
+    }
 
     section("texture", {
         // The field of a color stays the same while the color changes, or its picker would close.
         key: () => {
-            const material = store.state.materials[activeMaterial()];
-            return JSON.stringify([store.state.selected, material && (colorOf(material) ? "color" : material.id)]);
+            const material = activeMaterial();
+            return JSON.stringify([store.state.selected, activeLook(), material && (colorOf(material) ? "color" : material.id)]);
         },
         build(node) {
-            const object = store.selection, material = store.state.materials[activeMaterial()];
+            const object = store.selection, id = activeLook(), material = activeMaterial();
             if (!object || !material) return;
             const picture = element("span", "rp-room-chip"), title = element("h4", "rp-room-current"), head = element("div", "rp-room-section-head", picture, title);
             node.append(head);
@@ -818,29 +830,45 @@ export async function openEditor({api, image, key, data, language, sketch, photo
                 for (const type of ["change", "blur"]) picker.addEventListener(type, endTuning);
                 node.append(element("label", "rp-room-setting", element("span", "rp-room-label", t("color")), picker));
                 return () => {
-                    const current = store.state.materials[activeMaterial()];
+                    const current = activeMaterial();
                     update(current);
                     if (picker.value !== colorOf(current)) picker.value = colorOf(current);
                 };
             }
-            const {id} = material, look = () => store.selection?.looks[id], end = () => store.endGroup();
+            const look = () => store.selection?.looks[id], end = () => store.endGroup();
             const change = (patch) => store.updateLook(object.id, id, patch, "look");
             // Around the size of the material: from an eighth to eight times, even steps to the eye.
             const scale = slider({label: t("scale"), unit: "%", min: 12.5, max: 800, toSlider: (value) => Math.log2(value / 100), fromSlider: (value) => 2 ** value * 100, end,
                 change: (value) => change({tile: round(material.tile * value / 100, 5)})});
             const rotation = slider({label: t("rotation"), unit: "°", min: 0, max: 360, end, change: (value) => change({rotation: round(value, 1)})});
+            const replaced = (list, axis, value) => list.map((item, index) => index === axis ? value : item), snaps = (event) => event.shiftKey || store.state.snap;
+            const turn = axisFields({
+                label: t("turn"), hint: t("turnHint"), pace: 1, steps: 15, snaps, end, format: (value) => `${Math.round(value)}°`,
+                // From -179 to 180: half a turn to the left is the same as half to the right.
+                change: (axis, value) => change({turn: replaced(look().turn, axis, 180 - ((180 - round(value, 1)) % 360 + 360) % 360)}),
+            });
+            const shift = axisFields({
+                label: t("shift"), hint: t("shiftHint"), pace: .2, steps: 5, snaps, end, format: (value) => value.toLocaleString(locale, {maximumFractionDigits: 1, useGrouping: false}),
+                change: (axis, value) => change({shift: replaced(look().shift, axis, round(Math.min(1000, Math.max(-1000, value)) / 100, 4))}),
+            });
+            const blend = slider({label: t("blend"), unit: "%", min: 0, max: 100, end, change: (value) => change({blend: round(value / 100, 3)})});
+            blend.node.title = t("blendHint");
             head.append(button({label: t("reset"), glyph: "rotate-ccw", className: "rp-room-small", action: () => {
+                const parts = Object.keys(object.parts).filter((part) => store.selection.parts[part] === id);
                 end();
-                change({tile: material.tile, rotation: 0});
+                change({...SETTINGS, tile: material.tile, pivot: destination(object.id, parts).pivot});
                 end();
             }}));
-            node.append(scale.node, rotation.node);
+            node.append(scale.node, rotation.node, turn.node, shift.node, blend.node);
             return () => {
                 const now = look();
                 if (!now) return;
-                update(store.state.materials[id]);
+                update(activeMaterial());
                 scale.show(now.tile / material.tile * 100);
                 rotation.show(now.rotation);
+                turn.show(now.turn);
+                shift.show(now.shift.map((value) => value * 100));
+                blend.show(now.blend * 100);
             };
         },
     });
@@ -898,15 +926,14 @@ export async function openEditor({api, image, key, data, language, sketch, photo
             if (missing) throw new Error(t("missing-model", {name: objectName(missing)}));
             for (const object of state.objects.filter((item) => item.visible)) {
                 const all = stage.partsOf(object.id);
-                for (const id of new Set(all.map((part) => object.parts[part.id]).filter((name) => state.materials[name]))) {
-                    const parts = all.filter((part) => object.parts[part.id] === id), {label, source, extent} = state.materials[id], {tile, rotation} = object.looks[id];
-                    surfaces.push({
-                        label, source, tile, extent, rotation, span: round(stage.surfaceSpan(object, parts), 4),
-                        places: parts.map((part) => `${object.id}:${all.indexOf(part)}`),
-                    });
+                for (const [id, look] of Object.entries(object.looks)) {
+                    const parts = all.filter((part) => object.parts[part.id] === id), material = state.materials[look.material];
+                    if (!parts.length || !material) continue;
+                    const {areas, span} = stage.surfaceOf(object, parts);
+                    surfaces.push({material, look, areas, span: round(span, 4), places: parts.map((part) => `${object.id}:${all.indexOf(part)}`)});
                 }
             }
-            const materials = nameOutputs(collectMaterials(surfaces), Object.values(state.materials));
+            const materials = collectMaterials(surfaces);
             if (materials.length > MAX_MATERIALS) throw new Error(t("too-many", {count: materials.length, max: MAX_MATERIALS}));
             const layers = await stage.capture();
             const result = {size: [layers.size.width, layers.size.height], materials};
@@ -951,7 +978,7 @@ export async function openEditor({api, image, key, data, language, sketch, photo
                 w: () => chooseTool("translate"), e: () => chooseTool("rotate"), r: () => chooseTool("scale"),
                 m: () => measureMode(!state.measuring), g: () => store.set({grid: !state.grid}), s: () => store.set({snap: !state.snap}),
             } : {}),
-            delete: () => state.selected && remove(state.selected), backspace: () => state.selected && remove(state.selected),
+            delete: () => state.selected && remove(state.selected), backspace: eraseTexture,
         })[event.key.toLowerCase()];
         if (!run || state.job) return;
         event.preventDefault();
@@ -977,7 +1004,7 @@ export async function openEditor({api, image, key, data, language, sketch, photo
     /** Part under a picture dragged from another window. */
     const partUnder = (event) => {
         const hit = stage && !store.state.job && !event.target.closest?.(".rp-room-panel") ? stage.pick(event) : null;
-        return hit && {objectId: hit.objectId, partIds: [hit.partId]};
+        return hit && destination(hit.objectId, [hit.partId]);
     };
     const leave = () => {
         viewport.classList.remove("rp-room-drop");

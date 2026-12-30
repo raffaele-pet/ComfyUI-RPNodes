@@ -2,7 +2,7 @@ import * as THREE from "./vendor/three-0.185.1.mjs";
 import {calibratedPose, orbitOffset, orbitTarget} from "./camera.js";
 import {metersPerUnit} from "./measure.js";
 import {loadModel} from "./models.js";
-import {prepareParts} from "./parts.js";
+import {prepareParts, shapeOf} from "./parts.js";
 import {loadTile, plainTile, ProjectedMaterial} from "./projected_material.js";
 import {RoomLight} from "./room_light.js";
 import {colorOf, drawingSize} from "./scene.js";
@@ -17,6 +17,8 @@ const DEPTH_ONLY = new THREE.MeshBasicMaterial({colorWrite: false, side: THREE.D
 /** Width in pixels of the small drawing that finds the visible area of the parts. */
 const LABELS = 320;
 const SNAP = {move: .05, turn: THREE.MathUtils.degToRad(15), scale: .05};
+/** Name of the look that a part only shows while a material is over it. */
+const PREVIEW = "preview";
 /** Side of the tiles used to draw the saved layers, so a large photo does not exceed the limits of the GPU. */
 const TILE = 2048;
 
@@ -368,7 +370,7 @@ export class Stage {
         const parts = prepareParts(root);
         const bounds = new THREE.Box3().setFromObject(root, true);
         this.views.set(object.id, {
-            id: object.id, root, parts, looks: new Map(), frame: new THREE.Matrix4(), applied: "", ready: null, light: null, lightKey: "", litBy: null,
+            id: object.id, root, parts, looks: new Map(), frame: new THREE.Matrix4(), scale: new THREE.Vector3(1, 1, 1), applied: "", ready: null, light: null, lightKey: "", litBy: null,
             originals: new Map(parts.map((part) => [part.mesh, part.mesh.material])),
             size: bounds.getSize(new THREE.Vector3()).toArray(), center: bounds.getCenter(new THREE.Vector3()),
         });
@@ -378,7 +380,7 @@ export class Stage {
     }
 
     applyObject(view, object) {
-        const {root} = view, {scale} = this;
+        const {root} = view, {scale, state, previewed} = this;
         root.position.set(...object.position);
         root.rotation.set(...object.rotation.map(THREE.MathUtils.degToRad));
         root.scale.set(...object.scale).divideScalar(scale);
@@ -386,44 +388,44 @@ export class Stage {
         // From the scene to the object in real meters, where the materials are laid.
         view.frame.compose(root.position, root.quaternion, new THREE.Vector3(1, 1, 1)).invert()
             .premultiply(new THREE.Matrix4().makeScale(scale, scale, scale));
-        this.applyLooks(view, object);
-        const parts = {...object.parts};
-        if (this.previewed?.objectId === object.id) for (const id of this.previewed.partIds) parts[id] = this.previewed.material.id;
-        const key = JSON.stringify(parts);
-        if (key === view.applied) return;
-        view.applied = key;
-        view.ready = this.applyMaterials(view, object.id, parts, key);
+        view.scale.set(...object.scale);
+        const parts = {...object.parts}, looks = {...object.looks}, materials = {...state.materials}, over = previewed?.objectId === object.id ? previewed : null;
+        if (over) {
+            looks[PREVIEW] = over.look;
+            materials[over.material.id] ??= over.material;
+            for (const id of over.partIds) parts[id] = PREVIEW;
+        }
+        const worn = [...new Set(Object.values(parts))].filter((id) => materials[looks[id]?.material]);
+        view.wearing = {parts, looks, materials, worn, key: JSON.stringify([parts, worn.map((id) => materials[looks[id].material].source)])};
+        this.applyLooks(view);
+        if (view.wearing.key === view.applied) return;
+        view.applied = view.wearing.key;
+        view.ready = this.applyMaterials(view, view.wearing);
     }
 
-    applyLooks(view, object) {
-        for (const [id, material] of view.looks) if (object?.looks[id]) material.setLook(object.looks[id]);
+    applyLooks(view) {
+        for (const [id, material] of view.looks) if (view.wearing.looks[id]) material.setLook(view.wearing.looks[id]);
         this.applyLight(view);
     }
 
-    async applyMaterials(view, objectId, parts, key) {
-        const needed = [...new Set(Object.values(parts))];
-        await Promise.all(needed.map(async (id) => {
-            if (view.looks.has(id)) return;
-            const definition = this.previewed?.material.id === id ? this.previewed.material : this.state.materials[id];
-            if (!definition) return;
-            // A color being chosen changes at every step of the pointer: the same material takes the new one.
-            const spare = colorOf(definition) && [...view.looks].find(([other, look]) => look.plain && !needed.includes(other));
-            if (spare) {
-                view.looks.delete(spare[0]);
-                spare[1].color.set(colorOf(definition));
-                view.looks.set(id, spare[1]);
-                return;
-            }
+    async applyMaterials(view, {parts, looks, materials, worn, key}) {
+        const late = () => this.disposed || view.applied !== key;
+        await Promise.all(worn.map(async (id) => {
+            const definition = materials[looks[id].material], present = view.looks.get(id);
+            if (present?.source === definition.source) return;
+            if (present?.plain && colorOf(definition)) return present.wear(definition);
             try {
                 const texture = await this.loadTexture(definition);
-                if (!view.looks.has(id)) view.looks.set(id, new ProjectedMaterial(definition, texture, view.frame));
+                if (late()) return;
+                view.looks.get(id)?.dispose();
+                view.looks.set(id, new ProjectedMaterial(definition, texture, view));
             } catch (error) {
                 if (!this.disposed) this.onError("material", error, definition);
             }
         }));
-        if (this.disposed || view.applied !== key) return;
+        if (late()) return;
         for (const [id, material] of view.looks) {
-            if (needed.includes(id)) continue;
+            if (worn.includes(id)) continue;
             material.dispose();
             view.looks.delete(id);
         }
@@ -431,10 +433,11 @@ export class Stage {
         for (const part of view.parts) {
             const material = view.looks.get(parts[part.id]);
             if (!material) continue;
+            if (!material.plain) shapeOf(part);
             if (part.slot === null) part.mesh.material = material;
             else part.mesh.material[part.slot] = material;
         }
-        this.applyLooks(view, this.state.objects.find((object) => object.id === objectId));
+        this.applyLooks(view);
         this.dirty = true;
     }
 
@@ -615,7 +618,7 @@ export class Stage {
         this.sync();
     }
 
-    /** Shows a material on some parts without choosing it yet. */
+    /** Shows a material, with the settings it would have there, on some parts without choosing it yet. */
     preview(target) {
         const key = (item) => item && `${item.objectId}:${item.partIds}:${item.material.id}`;
         if (key(target) === key(this.previewed)) return;
@@ -631,7 +634,7 @@ export class Stage {
      */
     updateAnchors() {
         const object = this.store.selection, view = object && this.views.get(object.id), {renderer, state} = this;
-        const parts = view ? view.parts.filter((part) => state.materials[object.parts[part.id]]).slice(0, 255) : [];
+        const parts = view ? view.parts.filter((part) => this.store.materialOf(object, part.id)).slice(0, 255) : [];
         if (!parts.length || !object.visible || !state.room) return false;
         const width = LABELS, height = Math.max(1, Math.round(width / this.camera.aspect)), saved = [];
         const flats = parts.map((_part, index) => new THREE.MeshBasicMaterial({
@@ -768,17 +771,26 @@ export class Stage {
         return canvas;
     }
 
-    /** Side in meters of the largest of these parts: the second measure, so that a long narrow piece does not mislead. */
-    surfaceSpan(object, parts) {
-        const view = this.views.get(object.id), box = new THREE.Box3(), scale = new THREE.Vector3(...object.scale);
-        view.root.updateMatrixWorld(true);
-        const toObject = view.root.matrixWorld.clone().invert();
-        return Math.max(.05, ...parts.map(({mesh}) => {
-            if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
-            const size = box.copy(mesh.geometry.boundingBox).applyMatrix4(mesh.matrixWorld.clone().premultiply(toObject))
-                .getSize(new THREE.Vector3()).multiply(scale);
-            return size.toArray().sort((a, b) => b - a)[1];
-        }));
+    /** Middle of some parts of an object, in its meters at scale 1. */
+    centerOf(objectId, partIds) {
+        const box = new THREE.Box3();
+        for (const part of this.partsOf(objectId)) {
+            if (!partIds.includes(part.id)) continue;
+            const {min, max} = shapeOf(part);
+            box.union(new THREE.Box3(new THREE.Vector3(...min), new THREE.Vector3(...max)));
+        }
+        return box.getCenter(new THREE.Vector3()).toArray().map((value) => Number(value.toFixed(5)));
+    }
+
+    /**
+     * Real surface of some parts, in square meters and by the way it faces, see shape.js, and the side of the largest one:
+     * its second measure, so that a long narrow piece does not mislead.
+     */
+    surfaceOf(object, parts) {
+        const {scale} = object, flat = [0, 1, 2].map((axis) => scale[(axis + 1) % 3] * scale[(axis + 2) % 3]);
+        const factors = [...flat, ...flat.map((value, axis) => scale[axis] * Math.sqrt(value))];
+        const shapes = parts.map(shapeOf), sides = shapes.map(({min, max}) => max.map((value, axis) => (value - min[axis]) * scale[axis]).sort((a, b) => b - a)[1]);
+        return {areas: factors.map((factor, face) => shapes.reduce((total, {areas}) => total + areas[face] * factor, 0)), span: Math.max(.05, ...sides)};
     }
 }
 

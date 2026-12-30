@@ -60,9 +60,9 @@ Split fits the image to an overlapping grid of 1024 × 1024 tiles. Send `tiles` 
 
 ### RP Room Composer
 
-Builds a 3D room from a photo with MoGe. Click **Open room editor** to place 3D models with real measures, then drag materials onto their parts: 95 are included, and you can add your own images and solid colors.
+Builds a 3D room from a photo with MoGe. Click **Open room editor** to place 3D models with real measures, then drag materials onto their parts: 95 are included, and you can add your own images and solid colors. Textures follow the shape of each part without UVs, and every use of a material has its own scale, rotation, offset and blending.
 
-Returns the photo with the textured objects and their mask, at 4 MP or at the size of the photo, plus one 1024 × 1024 output for each material with the scale and rotation chosen on the object. Requires the native MoGe nodes and a model in `ComfyUI/models/geometry_estimation`. [Room editor guide](./docs/room-composer.md)
+Returns the photo with the textured objects and their mask, at 4 MP or at the size of the photo, plus one 1024 × 1024 reference for each material. Requires the native MoGe nodes and a model in `ComfyUI/models/geometry_estimation`. [Room editor guide](./docs/room-composer.md)
 
 ## Workflow utilities
 
