@@ -55,12 +55,13 @@ export class Store {
 
     /**
      * Connects a material to the parts of `to`. `from` are the parts it leaves, when a connection is moved or taken away:
-     * they go back to the material of the model. A material taken from an object keeps its scale, rotation and color.
+     * they go back to the material of the model. A material taken from an object keeps its scale and rotation.
+     * The material just connected is the active one.
      */
-    connect(material, {to = null, from = null, source = from?.objectId}) {
+    connect(material, {to = null, from = null, source = from?.objectId, group = null}) {
         const known = to && !this.state.materials[material.id] ? {materials: {...this.state.materials, [material.id]: material}} : {};
         const look = this.state.objects.find((object) => object.id === source)?.looks[material.id];
-        this.edit({...known, objects: this.state.objects.map((object) => {
+        this.edit({...known, ...(to && {active: material.id}), objects: this.state.objects.map((object) => {
             if (object.id !== to?.objectId && object.id !== from?.objectId) return object;
             const parts = {...object.parts};
             if (object.id === from?.objectId) for (const part of from.partIds) delete parts[part];
@@ -69,7 +70,14 @@ export class Store {
             const looks = Object.fromEntries(Object.entries(object.looks).filter(([name]) => used.has(name)));
             if (used.has(material.id)) looks[material.id] ??= look ?? {tile: material.tile, rotation: 0};
             return {...object, parts, looks};
-        })});
+        })}, group);
+    }
+
+    /** A name belongs to the material and not to the steps of the scene, so undoing them does not bring back the old one. */
+    rename(id, label) {
+        const change = (materials) => materials[id] ? {...materials, [id]: {...materials[id], label}} : materials;
+        for (const step of [...this.past, ...this.future]) step.materials = change(step.materials);
+        this.set({materials: change(this.state.materials)});
     }
 
     updateLook(id, materialId, change, group) {

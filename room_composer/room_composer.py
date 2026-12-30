@@ -14,11 +14,11 @@ from nodes import LoadImage
 from server import PromptServer
 
 from . import composition, room_mesh
-from .scene import MAX_MATERIALS, file_in, material_file, saved_scene
+from .scene import MAX_MATERIALS, file_in, material_color, material_file, saved_scene
 
 
 FOLDER = Path(__file__).parent
-FIXED_OUTPUTS = 4
+FIXED_OUTPUTS = 2
 
 
 def to_tensor(pixels):
@@ -49,25 +49,24 @@ def compose_room(image, scene_data):
     photo = LoadImage().load_image(image)[0][0, ..., :3].cpu().numpy()
     height, width = photo.shape[:2]
 
-    def drawing(name):
-        with Image.open(file_in(inputs, name)) as layer:
-            return composition.place_layer(layer, scene["position"], scene["size"], (width, height))
-
-    objects = drawing(scene["objects"]) if scene.get("objects") else np.zeros((height, width, 4), dtype=np.float32)
-    colored = drawing(scene["colored"]) if scene.get("colored") else objects
+    objects = np.zeros((height, width, 4), dtype=np.float32)
+    if scene.get("objects"):
+        with Image.open(file_in(inputs, scene["objects"])) as layer:
+            objects = composition.place_layer(layer, scene["position"], scene["size"], (width, height))
     samples = []
     for material in scene["materials"]:
-        with Image.open(material_file(material["source"], inputs)) as source:
-            sample = composition.material_sample(
-                source, material["tile"], material["rotation"], material["span"], material["extent"])
+        if color := material_color(material["source"]):
+            sample = Image.new("RGB", (composition.SAMPLE_SIZE, composition.SAMPLE_SIZE), color)
+        else:
+            with Image.open(material_file(material["source"], inputs)) as source:
+                sample = composition.material_sample(
+                    source, material["tile"], material["rotation"], material["span"], material["extent"])
         samples.append(to_tensor(np.asarray(sample, dtype=np.float32) / 255))
     # The editor removes the unused outputs. A workflow that still uses one stops there with an explanation.
     unused = [ExecutionBlocker(f"RP Room Composer: material output {index + 1} is not in the saved scene.")
               for index in range(len(samples), MAX_MATERIALS)]
     return (
         to_tensor(composition.over(photo, objects)),
-        to_tensor(composition.over(photo, colored)),
-        to_tensor(composition.grayscale(objects)),
         to_tensor(objects[..., 3]),
         *samples, *unused,
     )
@@ -88,10 +87,8 @@ class RPRoomComposer(io.ComfyNode):
             ],
             outputs=[
                 io.Image.Output(display_name="rough_image", tooltip="The photo with the textured objects, as in the editor. Same size as the photo."),
-                io.Image.Output(display_name="solid_color_image", tooltip="The same image, with the solid color over the materials that have one."),
-                io.Image.Output(display_name="grayscale_objects", tooltip="Only the visible part of the textured objects, in shades of gray on white."),
                 io.Mask.Output(display_name="object_mask", tooltip="Silhouette of the objects."),
-                *(io.Image.Output(display_name=f"material_{index + 1}", tooltip="1024 x 1024, with the scale and rotation chosen on the object.")
+                *(io.Image.Output(display_name=f"material_{index + 1}", tooltip="1024 x 1024 sample of a material or color, with the scale and rotation chosen on the object.")
                   for index in range(MAX_MATERIALS)),
             ],
         )

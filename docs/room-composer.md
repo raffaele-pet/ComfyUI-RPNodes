@@ -13,7 +13,7 @@ A ComfyUI version with the native MoGe nodes, and a MoGe model in `ComfyUI/model
 3. Import a 3D model with **Import**, or drop its files on the photo. For OBJ and GLTF, choose the MTL, BIN and texture files together with the model.
 4. Drag the object on the floor. Rotate and resize it with the tools on the left, or type its real size.
 5. Drag a material onto a part of the object. The part shows it before you release. Hold `Shift` to dress the whole object.
-6. Set scale and rotation of the texture, and a solid color if you need one.
+6. Set scale and rotation of the texture, or change the color if the material is a solid color.
 7. Click **Save**. The node shows the scene and one output for each material.
 
 Every material of the selected object is a node next to it, with a cable to the parts that wear it:
@@ -22,7 +22,7 @@ Every material of the selected object is a node next to it, with a cable to the 
 - Drag the node onto another part to connect that one too, with the same scale and rotation.
 - Drag the end of a cable to another part to move it there. Release it away from the object to disconnect it: the part takes back its original material.
 
-You can also click a material and then the part, or use the list of the parts for the ones you cannot see. A material on more than four parts has a single cable.
+You can also click a material and then the part, or open the **Parts** list for the ones you cannot see. A material on more than four parts has a single cable.
 
 **Measure the room** sets the real scale: draw a line on something you know the length of, such as a door, and type its length. Without a measure the room keeps the scale estimated by MoGe.
 
@@ -43,20 +43,23 @@ Drag an empty point to look around the room. The saved images always use the poi
 | Output | Content |
 | --- | --- |
 | `rough_image` | The photo with the textured objects, as in the editor |
-| `solid_color_image` | The same image, with the solid color over the materials that have one |
-| `grayscale_objects` | Only the visible part of the textured objects, in shades of gray on white. As a conditioning image, the white leaves the rest of the photo open to editing |
 | `object_mask` | Silhouette of the objects |
-| One for each material | 1024 × 1024 sample, with the scale and rotation chosen on the object |
+| One for each material | 1024 × 1024 sample, with the scale and rotation chosen on the object. A solid color fills it |
 
-The first four have the size of the photo. To work at another size, resize them with a node of your choice after this one.
+The first two have the size of the photo. To work at another size, resize them with a node of your choice after this one.
+
+Workflows saved with the earlier `solid_color_image` and `grayscale_objects` outputs open without them. The other links stay as they were.
 
 A material output is named after its material. The same material with two different scales or rotations has two outputs. A material keeps its output, with its links, while others come and go; a material that replaces another takes its output. Parts that keep their original material have no output. A scene can have up to 20 material outputs.
 
-**Solid color** covers a texture with the color you choose. Opacity is 100% by default; lower it to let the texture show through. The room lights the color like any other material. Compare the two images in the editor with **Materials** and **Solid color** at the top.
-
 ## Materials
 
-The node includes 95 materials: fabric, velvet, leather, wood, stone, metal, plastic, glass and ceramic. **Add your own image** adds a JPG, PNG or WebP file to your materials, available in every workflow of the same ComfyUI user. You can also drop the file from a folder straight onto a part. Images that do not repeat are blended at the borders.
+The node includes 95 materials: fabric, velvet, leather, wood, stone, metal, plastic, glass and ceramic. The first two tiles add your own, available in every workflow of the same ComfyUI user:
+
+- **Add your own image** takes a JPG, PNG or WebP file. You can also drop the file from a folder straight onto a part. Images that do not repeat are blended at the borders.
+- **Add a solid color** takes any color. The room lights it like the other materials, and you can change it on the object.
+
+The pencil on one of your materials renames it or removes it. The new name also reaches the scenes that use it the next time you open them in the editor, and the outputs of the node when you save.
 
 ## Files
 

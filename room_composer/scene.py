@@ -58,6 +58,11 @@ def file_in(root, name):
     return path
 
 
+def material_color(source):
+    """The color of a material without a picture, or None."""
+    return source.removeprefix("color:") if re.fullmatch(r"color:#[0-9a-f]{6}", source) else None
+
+
 def material_file(source, input_directory):
     """Presets ship with the node; custom materials are in ComfyUI/input."""
     if source.startswith("preset:"):

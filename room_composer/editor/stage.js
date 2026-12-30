@@ -3,9 +3,9 @@ import {calibratedPose, orbitOffset, orbitTarget} from "./camera.js";
 import {metersPerUnit} from "./measure.js";
 import {loadModel} from "./models.js";
 import {prepareParts} from "./parts.js";
-import {loadTile, ProjectedMaterial} from "./projected_material.js";
+import {loadTile, plainTile, ProjectedMaterial} from "./projected_material.js";
 import {RoomLight} from "./room_light.js";
-import {drawingSize} from "./scene.js";
+import {colorOf, drawingSize} from "./scene.js";
 import {innermostPixels} from "./cables.js";
 
 const HIGHLIGHT = new THREE.MeshBasicMaterial({
@@ -324,8 +324,7 @@ export class Stage {
         const texture = view.light?.environment.texture ?? null;
         for (const material of [...[...view.originals.values()].flat(), ...view.looks.values()]) {
             if (!material.isMeshStandardMaterial) continue;
-            const metalness = material.shownMetalness ?? material.metalness;
-            material.envMapIntensity = view.light ? THREE.MathUtils.lerp(view.light.intensity, view.light.reflection, metalness) : 1;
+            material.envMapIntensity = view.light ? THREE.MathUtils.lerp(view.light.intensity, view.light.reflection, material.metalness) : 1;
             if (material.envMap === texture) continue;
             material.envMap = texture;
             material.needsUpdate = true;
@@ -387,7 +386,7 @@ export class Stage {
         // From the scene to the object in real meters, where the materials are laid.
         view.frame.compose(root.position, root.quaternion, new THREE.Vector3(1, 1, 1)).invert()
             .premultiply(new THREE.Matrix4().makeScale(scale, scale, scale));
-        this.applyLooks(view, object, this.state.colored);
+        this.applyLooks(view, object);
         const parts = {...object.parts};
         if (this.previewed?.objectId === object.id) for (const id of this.previewed.partIds) parts[id] = this.previewed.material.id;
         const key = JSON.stringify(parts);
@@ -396,8 +395,8 @@ export class Stage {
         view.ready = this.applyMaterials(view, object.id, parts, key);
     }
 
-    applyLooks(view, object, colored) {
-        for (const [id, material] of view.looks) if (object?.looks[id]) material.setLook(object.looks[id], colored);
+    applyLooks(view, object) {
+        for (const [id, material] of view.looks) if (object?.looks[id]) material.setLook(object.looks[id]);
         this.applyLight(view);
     }
 
@@ -407,6 +406,14 @@ export class Stage {
             if (view.looks.has(id)) return;
             const definition = this.previewed?.material.id === id ? this.previewed.material : this.state.materials[id];
             if (!definition) return;
+            // A color being chosen changes at every step of the pointer: the same material takes the new one.
+            const spare = colorOf(definition) && [...view.looks].find(([other, look]) => look.plain && !needed.includes(other));
+            if (spare) {
+                view.looks.delete(spare[0]);
+                spare[1].color.set(colorOf(definition));
+                view.looks.set(id, spare[1]);
+                return;
+            }
             try {
                 const texture = await this.loadTexture(definition);
                 if (!view.looks.has(id)) view.looks.set(id, new ProjectedMaterial(definition, texture, view.frame));
@@ -427,15 +434,15 @@ export class Stage {
             if (part.slot === null) part.mesh.material = material;
             else part.mesh.material[part.slot] = material;
         }
-        this.applyLooks(view, this.state.objects.find((object) => object.id === objectId), this.state.colored);
+        this.applyLooks(view, this.state.objects.find((object) => object.id === objectId));
         this.dirty = true;
     }
 
     loadTexture(definition) {
-        const url = this.materialUrl(definition);
+        const plain = colorOf(definition) !== null, url = plain ? "plain" : this.materialUrl(definition);
         let pending = this.textures.get(url);
         if (!pending) {
-            pending = loadTile(url, definition.extent);
+            pending = plain ? Promise.resolve(plainTile()) : loadTile(url, definition.extent);
             pending.catch(() => this.textures.delete(url));
             this.textures.set(url, pending);
         }
@@ -715,25 +722,21 @@ export class Stage {
 
     /**
      * The objects alone on a transparent background, from the pose of the photo and with what the room covers
-     * cut away. Returns the cropped canvases with and without the solid colors.
+     * cut away. Returns the cropped canvas and its position.
      */
     async capture() {
         await this.settled();
-        const {objects, photo} = this.state, size = drawingSize(photo);
-        const colored = objects.some((object) => object.visible && Object.values(object.looks).some((look) => look.color?.on && look.color.opacity > 0));
-        const plain = this.drawLayer(size, false), box = opaqueBounds(plain);
+        const size = drawingSize(this.state.photo);
+        const layer = this.drawLayer(size), box = opaqueBounds(layer);
         if (!box) return {size};
-        const crop = (source) => {
-            const canvas = document.createElement("canvas");
-            canvas.width = box.width;
-            canvas.height = box.height;
-            canvas.getContext("2d").drawImage(source, -box.x, -box.y);
-            return canvas;
-        };
-        return {size, position: [box.x, box.y], objects: crop(plain), colored: colored ? crop(this.drawLayer(size, true)) : null};
+        const objects = document.createElement("canvas");
+        objects.width = box.width;
+        objects.height = box.height;
+        objects.getContext("2d").drawImage(layer, -box.x, -box.y);
+        return {size, position: [box.x, box.y], objects};
     }
 
-    drawLayer({width, height}, colored) {
+    drawLayer({width, height}) {
         const canvas = document.createElement("canvas"), {renderer, state} = this;
         canvas.width = width;
         canvas.height = height;
@@ -742,10 +745,8 @@ export class Stage {
         this.applyPose(shot, calibratedPose(state.room));
         const extras = [this.gizmo.getHelper(), this.grid, ...this.highlights].filter(Boolean).map((item) => [item, item.visible]);
         const ratio = renderer.getPixelRatio();
-        const look = (value) => this.views.forEach((view, id) => this.applyLooks(view, state.objects.find((object) => object.id === id), value));
         extras.forEach(([item]) => { item.visible = false; });
         this.syncVisibility(true);
-        look(colored);
         renderer.setPixelRatio(1);
         try {
             for (let y = 0; y < height; y += TILE) {
@@ -759,7 +760,6 @@ export class Stage {
             }
         } finally {
             extras.forEach(([item, visible]) => { item.visible = visible; });
-            look(state.colored);
             this.syncVisibility();
             renderer.setPixelRatio(ratio);
             this.resize();

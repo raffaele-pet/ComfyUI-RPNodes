@@ -3,8 +3,10 @@
 export const VERSION = 1;
 export const MAX_MATERIALS = 20;
 const FOUR_MEGAPIXELS = 2048 * 2048;
-/** Blue of a typical "replace the blue area" instruction. */
-export const DEFAULT_COLOR = "#0033a0";
+
+/** A color is a material without a picture. Its id comes from the color, as the one of a picture from its content. */
+export const colorMaterial = (color) => ({id: `custom-${color.slice(1)}`, label: color.toUpperCase(), category: "Custom", source: `color:${color}`, tile: 1, extent: 1});
+export const colorOf = ({source}) => source.startsWith("color:") ? source.slice(6) : null;
 
 export const emptyScene = () => ({version: VERSION, objects: [], materials: {}, rooms: {}});
 
@@ -95,7 +97,7 @@ export function arrangeOutputs(previous, next) {
 /** Names the outputs after the materials. Two textures from the same material are told apart by scale and rotation. */
 export function nameOutputs(materials, definitions) {
     return materials.map((item) => {
-        if (materials.filter((other) => other.label === item.label).length < 2) return {...item, output: item.label};
+        if (materials.filter((other) => other.source === item.source).length < 2) return {...item, output: item.label};
         const width = definitions.find((definition) => definition.source === item.source)?.tile ?? item.tile;
         return {...item, output: `${item.label} ${Math.round(item.tile / width * 100)}% ${Math.round(item.rotation)}°`};
     });

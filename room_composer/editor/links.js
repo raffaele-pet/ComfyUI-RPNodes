@@ -91,8 +91,7 @@ export class Links {
         let item = this.nodes.get(id);
         const material = this.store.state.materials[id];
         if (!item) {
-            const name = element("b"), count = element("small"), picture = element("span", "rp-room-node-picture"), dot = element("i", "rp-room-node-color");
-            picture.append(dot);
+            const name = element("b"), count = element("small"), picture = element("span", "rp-room-node-picture");
             const node = element("div", "rp-room-node", picture, element("span", "rp-room-node-text", name, count), element("span", "rp-room-node-port"));
             node.tabIndex = 0;
             node.setAttribute("role", "button");
@@ -110,19 +109,17 @@ export class Links {
                 event.preventDefault();
                 event.stopPropagation();
             });
-            item = {node, name, count, dot, remove: () => node.remove()};
+            item = {node, name, count, remove: () => node.remove()};
             this.nodes.set(id, item);
             this.layer.append(node);
         }
-        const {node, name, count, dot} = item, color = object.looks[id]?.color;
+        const {node, name, count} = item;
         node.style.transform = `translate(${spot.x.toFixed(1)}px, ${spot.y.toFixed(1)}px)`;
         node.classList.toggle("rp-room-node-left", side < 0);
         node.setAttribute("aria-pressed", String(active));
         name.textContent = material.label;
         count.textContent = parts.length === 1 ? this.partName(parts[0], object.id) : this.t("partsCount", {count: parts.length});
         node.title = `${material.label}\n${this.t("nodeHint")}`;
-        dot.hidden = !color?.on;
-        if (color?.on) dot.style.background = color.value;
     }
 
     portOf(node) {
@@ -199,6 +196,8 @@ export class Links {
                 modal.classList.add("rp-room-connecting");
                 this.stage.invalidate();
             }
+            // The list of the parts is usually closed: a material over its title opens it.
+            document.elementFromPoint(pointer.x, pointer.y)?.closest(".rp-room-parts details")?.setAttribute("open", "");
             target = this.target(pointer.x, pointer.y, pointer.whole);
             const place = target && {objectId: target.objectId, partIds: target.partIds};
             stage.preview(place && {...place, material});
@@ -218,7 +217,7 @@ export class Links {
             if (!connect || !(to || from)) return;
             if (from && to?.objectId === from.objectId && from.partIds.length === to.partIds.length && from.partIds.every((id) => to.partIds.includes(id))) return;
             store.connect(material, {to, from, source});
-            if (to) this.onConnect(to, material);
+            if (to) this.onConnect(to);
         };
         const move = (next) => {
             pointer = {x: next.clientX, y: next.clientY, whole: next.shiftKey};
@@ -249,6 +248,7 @@ export class Links {
                 window.addEventListener(type, swallow, {capture: true, once: true});
                 setTimeout(() => window.removeEventListener(type, swallow, true), 500);
             }
+            if (next.button === 0 && next.target.closest?.(".rp-room-fold")) return;
             if (next.button !== 0) return finish(false);
             moved = true;
             move(next);

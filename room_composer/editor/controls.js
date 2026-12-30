@@ -97,12 +97,3 @@ export function slider({label, unit, min, max, step = 1, toSlider = (value) => v
         range.style.setProperty("--fill", `${(range.value - range.min) / (range.max - range.min) * 100}%`);
     }};
 }
-
-export function toggle({label, change}) {
-    const node = element("button", "rp-room-switch");
-    node.type = "button";
-    node.setAttribute("role", "switch");
-    node.setAttribute("aria-label", label);
-    node.addEventListener("click", () => change(node.getAttribute("aria-checked") !== "true"));
-    return {node, show: (value) => node.setAttribute("aria-checked", String(value))};
-}

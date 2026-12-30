@@ -1,10 +1,11 @@
 import { app } from "/scripts/app.js";
 import { api } from "/scripts/api.js";
 import { imageLocation } from "../image_sizing_and_resizing/region_geometry.js";
+import { migrateRoomComposerOutputs } from "./migration.js";
 
 const NODE = "RPRoomComposer";
-/** Outputs that do not depend on the materials: rough image, solid color image, grayscale objects and mask. */
-const FIXED_OUTPUTS = 4;
+/** Outputs that do not depend on the materials: rough image and mask. */
+const FIXED_OUTPUTS = 2;
 /** Served by room_composer.py. It is outside the folder of the extensions, so only a workflow with this node loads it. */
 const EDITOR = "/rp/room-composer/editor/";
 /** Longest side of the photo in the node and in the editor. */
@@ -199,6 +200,9 @@ async function openRoomEditor(node) {
 
 app.registerExtension({
     name: "RPNodes.RoomComposer",
+    beforeConfigureGraph(workflow) {
+        migrateRoomComposerOutputs(workflow);
+    },
     nodeCreated(node) {
         if (node.comfyClass !== NODE) return;
         const data = widget(node, "scene_data"), image = widget(node, "image");
@@ -224,7 +228,12 @@ app.registerExtension({
             requestAnimationFrame(() => refreshPreview(node));
             return answer;
         };
-        const configured = node.onConfigure;
+        // A pasted node does not go through `beforeConfigureGraph`.
+        const {configure, onConfigure: configured} = node;
+        node.configure = function (info, ...args) {
+            migrateRoomComposerOutputs({nodes: [info]});
+            return configure.call(this, info, ...args);
+        };
         node.onConfigure = function (info, ...args) {
             const answer = configured?.call(this, info, ...args);
             // The first version of the node had an output size between the photo and the scene.

@@ -1,8 +1,8 @@
-import {button, element, field, icon, slider, toggle} from "./controls.js";
+import {button, element, field, icon, slider} from "./controls.js";
 import {Files, newId} from "./files.js";
 import {Links} from "./links.js";
 import {distance, formatLength, metersPerUnit, parseLength} from "./measure.js";
-import {collectMaterials, DEFAULT_COLOR, MAX_MATERIALS, nameOutputs, placeObjects, readScene, saveScene} from "./scene.js";
+import {collectMaterials, colorMaterial, colorOf, MAX_MATERIALS, nameOutputs, placeObjects, readScene, saveScene} from "./scene.js";
 import {Store} from "./store.js";
 import {CATEGORIES, translator} from "./strings.js";
 
@@ -64,7 +64,11 @@ export async function openEditor({api, image, key, data, language, sketch, photo
     const scene = readScene(data), saved = scene.rooms[key];
 
     const materialUrl = ({source}) => source.startsWith("preset:") ? new URL(`${source.slice(7)}.jpg`, MATERIALS).href : files.url(source);
-    const thumbnail = ({source}) => `url("${source.startsWith("preset:") ? new URL(`thumbs/${source.slice(7)}.webp`, MATERIALS).href : files.url(source)}")`;
+    const thumbnail = (material) => {
+        const {source} = material, color = colorOf(material);
+        if (color) return `linear-gradient(${color}, ${color})`;
+        return `url("${source.startsWith("preset:") ? new URL(`thumbs/${source.slice(7)}.webp`, MATERIALS).href : files.url(source)}")`;
+    };
 
     const modal = element("dialog", "rp-room");
     modal.setAttribute("aria-label", t("title"));
@@ -76,11 +80,6 @@ export async function openEditor({api, image, key, data, language, sketch, photo
     const undo = button({label: t("undo"), glyph: "undo-2", text: t("undo"), action: () => store.undo()});
     const redo = button({label: t("redo"), glyph: "redo-2", text: t("redo"), action: () => store.redo()});
     const photoView = button({label: t("photoView"), glyph: "camera", text: t("photoView"), action: () => stage.resetView()});
-    const showMaterials = button({text: t("showMaterials"), action: () => store.set({colored: false})});
-    const showColors = button({text: t("showColors"), action: () => store.set({colored: true})});
-    const segments = element("div", "rp-room-segments", showMaterials, showColors);
-    segments.setAttribute("role", "group");
-    segments.setAttribute("aria-label", t("preview"));
     const save = button({glyph: "check", text: t("save"), className: "rp-room-primary", action: saveAndClose});
     const cancel = button({glyph: "x", text: t("cancel"), action: () => modal.close()});
     const expand = button({label: t("maximize"), glyph: "maximize-2", className: "rp-room-square rp-room-plain", action: () => {
@@ -89,7 +88,7 @@ export async function openEditor({api, image, key, data, language, sketch, photo
         expand.title = large ? t("restore") : t("maximize");
         expand.setAttribute("aria-label", expand.title);
     }});
-    const actions = element("div", "rp-room-group", undo, redo, photoView, segments);
+    const actions = element("div", "rp-room-group", undo, redo, photoView);
     const header = element("header", "rp-room-header",
         element("div", "rp-room-group", element("h3", "", t("title")), actions),
         element("div", "rp-room-group", save, cancel, expand));
@@ -150,7 +149,6 @@ export async function openEditor({api, image, key, data, language, sketch, photo
     const photo = {image: photoElement(sketch), width: 3, height: 2};
     frame.append(photo.image, overlay);
     actions.inert = toolbar.inert = save.disabled = true;
-    segments.hidden = true;
     const observer = new ResizeObserver(fitFrame);
     observer.observe(viewport);
     if (sketch) photo.image.decode().then(() => {
@@ -180,7 +178,7 @@ export async function openEditor({api, image, key, data, language, sketch, photo
         objects: placeObjects(scene.objects, saved?.layout, 0), materials: scene.materials, measures: saved?.measures ?? [],
         // The only object of a scene shows its materials without looking for it.
         selected: scene.objects.length === 1 ? scene.objects[0].id : null, active: null, tool: "translate", linked: true, measuring: false, grid: false, snap: false,
-        colored: false, navigated: false, job: null, category: "", query: "",
+        navigated: false, job: null, category: "", query: "",
     });
 
     // Messages
@@ -319,18 +317,21 @@ export async function openEditor({api, image, key, data, language, sketch, photo
 
     // Materials
 
-    const allMaterials = () => {
-        const custom = new Map([...library, ...Object.values(store.state.materials).filter((item) => item.category === "Custom")].map((item) => [item.id, item]));
-        return [...custom.values(), ...catalog];
+    const isPersonal = (material) => material.category === "Custom";
+    const isWorn = (id) => store.state.objects.some((object) => Object.values(object.parts).includes(id));
+    /** The library, and what the scene wears without being in it: it comes from another user, or was removed. */
+    const personalMaterials = () => {
+        const worn = Object.values(store.state.materials).filter((item) => isPersonal(item) && isWorn(item.id));
+        return [...new Map([...library, ...worn].map((item) => [item.id, item])).values()];
     };
 
     /** What a scene keeps of a material: the names in the two languages only serve the search. */
     const definitionOf = ({names, ...definition}) => definition;
 
-    /** The object and the material of the last connection stay selected, with their settings in the panel. */
-    function connected({objectId}, material) {
+    /** The object of the last connection stays selected, with the settings of its material in the panel. */
+    function connected({objectId}) {
         const {tool} = store.state;
-        store.set({selected: objectId, active: material.id, tool: tool === "scale" ? "translate" : tool});
+        store.set({selected: objectId, tool: tool === "scale" ? "translate" : tool});
     }
 
     /** The whole selected object, for who works with the keyboard. */
@@ -339,30 +340,112 @@ export async function openEditor({api, image, key, data, language, sketch, photo
         if (!object) return;
         const to = {objectId: object.id, partIds: stage.partsOf(object.id).map((part) => part.id)};
         store.connect(definitionOf(material), {to});
-        connected(to, material);
+        connected(to);
     }
 
-    /** A picture becomes a material of the user. Dropped on a part, it also connects to it. */
-    async function addMaterial(file, to = null) {
-        show(t("uploading"), {keep: true});
-        try {
-            const material = await files.addMaterial(file);
-            library = [material, ...library.filter((item) => item.id !== material.id)];
-            if (to) {
-                hideMessage();
-                store.connect(material, {to});
-                connected(to, material);
-            } else show(t("materialAdded"));
-            store.set({category: "", query: ""});
-            sections.materials.refresh();
+    /** The panels with the names of the materials. */
+    const refreshNames = () => ["parts", "materials", "texture"].forEach((name) => sections[name].refresh());
+    const withFirst = (list, material) => [material, ...list.filter((item) => item.id !== material.id)];
+
+    /** A change is shown at once and applied to the library as it is on the server, which another window may have changed. */
+    let saving = Promise.resolve();
+    function changeLibrary(change) {
+        library = change(library);
+        const shown = JSON.stringify(library);
+        saving = saving.catch(() => {}).then(async () => {
+            library = change(await files.readLibrary());
             await files.writeLibrary(library);
-        } catch (error) { fail()(error); }
+            if (modal.open && JSON.stringify(library) !== shown) sections.materials.refresh();
+        });
+        return saving.catch(fail());
     }
 
-    async function forget(material) {
-        library = library.filter((item) => item.id !== material.id);
+    /** Adds a material to the library. Dropped on a part, it also connects to it. The same picture or color keeps its name. */
+    function collect(added, to = null) {
+        const material = library.find((item) => item.id === added.id) ?? store.state.materials[added.id] ?? added;
+        const saved = changeLibrary((list) => withFirst(list, material));
+        if (to) {
+            hideMessage();
+            store.connect(material, {to});
+            connected(to);
+        } else show(t("materialAdded"));
+        store.set({category: "", query: ""});
         sections.materials.refresh();
-        await files.writeLibrary(library).catch(fail());
+        return saved;
+    }
+
+    async function addMaterial(file, to) {
+        show(t("uploading"), {keep: true});
+        await files.addMaterial(file).then((material) => collect(material, to)).catch(fail());
+    }
+
+    function forget({id}) {
+        changeLibrary((list) => list.filter((item) => item.id !== id));
+        sections.materials.refresh();
+    }
+
+    function rename({id, label: before}, text) {
+        const label = text.replace(/\s+/g, " ").trim();
+        if (!label || label === before) return;
+        store.rename(id, label);
+        changeLibrary((list) => list.map((item) => item.id === id ? {...item, label} : item));
+        refreshNames();
+    }
+
+    /** Name and removal of a personal material, next to what opened it. A click outside or Enter keeps the name, Escape does not. */
+    function editMaterial(material, anchor) {
+        const name = element("input", "rp-room-field"), worn = isWorn(material.id);
+        Object.assign(name, {type: "text", maxLength: 48, value: material.label, autocomplete: "off"});
+        name.setAttribute("aria-label", t("materialName"));
+        const remove = library.some((item) => item.id === material.id) && button({glyph: "trash-2", text: t("forget"), action: () => {
+            name.value = material.label;
+            card.hidePopover();
+            forget(material);
+        }});
+        if (remove) Object.assign(remove, {disabled: worn, title: worn ? t("worn") : ""});
+        const card = element("div", "rp-room-card", name, remove);
+        card.popover = "auto";
+        name.addEventListener("keydown", (event) => {
+            if (event.key === "Enter") card.hidePopover();
+            else if (event.key === "Escape") name.value = material.label;
+        });
+        // Before the click that closed it does its own work, which may be saving the scene.
+        card.addEventListener("beforetoggle", (event) => { if (event.newState === "closed") rename(material, name.value); });
+        card.addEventListener("toggle", (event) => { if (event.newState === "closed") card.remove(); });
+        modal.append(card);
+        card.showPopover();
+        const place = anchor.getBoundingClientRect(), {width, height} = card.getBoundingClientRect();
+        card.style.left = `${Math.max(8, Math.min(innerWidth - width - 8, place.right - width))}px`;
+        card.style.top = `${place.bottom + 6 + height > innerHeight - 8 ? place.top - height - 6 : place.bottom + 6}px`;
+        name.focus();
+        name.select();
+    }
+
+    const editButton = (material) => {
+        const node = button({label: t("editMaterial"), glyph: "pencil", className: "rp-room-small", action: () => editMaterial(material, node)});
+        node.addEventListener("pointerdown", (event) => event.stopPropagation());
+        return node;
+    };
+
+    /** While a color is being chosen: the parts that take it, the color they had and what the grid of the materials shows. */
+    let tuning = null;
+    function tuneColor(color) {
+        const object = store.selection, id = activeMaterial();
+        tuning ??= {before: store.state.materials[id], shown: wornPersonal(), to: {objectId: object.id, partIds: Object.keys(object.parts).filter((part) => object.parts[part] === id)}};
+        const next = colorMaterial(color), material = library.find((item) => item.id === next.id) ?? next;
+        tuning.material = material;
+        store.connect(material, {to: tuning.to, group: "color"});
+    }
+
+    /** The color chosen is kept in the library, in place of the previous one when that has no name and nothing wears it. */
+    function endTuning() {
+        if (!tuning) return;
+        const {before, material} = tuning;
+        tuning = null;
+        store.endGroup();
+        const replaced = before.label === colorMaterial(colorOf(before)).label && !isWorn(before.id) ? before.id : null;
+        changeLibrary((list) => withFirst(list.filter((item) => item.id !== replaced), material));
+        sections.materials.refresh();
     }
 
     // Measures: two clicks, or one drag, on something with a known length
@@ -573,6 +656,7 @@ export async function openEditor({api, image, key, data, language, sketch, photo
     }
 
     // Dropping a material on a row of this list is the same as dropping it on the part, also when the part cannot be seen.
+    let partsOpen = false;
     section("parts", {
         key: () => JSON.stringify([store.state.selected, stage.partsOf(store.state.selected).length, store.selection?.parts, activeMaterial()]),
         build(node) {
@@ -602,12 +686,16 @@ export async function openEditor({api, image, key, data, language, sketch, photo
                 if (material) chip.style.backgroundImage = thumbnail(material);
                 list.append(row(partName(part, object.id), chip, material, [part.id], () => showPart(part.id)));
             }
-            node.append(element("h4", "", t("parts")), list);
+            const title = element("summary", "rp-room-fold", icon("chevron-right"), element("h4", "", t("parts")), element("span", "rp-room-label", parts.length));
+            const fold = element("details", "", title, list);
+            fold.open = partsOpen;
+            fold.addEventListener("toggle", () => { partsOpen = fold.open; });
+            node.append(fold);
         },
     });
 
     section("materials", {
-        key: () => JSON.stringify([Boolean(store.state.objects.length), Boolean(currentMaterials().length), Object.keys(store.state.materials).filter((id) => id.startsWith("custom-"))]),
+        key: () => JSON.stringify([Boolean(store.state.objects.length), Boolean(currentMaterials().length), tuning?.shown ?? wornPersonal()]),
         build(node) {
             if (!store.state.objects.length) return;
             const names = CATEGORIES[language] ?? CATEGORIES.en, grid = element("div", "rp-room-swatches"), categories = element("select");
@@ -624,13 +712,13 @@ export async function openEditor({api, image, key, data, language, sketch, photo
             categories.setAttribute("aria-label", t("materials"));
             const fill = () => {
                 const words = store.state.query.toLowerCase().split(/\s+/).filter(Boolean);
-                const found = allMaterials().filter((item) => (!store.state.category || item.category === store.state.category)
+                const found = [...personalMaterials(), ...catalog].filter((item) => (!store.state.category || item.category === store.state.category)
                     && words.every((word) => (item.names ?? item.label.toLowerCase()).includes(word)));
                 const add = element("button", "rp-room-swatch rp-room-add", icon("image-plus"));
                 Object.assign(add, {type: "button", title: t("addMaterial")});
                 add.setAttribute("aria-label", t("addMaterial"));
                 add.addEventListener("click", () => imageInput.click());
-                grid.replaceChildren(add, ...found.map(swatch), ...(found.length ? [] : [element("p", "rp-room-note", t("noResults"))]));
+                grid.replaceChildren(add, colorTile(), ...found.map(swatch), ...(found.length ? [] : [element("p", "rp-room-note", t("noResults"))]));
                 mark();
             };
             const mark = () => {
@@ -648,6 +736,29 @@ export async function openEditor({api, image, key, data, language, sketch, photo
         },
     });
 
+    const wornPersonal = () => Object.values(store.state.materials).filter((item) => isPersonal(item) && isWorn(item.id)).map((item) => item.id);
+
+    /** The field of the browser covers the tile, so its color picker opens next to it. */
+    let lastColor = "#b4532f";
+    function colorTile() {
+        const input = colorField(t("addColor"));
+        input.value = lastColor;
+        input.addEventListener("change", () => {
+            lastColor = input.value;
+            collect(colorMaterial(input.value));
+        });
+        const tile = element("label", "rp-room-swatch rp-room-add", icon("palette"), input);
+        tile.title = t("addColor");
+        return tile;
+    }
+
+    function colorField(label) {
+        const input = element("input", "rp-room-color");
+        input.type = "color";
+        input.setAttribute("aria-label", label);
+        return input;
+    }
+
     function swatch(material) {
         const item = element("div", "rp-room-swatch");
         Object.assign(item, {title: material.label, tabIndex: 0});
@@ -664,11 +775,7 @@ export async function openEditor({api, image, key, data, language, sketch, photo
             event.preventDefault();
             wearEverywhere(material);
         });
-        if (library.includes(material)) {
-            const remove = button({label: t("forget"), glyph: "x", className: "rp-room-small", action: () => forget(material)});
-            remove.addEventListener("pointerdown", (event) => event.stopPropagation());
-            item.append(remove);
-        }
+        if (isPersonal(material)) item.append(editButton(material));
         return item;
     }
 
@@ -683,56 +790,62 @@ export async function openEditor({api, image, key, data, language, sketch, photo
     };
 
     section("texture", {
-        key: () => JSON.stringify([store.state.selected, activeMaterial()]),
+        // The field of a color stays the same while the color changes, or its picker would close.
+        key: () => {
+            const material = store.state.materials[activeMaterial()];
+            return JSON.stringify([store.state.selected, material && (colorOf(material) ? "color" : material.id)]);
+        },
         build(node) {
-            const object = store.selection, id = activeMaterial(), material = id && store.state.materials[id];
+            const object = store.selection, material = store.state.materials[activeMaterial()];
             if (!object || !material) return;
-            const look = () => store.selection?.looks[id], end = () => store.endGroup();
+            const picture = element("span", "rp-room-chip"), title = element("h4", "rp-room-current"), head = element("div", "rp-room-section-head", picture, title);
+            node.append(head);
+            let shown = null;
+            const update = (current) => {
+                if (shown === current) return;
+                shown = current;
+                title.textContent = current.label;
+                picture.style.backgroundImage = thumbnail(current);
+                head.querySelector(".rp-room-edit")?.remove();
+                if (!isPersonal(current)) return;
+                const edit = editButton(current);
+                edit.classList.add("rp-room-edit");
+                title.after(edit);
+            };
+            if (colorOf(material)) {
+                const picker = colorField(t("color"));
+                picker.addEventListener("input", () => tuneColor(picker.value));
+                for (const type of ["change", "blur"]) picker.addEventListener(type, endTuning);
+                node.append(element("label", "rp-room-setting", element("span", "rp-room-label", t("color")), picker));
+                return () => {
+                    const current = store.state.materials[activeMaterial()];
+                    update(current);
+                    if (picker.value !== colorOf(current)) picker.value = colorOf(current);
+                };
+            }
+            const {id} = material, look = () => store.selection?.looks[id], end = () => store.endGroup();
             const change = (patch) => store.updateLook(object.id, id, patch, "look");
             // Around the size of the material: from an eighth to eight times, even steps to the eye.
             const scale = slider({label: t("scale"), unit: "%", min: 12.5, max: 800, toSlider: (value) => Math.log2(value / 100), fromSlider: (value) => 2 ** value * 100, end,
                 change: (value) => change({tile: round(material.tile * value / 100, 5)})});
             const rotation = slider({label: t("rotation"), unit: "°", min: 0, max: 360, end, change: (value) => change({rotation: round(value, 1)})});
-            const color = () => look()?.color ?? {on: false, value: DEFAULT_COLOR, opacity: 1};
-            const enabled = toggle({label: t("solidColor"), change: (on) => {
-                store.updateLook(object.id, id, {color: {...color(), on}});
-                store.set({colored: on || anyColor()});
-            }});
-            const picker = element("input", "rp-room-color");
-            picker.type = "color";
-            picker.setAttribute("aria-label", t("color"));
-            picker.addEventListener("input", () => { change({color: {...color(), value: picker.value}}); store.set({colored: true}); });
-            picker.addEventListener("change", end);
-            const opacity = slider({label: t("opacity"), unit: "%", min: 0, max: 100, end, change: (value) => {
-                change({color: {...color(), opacity: round(value / 100, 3)}});
-                if (!store.state.colored) store.set({colored: true});
-            }});
-            const reset = button({label: t("reset"), glyph: "rotate-ccw", className: "rp-room-small", action: () => {
+            head.append(button({label: t("reset"), glyph: "rotate-ccw", className: "rp-room-small", action: () => {
                 end();
                 change({tile: material.tile, rotation: 0});
                 end();
-            }});
-            const picture = element("span", "rp-room-chip");
-            picture.style.backgroundImage = thumbnail(material);
-            node.append(element("div", "rp-room-section-head", picture, element("h4", "rp-room-current", material.label), reset),
-                scale.node, rotation.node, element("div", "rp-room-setting", element("span", "rp-room-grow", t("solidColor")), picker, enabled.node), opacity.node);
+            }}));
+            node.append(scale.node, rotation.node);
             return () => {
                 const now = look();
                 if (!now) return;
-                const cover = color();
+                update(store.state.materials[id]);
                 scale.show(now.tile / material.tile * 100);
                 rotation.show(now.rotation);
-                enabled.show(cover.on);
-                picker.hidden = opacity.node.hidden = !cover.on;
-                if (picker.value !== cover.value) picker.value = cover.value;
-                opacity.show(cover.opacity * 100);
             };
         },
     });
 
     // State of the buttons
-
-    const anyColor = () => store.state.objects.some((object) => Object.values(object.looks).some((look) => look.color?.on));
 
     function chooseTool(name) {
         if (store.state.measuring) measureMode(false);
@@ -744,9 +857,6 @@ export async function openEditor({api, image, key, data, language, sketch, photo
         undo.disabled = busy || !store.past.length;
         redo.disabled = busy || !store.future.length;
         photoView.disabled = !state.navigated;
-        segments.hidden = !anyColor();
-        showMaterials.setAttribute("aria-pressed", String(!state.colored));
-        showColors.setAttribute("aria-pressed", String(state.colored));
         for (const name of ["translate", "rotate", "scale"]) tools[name].setAttribute("aria-pressed", String(Boolean(state.room) && !state.measuring && state.tool === name));
         for (const name of ["measuring", "grid", "snap"]) tools[name].setAttribute("aria-pressed", String(state[name]));
         for (const item of Object.values(tools)) item.disabled = !state.room;
@@ -802,9 +912,7 @@ export async function openEditor({api, image, key, data, language, sketch, photo
             const result = {size: [layers.size.width, layers.size.height], materials};
             if (layers.objects) {
                 result.position = layers.position;
-                [result.objects, result.colored] = await Promise.all([
-                    files.uploadImage(layers.objects, "scenes"), layers.colored ? files.uploadImage(layers.colored, "scenes") : undefined,
-                ]);
+                result.objects = await files.uploadImage(layers.objects, "scenes");
             }
             result.preview = await files.uploadImage(drawPreview(layers), "previews", "image/jpeg");
             const {geometry, ...room} = state.room;
@@ -914,9 +1022,11 @@ export async function openEditor({api, image, key, data, language, sketch, photo
     store.subscribe(sync);
     actions.inert = toolbar.inert = false;
     sync();
-    files.readLibrary().then((items) => {
+    saving = files.readLibrary().then((items) => {
         library = items;
-        if (modal.open) sections.materials.refresh();
+        // A material may have been renamed after this scene was saved.
+        for (const {id, label} of items) if (store.state.materials[id] && store.state.materials[id].label !== label) store.rename(id, label);
+        if (modal.open) refreshNames();
     }, () => {});
     if (saved?.room) openSaved(saved.room);
     return finish();

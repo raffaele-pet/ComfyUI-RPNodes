@@ -7,7 +7,6 @@ from PIL import Image, ImageOps
 
 
 SAMPLE_SIZE = 1024
-LUMA = np.array([0.299, 0.587, 0.114], dtype=np.float32)
 
 
 def light_copy(source, side):
@@ -46,16 +45,6 @@ def place_layer(image, position, canvas_size, size):
 
 def over(photo, layer):
     return photo * (1 - layer[..., 3:]) + layer[..., :3]
-
-
-def grayscale(layer):
-    """
-    The textured objects in shades of gray on white.
-
-    It is meant as a conditioning image: the white around the objects leaves the rest of the photo free to change.
-    """
-    gray = np.clip(layer[..., :3] @ LUMA + 1 - layer[..., 3], 0, 1)
-    return np.repeat(gray[..., None], 3, axis=-1)
 
 
 def material_sample(image, tile, rotation, span, extent=1.0):

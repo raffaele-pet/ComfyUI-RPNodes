@@ -89,7 +89,8 @@ export class Files {
 
     async readLibrary() {
         const response = await this.api.fetchApi(`/userdata/${encodeURIComponent(LIBRARY)}`, {cache: "no-store"});
-        if (!response.ok) return [];
+        if (response.status === 404) return [];
+        if (!response.ok) throw new Error("upload");
         const library = await response.json().catch(() => []);
         return Array.isArray(library) ? library.filter((item) => item?.id && item.source && item.tile > 0) : [];
     }

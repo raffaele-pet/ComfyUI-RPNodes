@@ -4650,20 +4650,6 @@
           ]
         },
         {
-          "name": "solid_color_image",
-          "type": "IMAGE",
-          "links": [
-            647
-          ]
-        },
-        {
-          "name": "grayscale_objects",
-          "type": "IMAGE",
-          "links": [
-            648
-          ]
-        },
-        {
           "name": "object_mask",
           "type": "MASK",
           "links": [
@@ -4713,69 +4699,11 @@
       "title": "Textures"
     },
     {
-      "id": 652,
-      "type": "PreviewImage",
-      "pos": [
-        8025,
-        9735
-      ],
-      "size": [
-        285,
-        225
-      ],
-      "flags": {},
-      "order": 116,
-      "mode": 2,
-      "inputs": [
-        {
-          "name": "images",
-          "type": "IMAGE",
-          "link": 647
-        }
-      ],
-      "outputs": [],
-      "properties": {
-        "Node name for S&R": "PreviewImage"
-      },
-      "widgets_values": [],
-      "widgets_values_named": {},
-      "title": "Solid color"
-    },
-    {
-      "id": 653,
-      "type": "PreviewImage",
-      "pos": [
-        7710,
-        10005
-      ],
-      "size": [
-        285,
-        225
-      ],
-      "flags": {},
-      "order": 117,
-      "mode": 2,
-      "inputs": [
-        {
-          "name": "images",
-          "type": "IMAGE",
-          "link": 648
-        }
-      ],
-      "outputs": [],
-      "properties": {
-        "Node name for S&R": "PreviewImage"
-      },
-      "widgets_values": [],
-      "widgets_values_named": {},
-      "title": "Grayscale on white"
-    },
-    {
       "id": 654,
       "type": "MaskPreview",
       "pos": [
         8025,
-        10005
+        9735
       ],
       "size": [
         285,
@@ -4821,10 +4749,10 @@
         "ver": "0.48.0"
       },
       "widgets_values": [
-        "ENGLISH\n1. Choose the photo of a room, click Open room editor and then Create 3D room. MoGe builds it.\n2. Import a 3D model, place it and drag the materials you want onto its parts.\n3. Set scale, rotation and, if you need it, a solid color. Click Save.\n4. Queue this group. Every material becomes a new 1024 × 1024 output of the node.\n\nMoGe model: ComfyUI/models/geometry_estimation/moge_2_vitl_normal_fp16.safetensors\n\nITALIANO\n1. Scegli la foto di una stanza, fai clic su Apri editor stanza e poi su Crea la stanza 3D. La crea MoGe.\n2. Importa un modello 3D, posizionalo e trascina i materiali sulle sue parti.\n3. Regola scala, rotazione e, se ti serve, un colore solido. Fai clic su Salva.\n4. Esegui questo gruppo. Ogni materiale diventa una nuova uscita 1024 × 1024 del nodo.\n\nModello MoGe: ComfyUI/models/geometry_estimation/moge_2_vitl_normal_fp16.safetensors"
+        "ENGLISH\n1. Choose the photo of a room, click Open room editor and then Create 3D room. MoGe builds it.\n2. Import a 3D model, place it and drag the materials you want onto its parts.\n3. Set their scale and rotation. Click Save.\n4. Queue this group. Every material becomes a new 1024 × 1024 output of the node.\n\nMoGe model: ComfyUI/models/geometry_estimation/moge_2_vitl_normal_fp16.safetensors\n\nITALIANO\n1. Scegli la foto di una stanza, fai clic su Apri editor stanza e poi su Crea la stanza 3D. La crea MoGe.\n2. Importa un modello 3D, posizionalo e trascina i materiali sulle sue parti.\n3. Regola scala e rotazione. Fai clic su Salva.\n4. Esegui questo gruppo. Ogni materiale diventa una nuova uscita 1024 × 1024 del nodo.\n\nModello MoGe: ComfyUI/models/geometry_estimation/moge_2_vitl_normal_fp16.safetensors"
       ],
       "widgets_values_named": {
-        "text": "ENGLISH\n1. Choose the photo of a room, click Open room editor and then Create 3D room. MoGe builds it.\n2. Import a 3D model, place it and drag the materials you want onto its parts.\n3. Set scale, rotation and, if you need it, a solid color. Click Save.\n4. Queue this group. Every material becomes a new 1024 × 1024 output of the node.\n\nMoGe model: ComfyUI/models/geometry_estimation/moge_2_vitl_normal_fp16.safetensors\n\nITALIANO\n1. Scegli la foto di una stanza, fai clic su Apri editor stanza e poi su Crea la stanza 3D. La crea MoGe.\n2. Importa un modello 3D, posizionalo e trascina i materiali sulle sue parti.\n3. Regola scala, rotazione e, se ti serve, un colore solido. Fai clic su Salva.\n4. Esegui questo gruppo. Ogni materiale diventa una nuova uscita 1024 × 1024 del nodo.\n\nModello MoGe: ComfyUI/models/geometry_estimation/moge_2_vitl_normal_fp16.safetensors"
+        "text": "ENGLISH\n1. Choose the photo of a room, click Open room editor and then Create 3D room. MoGe builds it.\n2. Import a 3D model, place it and drag the materials you want onto its parts.\n3. Set their scale and rotation. Click Save.\n4. Queue this group. Every material becomes a new 1024 × 1024 output of the node.\n\nMoGe model: ComfyUI/models/geometry_estimation/moge_2_vitl_normal_fp16.safetensors\n\nITALIANO\n1. Scegli la foto di una stanza, fai clic su Apri editor stanza e poi su Crea la stanza 3D. La crea MoGe.\n2. Importa un modello 3D, posizionalo e trascina i materiali sulle sue parti.\n3. Regola scala e rotazione. Fai clic su Salva.\n4. Esegui questo gruppo. Ogni materiale diventa una nuova uscita 1024 × 1024 del nodo.\n\nModello MoGe: ComfyUI/models/geometry_estimation/moge_2_vitl_normal_fp16.safetensors"
       },
       "title": "RP Room Composer"
     }
@@ -5455,25 +5383,9 @@
       "IMAGE"
     ],
     [
-      647,
-      650,
-      1,
-      652,
-      0,
-      "IMAGE"
-    ],
-    [
-      648,
-      650,
-      2,
-      653,
-      0,
-      "IMAGE"
-    ],
-    [
       649,
       650,
-      3,
+      1,
       654,
       0,
       "MASK"

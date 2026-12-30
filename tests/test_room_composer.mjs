@@ -6,10 +6,11 @@ import {cableEnds, cablePath, innermostPixels, layoutNodes, NODE} from "../room_
 import {formatLength, guessUnitScale, metersPerUnit, parseLength} from "../room_composer/editor/measure.js";
 import {decodeRoom, roomPrompt} from "../room_composer/editor/moge.js";
 import {calibrateRoom, placeRoom, rotate} from "../room_composer/editor/room.js";
-import {arrangeOutputs, collectMaterials, drawingSize, nameOutputs, placeObjects, readScene, saveScene} from "../room_composer/editor/scene.js";
+import {arrangeOutputs, collectMaterials, colorMaterial, colorOf, drawingSize, nameOutputs, placeObjects, readScene, saveScene} from "../room_composer/editor/scene.js";
 import {makeSeamless, seamStrength} from "../room_composer/editor/seamless.js";
 import {Store} from "../room_composer/editor/store.js";
 import {languages, translator} from "../room_composer/editor/strings.js";
+import {migrateRoomComposerOutputs} from "../web/js/room_composer/migration.js";
 
 const material = (source, places, look = {}) => ({label: source, source, tile: .5, extent: 1, rotation: 0, span: 1, places, ...look});
 
@@ -22,6 +23,73 @@ test("one output for each look, shown at the larger span", () => {
         ["preset:oak", 0, 2, ["a:0", "a:1", "b:0"]], ["preset:oak", 90, 1, ["c:0"]], ["preset:velvet", 0, 1, ["a:2"]],
     ]);
     assert.deepEqual(nameOutputs(list, [{source: "preset:oak", tile: .25}]).map(({output}) => output), ["preset:oak 200% 0°", "preset:oak 200% 90°", "preset:velvet"]);
+});
+
+test("only two textures from the same material need scale and rotation in their name", () => {
+    const list = [material("preset:oak", ["a:0"]), material("room/one.png", ["a:1"], {label: "Blue"}), material("color:#0000ff", ["a:2"], {label: "Blue"})];
+    assert.deepEqual(nameOutputs(list, []).map(({output}) => output), ["preset:oak", "Blue", "Blue"]);
+});
+
+test("a color is a material like the others", () => {
+    const blue = colorMaterial("#1e90ff");
+    assert.deepEqual([blue.label, blue.source, colorOf(blue), colorOf({source: "preset:oak"})], ["#1E90FF", "color:#1e90ff", "#1e90ff", null]);
+    assert.equal(colorMaterial("#1e90ff").id, blue.id);
+    // While it is being chosen the parts pass from one color to the next in a single step.
+    const store = new Store({objects: [{id: "a", parts: {seat: blue.id, leg: "oak"}, looks: {[blue.id]: {tile: 1, rotation: 0}, oak: {tile: 2, rotation: 0}}}], materials: {[blue.id]: blue}, measures: []});
+    for (const color of ["#112233", "#445566"]) store.connect(colorMaterial(color), {to: {objectId: "a", partIds: ["seat"]}, group: "color"});
+    store.endGroup();
+    const {id} = colorMaterial("#445566");
+    assert.deepEqual([store.past.length, store.state.objects[0].parts, Object.keys(store.state.objects[0].looks).sort()], [1, {seat: id, leg: "oak"}, [id, "oak"].sort()]);
+    store.undo();
+    assert.equal(store.state.objects[0].parts.seat, blue.id);
+});
+
+test("a new name is not a step of the scene and undo does not take it back", () => {
+    const store = new Store({objects: [{id: "a", parts: {seat: "mine"}, looks: {}}], materials: {mine: {id: "mine", label: "texture 2"}}, measures: []});
+    store.connect({id: "oak", tile: 1}, {to: {objectId: "a", partIds: ["leg"]}});
+    store.rename("mine", "Sofa fabric");
+    store.rename("missing", "Nothing");
+    assert.deepEqual([store.past.length, Object.keys(store.state.materials).sort()], [1, ["mine", "oak"]]);
+    store.undo();
+    assert.equal(store.state.materials.mine.label, "Sofa fabric");
+    store.redo();
+    assert.equal(store.state.materials.mine.label, "Sofa fabric");
+});
+
+/** A node saved when it also gave the solid color and the grayscale image. */
+function oldWorkflow(asObjects = false) {
+    const names = ["rough_image", "solid_color_image", "grayscale_objects", "object_mask", "material_1", "material_2"];
+    const rows = names.map((name, slot) => [slot + 1, 7, slot, 20 + slot, 0, slot === 3 ? "MASK" : "IMAGE"]);
+    rows.push([9, 5, 1, 7, 0, "IMAGE"]);
+    return {
+        nodes: [
+            {id: 7, type: "RPRoomComposer", outputs: names.map((name, slot) => ({name, links: [slot + 1], slot_index: slot}))},
+            {id: 5, type: "Other", outputs: [{name: "a"}, {name: "solid_color_image", links: [9]}]},
+            ...names.map((name, slot) => ({id: 20 + slot, type: "PreviewImage", inputs: [{name: "images", link: slot + 1}]})),
+        ],
+        links: asObjects ? rows.map(([id, origin_id, origin_slot, target_id, target_slot, type]) => ({id, origin_id, origin_slot, target_id, target_slot, type})) : rows,
+    };
+}
+
+for (const asObjects of [false, true]) {
+    test(`saved workflows lose only the links of the two old outputs, links as ${asObjects ? "objects" : "lists"}`, () => {
+        const workflow = oldWorkflow(asObjects);
+        migrateRoomComposerOutputs(workflow);
+        const [node, other, ...targets] = workflow.nodes;
+        assert.deepEqual(node.outputs, ["rough_image", "object_mask", "material_1", "material_2"].map((name, slot) => ({name, links: [[1, 4, 5, 6][slot]], slot_index: slot})));
+        assert.deepEqual(targets.map(({inputs}) => inputs[0].link), [1, null, null, 4, 5, 6]);
+        assert.deepEqual(workflow.links.map((link) => asObjects ? [link.id, link.origin_slot] : [link[0], link[2]]), [[1, 0], [4, 1], [5, 2], [6, 3], [9, 1]]);
+        assert.equal(other.outputs.length, 2);
+        const migrated = JSON.stringify(workflow);
+        migrateRoomComposerOutputs(workflow);
+        assert.equal(JSON.stringify(workflow), migrated);
+    });
+}
+
+test("saved workflows are updated inside subgraphs too", () => {
+    const inner = {...oldWorkflow(true), outputs: [{name: "IMAGE", linkIds: [2]}, {name: "MASK", linkIds: [4]}], floatingLinks: [{id: 30, origin_id: 7, origin_slot: 3}]};
+    migrateRoomComposerOutputs({nodes: [], links: [], definitions: {subgraphs: [inner]}});
+    assert.deepEqual([inner.nodes[0].outputs.length, inner.floatingLinks[0].origin_slot, inner.outputs.map(({linkIds}) => linkIds)], [4, 1, [[], [4]]]);
 });
 
 test("a material keeps its output when others come and go", () => {
@@ -73,7 +141,7 @@ test("undo groups the steps of a gesture and never points at a missing object", 
 });
 
 test("a cable carries scale and rotation of its material", () => {
-    const oak = {id: "oak", tile: .4}, look = {tile: .8, rotation: 45, color: {on: true, value: "#ff0000", opacity: .5}};
+    const oak = {id: "oak", tile: .4}, look = {tile: .8, rotation: 45};
     const store = new Store({materials: {oak}, measures: [], selected: "a", objects: [
         {id: "a", parts: {seat: "oak"}, looks: {oak: look}}, {id: "b", parts: {top: "linen"}, looks: {linen: {tile: 1, rotation: 0}}},
     ]});
