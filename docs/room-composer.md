@@ -44,7 +44,7 @@ Drag an empty point to look around the room. The saved images always use the poi
 | --- | --- |
 | `rough_image` | The photo with the textured objects, as in the editor |
 | `solid_color_image` | The same image, with the solid color over the materials that have one |
-| `grayscale_objects` | Only the visible part of the textured objects, in shades of gray on black |
+| `grayscale_objects` | Only the visible part of the textured objects, in shades of gray on white. As a conditioning image, the white leaves the rest of the photo open to editing |
 | `object_mask` | Silhouette of the objects |
 | One for each material | 1024 × 1024 sample, with the scale and rotation chosen on the object |
 

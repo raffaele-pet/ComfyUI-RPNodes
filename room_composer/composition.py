@@ -49,8 +49,13 @@ def over(photo, layer):
 
 
 def grayscale(layer):
-    """The textured objects in shades of gray on black."""
-    return np.repeat((layer[..., :3] @ LUMA)[..., None], 3, axis=-1)
+    """
+    The textured objects in shades of gray on white.
+
+    It is meant as a conditioning image: the white around the objects leaves the rest of the photo free to change.
+    """
+    gray = np.clip(layer[..., :3] @ LUMA + 1 - layer[..., 3], 0, 1)
+    return np.repeat(gray[..., None], 3, axis=-1)
 
 
 def material_sample(image, tile, rotation, span, extent=1.0):

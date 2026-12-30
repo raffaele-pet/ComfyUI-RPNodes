@@ -75,12 +75,16 @@ class CompositionTests(unittest.TestCase):
         np.testing.assert_allclose(image[2, 4], [1, 0, 0])
         np.testing.assert_allclose(image[1, 3], [0.249, 0.751, 0.249], atol=0.002)
 
-    def test_grayscale_is_neutral_on_black(self):
-        placed = composition.place_layer(Image.new("RGBA", (2, 2), (200, 100, 50, 255)), (0, 0), (4, 4), (4, 4))
-        gray = composition.grayscale(placed)
+    def test_grayscale_is_neutral_on_white(self):
+        layer = Image.new("RGBA", (2, 2), (200, 100, 50, 255))
+        layer.putpixel((1, 0), (200, 100, 50, 102))
+        gray = composition.grayscale(composition.place_layer(layer, (0, 0), (4, 4), (4, 4)))
         self.assertTrue(np.array_equal(gray[..., 0], gray[..., 1]) and np.array_equal(gray[..., 0], gray[..., 2]))
-        self.assertAlmostEqual(float(gray[0, 0, 0]), (200 * 0.299 + 100 * 0.587 + 50 * 0.114) / 255, places=4)
-        self.assertEqual(float(gray[3, 3].max()), 0)
+        solid = (200 * 0.299 + 100 * 0.587 + 50 * 0.114) / 255
+        self.assertAlmostEqual(float(gray[0, 0, 0]), solid, places=4)
+        # A soft edge fades to white, without a dark outline.
+        self.assertAlmostEqual(float(gray[0, 1, 0]), solid * 0.4 + 0.6, places=4)
+        self.assertEqual(float(gray[2:].min()), 1)
 
     def test_objects_outside_the_photo_are_refused(self):
         with self.assertRaisesRegex(ValueError, "save the scene again"):

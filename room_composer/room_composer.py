@@ -89,7 +89,7 @@ class RPRoomComposer(io.ComfyNode):
             outputs=[
                 io.Image.Output(display_name="rough_image", tooltip="The photo with the textured objects, as in the editor. Same size as the photo."),
                 io.Image.Output(display_name="solid_color_image", tooltip="The same image, with the solid color over the materials that have one."),
-                io.Image.Output(display_name="grayscale_objects", tooltip="Only the visible part of the textured objects, in shades of gray on black."),
+                io.Image.Output(display_name="grayscale_objects", tooltip="Only the visible part of the textured objects, in shades of gray on white."),
                 io.Mask.Output(display_name="object_mask", tooltip="Silhouette of the objects."),
                 *(io.Image.Output(display_name=f"material_{index + 1}", tooltip="1024 x 1024, with the scale and rotation chosen on the object.")
                   for index in range(MAX_MATERIALS)),
