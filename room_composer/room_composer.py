@@ -1,0 +1,122 @@
+import asyncio
+from pathlib import Path
+
+import numpy as np
+import torch
+from aiohttp import web
+from PIL import Image
+
+import folder_paths
+from comfy_api.latest import io
+from comfy_execution.graph_utils import ExecutionBlocker
+from nodes import LoadImage
+from server import PromptServer
+
+from . import composition, room_mesh
+from .scene import MAX_MATERIALS, file_in, material_file, saved_scene
+
+
+FOLDER = Path(__file__).parent
+FIXED_OUTPUTS = 4
+
+
+def to_tensor(pixels):
+    return torch.from_numpy(np.ascontiguousarray(pixels, dtype=np.float32))[None]
+
+
+def compose_room(image, output_size, scene_data):
+    scene = saved_scene(scene_data, image)
+    inputs = folder_paths.get_input_directory()
+    photo = LoadImage().load_image(image)[0][0, ..., :3].cpu().numpy()
+    height, width = photo.shape[:2]
+    size = composition.output_size(width, height, output_size)
+    photo = composition.resize(photo, *size)
+
+    def drawing(name):
+        with Image.open(file_in(inputs, name)) as layer:
+            return composition.place_layer(layer, scene["position"], scene["size"], size)
+
+    objects = drawing(scene["objects"]) if scene.get("objects") else np.zeros((size[1], size[0], 4), dtype=np.float32)
+    colored = drawing(scene["colored"]) if scene.get("colored") else objects
+    samples = []
+    for material in scene["materials"]:
+        with Image.open(material_file(material["source"], inputs)) as source:
+            sample = composition.material_sample(
+                source, material["tile"], material["rotation"], material["span"], material["extent"])
+        samples.append(to_tensor(np.asarray(sample, dtype=np.float32) / 255))
+    # The editor removes the unused outputs. A workflow that still uses one stops there with an explanation.
+    unused = [ExecutionBlocker(f"RP Room Composer: material output {index + 1} is not in the saved scene.")
+              for index in range(len(samples), MAX_MATERIALS)]
+    return (
+        to_tensor(composition.over(photo, objects)),
+        to_tensor(composition.over(photo, colored)),
+        to_tensor(composition.grayscale(objects)),
+        to_tensor(objects[..., 3]),
+        *samples, *unused,
+    )
+
+
+class RPRoomComposer(io.ComfyNode):
+    @classmethod
+    def define_schema(cls):
+        return io.Schema(
+            node_id="RPRoomComposer", display_name="RP Room Composer", category="RP/room_composer",
+            description="Turn a photo of a room into a 3D scene, place 3D models with real measures and dress them with materials. "
+                        "Open the editor from the node; every material becomes its own output.",
+            search_aliases=["atrium", "3d room", "furniture", "materials", "texture"],
+            inputs=[
+                io.Combo.Input("image", options=LoadImage.INPUT_TYPES()["required"]["image"][0], upload=io.UploadType.image,
+                               tooltip="Photo of the room."),
+                io.Combo.Input("output_size", options=["4 MP", "Original"], default="4 MP",
+                               tooltip="Size of the scene outputs, always with the proportions of the photo. Material outputs are 1024 x 1024."),
+                io.String.Input("scene_data", default="", dynamic_prompts=False, socketless=True),
+            ],
+            outputs=[
+                io.Image.Output(display_name="rough_image", tooltip="The photo with the textured objects, as in the editor."),
+                io.Image.Output(display_name="solid_color_image", tooltip="The same image, with the solid color over the materials that have one."),
+                io.Image.Output(display_name="grayscale_objects", tooltip="Only the visible part of the textured objects, in shades of gray on black."),
+                io.Mask.Output(display_name="object_mask", tooltip="Silhouette of the objects."),
+                *(io.Image.Output(display_name=f"material_{index + 1}", tooltip="1024 x 1024, with the scale and rotation chosen on the object.")
+                  for index in range(MAX_MATERIALS)),
+            ],
+        )
+
+    @classmethod
+    def validate_inputs(cls, image, scene_data):
+        valid = LoadImage.VALIDATE_INPUTS(image)
+        if valid is not True:
+            return valid
+        try:
+            saved_scene(scene_data, image)
+        except ValueError as error:
+            return str(error)
+        return True
+
+    @classmethod
+    def fingerprint_inputs(cls, image, output_size, scene_data):
+        return LoadImage.IS_CHANGED(image)
+
+    @classmethod
+    def execute(cls, image, output_size, scene_data):
+        return io.NodeOutput(*compose_room(image, output_size, scene_data))
+
+
+if getattr(PromptServer, "instance", None) is not None:
+    # Outside WEB_DIRECTORY, where ComfyUI would load every script at startup: the 3D editor loads when it opens.
+    for name in ("editor", "materials"):
+        PromptServer.instance.routes.static(f"/rp/room-composer/{name}", FOLDER / name)
+
+    @PromptServer.instance.routes.get("/rp/room-composer/room")
+    async def room(request):
+        folder = folder_paths.get_directory_by_type(request.query.get("type", "output"))
+        try:
+            path = file_in(folder, request.query.get("path", "")) if folder else None
+        except ValueError:
+            path = None
+        if path is None or path.suffix.lower() != ".glb":
+            return web.Response(status=404)
+        body = await asyncio.to_thread(lambda: room_mesh.compact(*room_mesh.read_glb(path.read_bytes())))
+        return web.Response(body=body, content_type="application/octet-stream", headers={"Content-Encoding": "gzip"})
+
+NODE_CLASS_MAPPINGS = {"RPRoomComposer": RPRoomComposer}
+NODE_DISPLAY_NAME_MAPPINGS = {"RPRoomComposer": "RP Room Composer"}

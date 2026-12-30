@@ -4,6 +4,7 @@ Utility nodes for ComfyUI.
 
 - [Image saving](#image-saving)
 - [Image sizing and resizing](#image-sizing-and-resizing)
+- [Room composition](#room-composition)
 - [Workflow utilities](#workflow-utilities)
 - [Face detection](#face-detection)
 - [Image folder processing](#image-folder-processing)
@@ -54,6 +55,14 @@ Split fits the image to an overlapping grid of 1024 × 1024 tiles. Send `tiles` 
 ### RP Detail Regions
 
 **RP Load Image & Detail Regions**, **RP Detail Region Crop**, **RP Detail Region Composite**, **RP Region Details**, and **RP Region Prompts** were built for detail-region restoration. They cover labeled selections, cropping, feathered compositing, and regional prompting. [H3 detail-region workflow](./example_workflows/RP%20Tiled%20Upscale%20-%20H3%20Image%20Realism%20%2B%20Detail%20Regions.json) · [Ming detail-region workflow](./example_workflows/RP%20Tiled%20Upscale%20-%20Masked%20Ming%20Restore.json)
+
+## Room composition
+
+### RP Room Composer
+
+Builds a 3D room from a photo with MoGe. Click **Open room editor** to place 3D models with real measures and dress them with 95 included materials or your own images. A solid color with adjustable opacity can cover any texture.
+
+Returns the photo with the textured objects, the same image with the solid colors, the objects in grayscale on black and their mask, plus one 1024 × 1024 output for each material with the scale and rotation chosen on the object. Requires the native MoGe nodes and a model in `ComfyUI/models/geometry_estimation`. [Room editor guide](./docs/room-composer.md)
 
 ## Workflow utilities
 

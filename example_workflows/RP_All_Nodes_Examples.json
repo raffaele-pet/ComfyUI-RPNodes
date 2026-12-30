@@ -1,8 +1,8 @@
 {
   "id": "cddd54c8-2732-44eb-b74e-3490f5748d3e",
   "revision": 2,
-  "last_node_id": 649,
-  "last_link_id": 645,
+  "last_node_id": 655,
+  "last_link_id": 649,
   "nodes": [
     {
       "id": 446,
@@ -4625,6 +4625,210 @@
       "widgets_values": [],
       "widgets_values_named": {},
       "title": "Qwen grid · 1248 × 832"
+    },
+    {
+      "id": 650,
+      "type": "RPRoomComposer",
+      "pos": [
+        7330,
+        9735
+      ],
+      "size": [
+        340,
+        480
+      ],
+      "flags": {},
+      "order": 114,
+      "mode": 2,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "rough_image",
+          "type": "IMAGE",
+          "links": [
+            646
+          ]
+        },
+        {
+          "name": "solid_color_image",
+          "type": "IMAGE",
+          "links": [
+            647
+          ]
+        },
+        {
+          "name": "grayscale_objects",
+          "type": "IMAGE",
+          "links": [
+            648
+          ]
+        },
+        {
+          "name": "object_mask",
+          "type": "MASK",
+          "links": [
+            649
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "RPRoomComposer"
+      },
+      "widgets_values": [
+        "example.png",
+        "4 MP",
+        ""
+      ],
+      "widgets_values_named": {
+        "image": "example.png",
+        "output_size": "4 MP",
+        "scene_data": ""
+      }
+    },
+    {
+      "id": 651,
+      "type": "PreviewImage",
+      "pos": [
+        7710,
+        9735
+      ],
+      "size": [
+        285,
+        225
+      ],
+      "flags": {},
+      "order": 115,
+      "mode": 2,
+      "inputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "link": 646
+        }
+      ],
+      "outputs": [],
+      "properties": {
+        "Node name for S&R": "PreviewImage"
+      },
+      "widgets_values": [],
+      "widgets_values_named": {},
+      "title": "Textures"
+    },
+    {
+      "id": 652,
+      "type": "PreviewImage",
+      "pos": [
+        8025,
+        9735
+      ],
+      "size": [
+        285,
+        225
+      ],
+      "flags": {},
+      "order": 116,
+      "mode": 2,
+      "inputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "link": 647
+        }
+      ],
+      "outputs": [],
+      "properties": {
+        "Node name for S&R": "PreviewImage"
+      },
+      "widgets_values": [],
+      "widgets_values_named": {},
+      "title": "Solid color"
+    },
+    {
+      "id": 653,
+      "type": "PreviewImage",
+      "pos": [
+        7710,
+        10005
+      ],
+      "size": [
+        285,
+        225
+      ],
+      "flags": {},
+      "order": 117,
+      "mode": 2,
+      "inputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "link": 648
+        }
+      ],
+      "outputs": [],
+      "properties": {
+        "Node name for S&R": "PreviewImage"
+      },
+      "widgets_values": [],
+      "widgets_values_named": {},
+      "title": "Grayscale on black"
+    },
+    {
+      "id": 654,
+      "type": "MaskPreview",
+      "pos": [
+        8025,
+        10005
+      ],
+      "size": [
+        285,
+        225
+      ],
+      "flags": {},
+      "order": 118,
+      "mode": 2,
+      "inputs": [
+        {
+          "name": "mask",
+          "type": "MASK",
+          "link": 649
+        }
+      ],
+      "outputs": [],
+      "properties": {
+        "Node name for S&R": "MaskPreview"
+      },
+      "widgets_values": [],
+      "widgets_values_named": {},
+      "title": "Object mask"
+    },
+    {
+      "id": 655,
+      "type": "Note",
+      "pos": [
+        8340,
+        9735
+      ],
+      "size": [
+        430,
+        495
+      ],
+      "flags": {},
+      "order": 119,
+      "mode": 2,
+      "inputs": [],
+      "outputs": [],
+      "properties": {
+        "Node name for S&R": "Note",
+        "cnr_id": "comfy-core",
+        "ver": "0.48.0"
+      },
+      "widgets_values": [
+        "ENGLISH\n1. Choose the photo of a room and click Open room editor. MoGe builds the 3D room.\n2. Import a 3D model, place it and click the materials you want on its parts.\n3. Set scale, rotation and, if you need it, a solid color. Click Save.\n4. Queue this group. Every material becomes a new 1024 × 1024 output of the node.\n\nMoGe model: ComfyUI/models/geometry_estimation/moge_2_vitl_normal_fp16.safetensors\n\nITALIANO\n1. Scegli la foto di una stanza e fai clic su Apri editor stanza. MoGe crea la stanza 3D.\n2. Importa un modello 3D, posizionalo e fai clic sui materiali da dare alle sue parti.\n3. Regola scala, rotazione e, se ti serve, un colore solido. Fai clic su Salva.\n4. Esegui questo gruppo. Ogni materiale diventa una nuova uscita 1024 × 1024 del nodo.\n\nModello MoGe: ComfyUI/models/geometry_estimation/moge_2_vitl_normal_fp16.safetensors"
+      ],
+      "widgets_values_named": {
+        "text": "ENGLISH\n1. Choose the photo of a room and click Open room editor. MoGe builds the 3D room.\n2. Import a 3D model, place it and click the materials you want on its parts.\n3. Set scale, rotation and, if you need it, a solid color. Click Save.\n4. Queue this group. Every material becomes a new 1024 × 1024 output of the node.\n\nMoGe model: ComfyUI/models/geometry_estimation/moge_2_vitl_normal_fp16.safetensors\n\nITALIANO\n1. Scegli la foto di una stanza e fai clic su Apri editor stanza. MoGe crea la stanza 3D.\n2. Importa un modello 3D, posizionalo e fai clic sui materiali da dare alle sue parti.\n3. Regola scala, rotazione e, se ti serve, un colore solido. Fai clic su Salva.\n4. Esegui questo gruppo. Ogni materiale diventa una nuova uscita 1024 × 1024 del nodo.\n\nModello MoGe: ComfyUI/models/geometry_estimation/moge_2_vitl_normal_fp16.safetensors"
+      },
+      "title": "RP Room Composer"
     }
   ],
   "links": [
@@ -5243,6 +5447,38 @@
       649,
       0,
       "IMAGE"
+    ],
+    [
+      646,
+      650,
+      0,
+      651,
+      0,
+      "IMAGE"
+    ],
+    [
+      647,
+      650,
+      1,
+      652,
+      0,
+      "IMAGE"
+    ],
+    [
+      648,
+      650,
+      2,
+      653,
+      0,
+      "IMAGE"
+    ],
+    [
+      649,
+      650,
+      3,
+      654,
+      0,
+      "MASK"
     ]
   ],
   "groups": [
@@ -5470,6 +5706,19 @@
         6000,
         9655,
         1110,
+        630
+      ],
+      "color": "#3f789e",
+      "font_size": 24,
+      "flags": {}
+    },
+    {
+      "id": 25,
+      "title": "RP Room Composer",
+      "bounding": [
+        7300,
+        9655,
+        1500,
         630
       ],
       "color": "#3f789e",
