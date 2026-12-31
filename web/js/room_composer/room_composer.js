@@ -14,6 +14,8 @@ const EDITOR_SIDE = 2048;
 const NATIVE_PREVIEW = "$$canvas-image-preview";
 /** Height of the line with the size of the photo. */
 const INFO_HEIGHT = 24;
+/** Height of the photo in a new node, and the least it takes when the outputs need its room. */
+const PHOTO_HEIGHT = 220, LEAST_PHOTO_HEIGHT = 60;
 
 const labels = {
     en: {open: "Open room editor", opening: "Opening…", uploading: "Uploading…", choose: "Choose a room image first.", failed: "The room editor cannot be loaded. Restart ComfyUI and reload the page."},
@@ -31,13 +33,13 @@ function readData(node) {
     } catch { return null; }
 }
 
-function resize(node) {
-    const [width, height] = node.computeSize();
-    node.setSize([Math.max(node.size[0], width), Math.max(node.imgs?.length ? node.size[1] : 0, height)]);
-}
-
-/** One output for each material, named after it. `removed` says which of the present ones go away with their links. */
+/**
+ * One output for each material, named after it. `removed` says which of the present ones go away with their links.
+ * The node keeps its size: the photo makes room for the outputs, and only when that is not enough the node gets taller.
+ */
 function setMaterialOutputs(node, names, removed = []) {
+    // A copy, because ComfyUI enlarges the node with every output it adds.
+    const [width, height] = node.size;
     for (let index = node.outputs.length - 1; index >= FIXED_OUTPUTS; index--) {
         if (removed[index - FIXED_OUTPUTS] || index >= FIXED_OUTPUTS + names.length + removed.filter(Boolean).length) node.removeOutput(index);
     }
@@ -46,7 +48,7 @@ function setMaterialOutputs(node, names, removed = []) {
         if (!node.outputs[slot]) node.addOutput(`material_${index + 1}`, "IMAGE");
         Object.assign(node.outputs[slot], {name: `material_${index + 1}`, label});
     });
-    resize(node);
+    node.setSize([width, Math.max(height, node.computeSize()[1])]);
     node.setDirtyCanvas(true, true);
 }
 
@@ -125,7 +127,7 @@ class PhotoWidget {
     }
 
     computeLayoutSize() {
-        return {minHeight: 220, minWidth: 1};
+        return {minHeight: LEAST_PHOTO_HEIGHT, minWidth: 1};
     }
 }
 
@@ -256,6 +258,9 @@ app.registerExtension({
         node.addWidget("button", "open_room_editor", null, () => openRoomEditor(node), {serialize: false}).label = text("open");
         replaceNativePreview(node);
         setMaterialOutputs(node, []);
+        // It was as tall as all the outputs it can have.
+        const [width, height] = node.computeSize();
+        node.setSize([Math.max(node.size[0], width), height + PHOTO_HEIGHT - LEAST_PHOTO_HEIGHT]);
         watchUploads(node);
         preloadEditor();
 
